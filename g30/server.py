@@ -40,6 +40,8 @@ STATIC = {
     "/icon.svg": ("icon.svg", "image/svg+xml"),
 }
 
+QUIET_KEYS = {"updated_at"}  # changes every poll; not worth waking clients for
+HEARTBEAT = 25.0             # seconds between keep-alive messages on the live stream
 FAST_POLL = 2.0        # seconds between robot checks while someone has the app open
 CLIENT_WINDOW = 30.0   # how long after the last request the app counts as "open"
 
@@ -54,6 +56,18 @@ PARTS = {
 
 
 # ---- helpers ---------------------------------------------------------------
+
+def _join(parts: dict[str, str]) -> str:
+    """Assemble a JSON object from already-encoded values."""
+    return "{" + ",".join(f"{json.dumps(k)}:{v}" for k, v in parts.items()) + "}"
+
+
+def minify(text: str) -> str:
+    """Cheap, safe shrink of our own HTML: comments, indentation and blank lines."""
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    return "\n".join(line.strip() for line in text.splitlines() if line.strip())
+
 
 def lan_ip() -> str:
     """Best guess at this computer's address on the home network."""
@@ -163,11 +177,13 @@ class App:
         self.problem: str | None = None
         self.robot: dict | None = None
         self.updated_at: float | None = None
+        self.raw: dict = {}
         self.data = self._load_data()
         self.cond = threading.Condition()
         self.version = 0
         self.snapshot: dict = {}
         self._snap_json = ""
+        self._parts: dict[str, str] = {}
         self._wake = threading.Event()
         self.last_client = 0.0
         self.failures = 0
@@ -281,8 +297,9 @@ class App:
             "status": state.status, "battery": state.battery, "mode": state.mode,
             "fan_speed": state.fan_speed, "error": state.error, "has_error": state.has_error,
             "cleaning": state.is_cleaning, "returning": state.is_returning, "docked": state.is_docked,
-            "paused": "pause" in state.status.lower(), "raw": state.raw,
+            "paused": "pause" in state.status.lower(),
         }
+        self.raw = state.raw  # only sent when the Settings debug panel asks
         now = datetime.now().astimezone()
         brain.paused_until = self._paused_until()
         for a in brain.step(now, state):
@@ -358,11 +375,18 @@ class App:
         return out
 
     def publish(self) -> None:
+        """Store the latest snapshot; wake live clients only if something real changed.
+
+        `updated_at` ticks on every robot check, so it never counts as a change
+        on its own (it rides along with the next real change or heartbeat).
+        """
         snap = self.build()
-        text = json.dumps(snap, default=str)
+        parts = {k: json.dumps(v, default=str, separators=(",", ":")) for k, v in snap.items()}
         with self.cond:
-            if text != self._snap_json:
-                self._snap_json, self.snapshot = text, snap
+            changed = any(self._parts.get(k) != v for k, v in parts.items() if k not in QUIET_KEYS)
+            self.snapshot, self._parts = snap, parts
+            self._snap_json = _join(parts)
+            if changed:
                 self.version += 1
                 self.cond.notify_all()
 
@@ -440,6 +464,8 @@ class _Static:
         hit = self.cache.get(name)
         if not hit or not hit[2].endswith(f"-{mtime}"):
             raw = path.read_bytes()
+            if name.endswith(".html"):
+                raw = minify(raw.decode()).encode()
             tag = hashlib.sha1(raw).hexdigest()[:16] + f"-{mtime}"
             hit = (raw, gzip.compress(raw, 9), tag)
             self.cache[name] = hit
@@ -514,6 +540,10 @@ def make_handler(app: App):
                     app.wake()
                     self._send(200, app._snap_json.encode())
                 return
+            if url.path == "/api/raw":
+                if self._authed(q):
+                    self._json(200, app.raw)
+                return
             if url.path == "/api/events":
                 if self._authed(q):
                     self._events()
@@ -521,7 +551,9 @@ def make_handler(app: App):
             self._json(404, {"error": "not found"})
 
         def _events(self):
-            """Server-Sent Events: push every snapshot change the moment it happens."""
+            """Server-Sent Events. The first message is the whole state; after
+            that each message carries only the parts that changed for this
+            client, e.g. a battery tick is ~60 bytes instead of the full state."""
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Cache-Control", "no-store")
@@ -531,14 +563,21 @@ def make_handler(app: App):
             if not app.snapshot:
                 app.publish()
             app.wake()
-            seen = -1
+            with app.cond:
+                seen, sent = app.version, dict(app._parts)
+                first = app._snap_json
             try:
+                self.wfile.write(f'data: {{"full":{first}}}\n\n'.encode())
+                self.wfile.flush()
                 while True:
                     with app.cond:
-                        app.cond.wait_for(lambda: app.version != seen, timeout=15)
-                        changed, seen, text = app.version != seen, app.version, app._snap_json
+                        app.cond.wait_for(lambda: app.version != seen, timeout=HEARTBEAT)
+                        seen, parts = app.version, dict(app._parts)
                     app.last_client = time.monotonic()
-                    self.wfile.write(f"data: {text}\n\n".encode() if changed else b": ping\n\n")
+                    diff = {k: v for k, v in parts.items() if sent.get(k) != v}
+                    sent.update(diff)
+                    msg = f'data: {{"patch":{_join(diff)}}}\n\n' if diff else ": ping\n\n"
+                    self.wfile.write(msg.encode())
                     self.wfile.flush()
             except (BrokenPipeError, ConnectionResetError, OSError):
                 return

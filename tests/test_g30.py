@@ -218,6 +218,7 @@ def test_app_demo_end_to_end():
         st = _req(base + "/api/state")[1]
         assert st["robot"]["cleaning"] and st["robot"]["mode"] == "Edge"
         assert _req(base + "/api/command", {"action": "fly"})[0] == 400
+        assert _req(base + "/api/raw")[1]["15"]  # raw data points, fetched on demand
         assert _req(base + "/api/setup", {"id": "a", "host": "b", "local_key": "c"})[0] == 400
     finally:
         httpd.shutdown()
@@ -263,11 +264,17 @@ def test_live_events_push_changes():
     try:
         r = urllib.request.urlopen(base + "/api/events", timeout=5)
         first = r.readline().decode()
-        assert first.startswith("data: ") and _json.loads(first[6:])["online"]
+        assert first.startswith("data: ") and _json.loads(first[6:])["full"]["online"]
         r.readline()
         app.set_pause("2031-02-03")
         nxt = r.readline().decode()
-        assert _json.loads(nxt[6:])["paused_until"] == "2031-02-03"
+        patch = _json.loads(nxt[6:])["patch"]  # only what changed: the pause and the next clean
+        assert set(patch) == {"paused_until", "next_run"} and patch["paused_until"] == "2031-02-03"
+        r.readline()
+        app.updated_at = 123.0  # a timestamp tick alone wakes nobody
+        v = app.version
+        app.publish()
+        assert app.version == v
         r.close()
     finally:
         httpd.shutdown()

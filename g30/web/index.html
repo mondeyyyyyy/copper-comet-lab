@@ -56,7 +56,7 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
 .alert.info { background: var(--soft); color: var(--ink); }
 .alert.warn { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--ink);
   display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-button { font: inherit; border: 0; cursor: pointer; color: inherit; background: none; }
+button { font: inherit; border: 0; cursor: pointer; color: inherit; background: none; touch-action: manipulation; }
 button:disabled { opacity: .45; cursor: default; }
 button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .primary { width: 100%; padding: 16px; border-radius: 14px; background: var(--accent); color: var(--accent-ink);
@@ -414,7 +414,7 @@ const LABEL = { auto: "Auto", small_room: "Small room", spot: "Spot", edge: "Edg
   standard: "Standard", turbo: "Turbo", max: "Max", boost_iq: "BoostIQ" };
 const ROBOT_FAN = { Standard: "standard", Turbo: "turbo", Max: "max", Boost_IQ: "boost_iq" };
 const ROBOT_MODE = { Auto: "auto", SmallRoom: "small_room", Spot: "spot", Edge: "edge" };
-let S = null, busy = false, tab = "home", optimistic = null, es = null, pollTimer = null, sentToSetup = false;
+let S = null, busy = false, tab = "home", optimistic = null, es = null, pollTimer = null, sentToSetup = false, live = false;
 
 function store(k, v) { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } }
 const choice = { mode: store("mode") || "auto", fan_speed: store("fan") || null };
@@ -440,7 +440,7 @@ async function api(path, body) {
   if (r.status === 401) { askPin(); throw new Error("PIN needed"); }
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || `Error ${r.status}`);
-  if (data && "configured" in data) apply(data);
+  if (data && "configured" in data) apply({ full: data });
   return data;
 }
 function askPin() { if (askPin.open) return; askPin.open = true;
@@ -451,7 +451,7 @@ function connect() {
   clearInterval(pollTimer);
   const pin = store("pin") || "";
   es = new EventSource("/api/events" + (pin ? "?pin=" + encodeURIComponent(pin) : ""));
-  es.onmessage = (e) => apply(JSON.parse(e.data));
+  es.onmessage = (e) => { live = true; apply(JSON.parse(e.data)); };
   es.onerror = () => {  // server restarting, wrong PIN, or something blocking live updates
     es.close(); es = null;
     api("/api/state").catch(offlineApp);
@@ -459,18 +459,34 @@ function connect() {
     setTimeout(() => { if (!es) connect(); }, 15000);
   };
 }
-function offlineApp(e) { if (e && e.message === "PIN needed") return; const p = $("pill"); p.className = "pill off"; p.textContent = "App offline"; }
+function offlineApp(e) { if (e && e.message === "PIN needed") return; live = false; const p = $("pill"); p.className = "pill off"; p.textContent = "App offline"; }
 
-function apply(snap) {
-  S = snap;
+/* Which parts of the state each tab draws. A change only redraws tabs that use it. */
+const TAB_KEYS = {
+  home: ["robot", "history", "next_run", "quiet_now", "maintenance", "timer", "modes", "fan_speeds"],
+  schedule: ["schedules", "paused_until", "quiet_hours", "rules", "next_run", "fan_speeds", "modes", "configured"],
+  history: ["history", "maintenance", "log"],
+  settings: ["problem", "device", "configured", "ntfy_topic", "rules", "pin_set", "updated_at"],
+};
+const dirty = new Set(Object.keys(TAB_KEYS));
+let frame = 0, cacheTimer = 0;
+
+/* Messages are {full: state} or {patch: {changed parts}}. */
+function apply(msg) {
+  let keys;
+  if (msg.full) { S = msg.full; keys = null; } else { if (!S) return; Object.assign(S, msg.patch); keys = Object.keys(msg.patch); }
   if (optimistic && Date.now() < optimistic.until && S.robot) Object.assign(S.robot, optimistic.patch);
   else optimistic = null;
-  render();
+  for (const [t, used] of Object.entries(TAB_KEYS)) if (!keys || keys.some(k => used.includes(k))) dirty.add(t);
+  if (keys && keys.length === 1 && keys[0] === "updated_at") { tickHeard(); dirty.delete("settings"); }
+  if (!frame) frame = requestAnimationFrame(() => { frame = 0; render(); });
+  clearTimeout(cacheTimer);  // remember the last state so the next open is instant
+  cacheTimer = setTimeout(() => store("snap", JSON.stringify(S)), 1500);
 }
 
 async function send(body, okMsg, patch) {
   buzz();
-  if (patch && S && S.robot) { optimistic = { patch, until: Date.now() + 2500 }; Object.assign(S.robot, patch); render(); }
+  if (patch && S && S.robot) { optimistic = { patch, until: Date.now() + 2500 }; Object.assign(S.robot, patch); dirty.add("home"); render(); }
   busy = true; renderMain();
   try { await api("/api/command", body); if (okMsg) toast(okMsg); }
   catch (e) { optimistic = null; toast(e.message); }
@@ -485,6 +501,7 @@ function show(t) {
   tab = t; store("tab", t);
   document.querySelectorAll("[data-panel]").forEach(p => p.classList.toggle("hidden", p.dataset.panel !== t));
   document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === t));
+  dirty.add(t);
   if (S) render();
   window.scrollTo({ top: 0 });
 }
@@ -510,6 +527,9 @@ function render() {
   $("offline").classList.toggle("hidden", S.online || !S.configured);
   $("offlineMsg").textContent = S.problem || "";
   for (const id of ["heroCard", "modeCard", "timerCard", "driveCard"]) $(id).classList.toggle("hidden", !S.online);
+  if (!live && S.online) { pill.className = "pill wait"; pill.textContent = "Connecting…"; }
+  if (!dirty.has(tab)) return;
+  dirty.delete(tab);
   ({ home: renderHome, schedule: renderSchedule, history: renderHistory, settings: renderSettings })[tab]();
 }
 
@@ -762,8 +782,11 @@ function renderSettings() {
   $("pinState").textContent = S.pin_set ? "A PIN is set. Everyone opening the app needs it." : "No PIN. Anyone on your Wi-Fi can open the app.";
   $("pinClear").classList.toggle("hidden", !S.pin_set);
   $("rawCard").classList.toggle("hidden", !S.robot);
-  if (S.robot) $("raw").textContent = JSON.stringify(S.robot.raw, null, 1);
 }
+$("rawCard").addEventListener("toggle", async () => {
+  if (!$("rawCard").open) return;
+  try { $("raw").textContent = JSON.stringify(await api("/api/raw"), null, 1); } catch (e) { $("raw").textContent = e.message; }
+});
 function tickHeard() { const el = $("heard"); if (el && S?.updated_at) el.textContent = ago(Date.now() - S.updated_at * 1000); }
 $("ntfySave").onclick = () => save("/api/settings", { ntfy_topic: $("ntfy").value }, "Saved");
 $("ntfyTest").onclick = () => save("/api/test-notify", {}, "Sent. Check your phone.");
@@ -844,10 +867,16 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("keyup", (e) => { if (KEYDIR[e.key]) driveStop(); });
 
 /* ---------------- start ---------------- */
-document.addEventListener("visibilitychange", () => { if (!document.hidden && !es) connect(); });
-setInterval(() => { if (S && tab === "home" && S.timer) renderHome(); tickHeard(); }, 20000);
+let hideTimer = 0;
+document.addEventListener("visibilitychange", () => {
+  clearTimeout(hideTimer);
+  if (document.hidden) hideTimer = setTimeout(() => { if (es) { es.close(); es = null; } clearInterval(pollTimer); live = false; }, 10000);
+  else if (!es) connect();
+});
+setInterval(() => { if (S && tab === "home" && S.timer && !document.hidden) renderHome(); tickHeard(); }, 20000);
 let lastW = innerWidth;
 addEventListener("resize", () => { if (S && tab === "history" && Math.abs(innerWidth - lastW) > 20) { lastW = innerWidth; drawChart(S.history); } });
+try { const cached = JSON.parse(store("snap") || "null"); if (cached && "configured" in cached) S = cached; } catch {}
 show(store("tab") || "home");
 connect();
 </script>
