@@ -1,0 +1,51 @@
+# Copy this to config.toml (which git ignores) and fill it in.
+
+[device]
+id = "PASTE_DEVICE_ID"        # from `python -m tinytuya scan`
+host = "192.168.1.50"         # robot's IP. Give it a fixed IP in your router.
+local_key = "PASTE_LOCAL_KEY" # 16 characters, see README
+version = 3.3                 # the scan shows this too
+
+[rules]
+# Don't start a scheduled clean below this battery level.
+min_battery_to_start = 30
+# Warn if a single clean runs longer than this (it's probably stuck).
+stuck_minutes = 120
+# How often to check on the robot, in seconds.
+poll_seconds = 30
+
+# Keep it quiet in the evenings: any clean that's running drops to this
+# suction level, and scheduled cleans don't start at all.
+[rules.quiet_hours]
+start = "21:00"
+end = "08:00"
+fan_speed = "standard"
+# Set to false to allow quiet, low-suction cleans during quiet hours.
+# block_starts_in_quiet_hours = true
+
+# Phone alerts via the free ntfy app. Pick a long, random topic name.
+[notify]
+ntfy_topic = ""   # e.g. "robovac-k3j9x2m8q7"
+
+# Schedules. days: "daily", "weekdays", "weekends", or a list like ["mon", "thu"].
+# modes: auto, small_room, spot, edge.  suction: standard, turbo, max, boost_iq.
+
+[[schedule]]
+name = "Weekday clean while we're out"
+at = "10:30"
+days = "weekdays"
+mode = "auto"
+fan_speed = "boost_iq"
+
+[[schedule]]
+name = "Weekend deep clean"
+at = "11:00"
+days = "weekends"
+mode = "auto"
+fan_speed = "max"
+
+[[schedule]]
+name = "Edges on Wednesday"
+at = "14:00"
+days = ["wed"]
+mode = "edge"
