@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RoboVac</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="RoboVac">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141517" media="(prefers-color-scheme: dark)">
+<style>
+:root {
+  --bg: #f6f5f2; --card: #ffffff; --ink: #1c1d1f; --muted: #6b6e74; --line: #e6e4df;
+  --accent: #2f6fde; --accent-ink: #ffffff; --soft: #eef3fd;
+  --good: #1f8a5b; --warn: #b7791f; --bad: #c2413b; --chip: #f1f0ec;
+  --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141517; --card: #1d1f22; --ink: #eceef0; --muted: #9aa0a8; --line: #2c2f33;
+    --accent: #6f9cf0; --accent-ink: #0d1424; --soft: #1e2a40;
+    --good: #4cc38a; --warn: #e0a640; --bad: #f07067; --chip: #26292d;
+    --shadow: none;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+main { max-width: 560px; margin: 0 auto;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
+header { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 16px; }
+h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+  margin: 0 0 10px; font-weight: 600; }
+.pill { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: var(--chip); color: var(--muted);
+  display: inline-flex; align-items: center; gap: 6px; }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pill.ok { color: var(--good); } .pill.off { color: var(--bad); } .pill.wait { color: var(--warn); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px;
+  margin-bottom: 14px; box-shadow: var(--shadow); }
+.hero { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; }
+.ring { width: 96px; height: 96px; position: relative; }
+.ring svg { transform: rotate(-90deg); }
+.ring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 22px; font-variant-numeric: tabular-nums; }
+.status { font-size: 22px; font-weight: 650; margin: 0 0 2px; }
+.sub { color: var(--muted); font-size: 14px; margin: 0; }
+.alert { margin-top: 12px; padding: 10px 12px; border-radius: 12px; font-size: 14px;
+  background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); }
+.alert.info { background: var(--soft); color: var(--ink); }
+button { font: inherit; border: 0; cursor: pointer; color: inherit; }
+button:disabled { opacity: .45; cursor: default; }
+.primary { width: 100%; padding: 16px; border-radius: 14px; background: var(--accent); color: var(--accent-ink);
+  font-weight: 650; font-size: 17px; margin-top: 16px; }
+.row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 10px; }
+.btn { padding: 12px 8px; border-radius: 12px; background: var(--chip); font-weight: 550; font-size: 15px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.btn svg { width: 22px; height: 22px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { padding: 9px 14px; border-radius: 999px; background: var(--chip); font-size: 15px; }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.hint { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+.pad { display: grid; grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(2, 56px); gap: 8px;
+  justify-content: center; margin-top: 8px; }
+.pad button { border-radius: 12px; background: var(--chip); font-size: 20px; }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.list li:first-child { border-top: 0; padding-top: 0; }
+.list .r { color: var(--muted); text-align: right; font-size: 14px; }
+details summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+details summary::-webkit-details-marker { display: none; }
+details summary h2 { margin: 0; }
+details summary::after { content: ""; width: 8px; height: 8px; border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .2s; margin-right: 4px; }
+details[open] summary::after { transform: rotate(45deg); }
+details[open] summary { margin-bottom: 12px; }
+label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
+input, select { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--ink); font: inherit; }
+.found { width: 100%; text-align: left; padding: 12px; border-radius: 12px; background: var(--soft); margin-top: 8px; font-size: 14px; }
+.toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px;
+  opacity: 0; transition: opacity .2s; pointer-events: none; max-width: calc(100% - 32px); }
+.toast.show { opacity: 1; }
+.hidden { display: none !important; }
+.raw { font: 12px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; color: var(--muted); margin: 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>RoboVac</h1>
+    <span id="pill" class="pill wait">Connecting…</span>
+  </header>
+
+  <!-- Main controls -->
+  <section id="controls" class="card hidden">
+    <div class="hero">
+      <div class="ring" aria-label="battery">
+        <svg width="96" height="96" viewBox="0 0 96 96">
+          <circle cx="48" cy="48" r="42" fill="none" stroke="var(--line)" stroke-width="8"/>
+          <circle id="ringArc" cx="48" cy="48" r="42" fill="none" stroke="var(--good)" stroke-width="8"
+                  stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="264"/>
+        </svg>
+        <b id="battery">–</b>
+      </div>
+      <div>
+        <p class="status" id="status">–</p>
+        <p class="sub" id="detail">–</p>
+      </div>
+    </div>
+    <div id="robotError" class="alert hidden"></div>
+    <div id="quietNote" class="alert info hidden">Quiet hours: suction stays low.</div>
+    <button class="primary" id="mainBtn">Start cleaning</button>
+    <div class="row">
+      <button class="btn" data-act="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Dock</button>
+      <button class="btn" data-act="spot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/></svg>Spot clean</button>
+      <button class="btn" data-act="find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0"/></svg>Beep</button>
+    </div>
+  </section>
+
+  <section id="modeCard" class="card hidden">
+    <h2>Mode</h2>
+    <div class="chips" id="modes"></div>
+    <h2 style="margin-top:18px">Suction</h2>
+    <div class="chips" id="fans"></div>
+    <p class="hint" id="fanHint">Applies next time you press Start.</p>
+  </section>
+
+  <!-- Setup / troubleshooting -->
+  <section id="setup" class="card hidden">
+    <h2>Connect your robot</h2>
+    <div id="problem" class="alert"></div>
+    <p class="hint">Make sure the robot is switched on and on its dock, and that this computer is on the same Wi-Fi.</p>
+    <button class="primary" id="scanBtn">Find my robot</button>
+    <div id="scanResults"></div>
+    <form id="setupForm">
+      <label for="f-host">Robot IP address</label>
+      <input id="f-host" required placeholder="192.168.1.50" inputmode="decimal" autocomplete="off">
+      <label for="f-id">Device ID</label>
+      <input id="f-id" required autocomplete="off" autocapitalize="off">
+      <label for="f-key">Local key (16 characters)</label>
+      <input id="f-key" required autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label for="f-ver">Protocol version</label>
+      <select id="f-ver"><option>3.3</option><option>3.4</option><option>3.5</option></select>
+      <button class="primary" type="submit">Save and connect</button>
+    </form>
+  </section>
+
+  <details class="card hidden" id="driveCard">
+    <summary><h2>Drive</h2></summary>
+    <div class="pad">
+      <span></span><button data-drive="forward" aria-label="forward">▲</button><span></span>
+      <button data-drive="left" aria-label="left">◀</button><button data-drive="back" aria-label="back">▼</button><button data-drive="right" aria-label="right">▶</button>
+    </div>
+    <p class="hint">Each tap nudges it a little, e.g. to back off a rug fringe.</p>
+  </details>
+
+  <details class="card hidden" id="schedCard">
+    <summary><h2>Schedule</h2></summary>
+    <ul class="list" id="schedList"></ul>
+    <p class="hint">Edit schedules in <code>config.toml</code> on the computer running the app, then restart it.</p>
+  </details>
+
+  <details class="card" id="logCard">
+    <summary><h2>Activity</h2></summary>
+    <ul class="list" id="logList"><li><span>Nothing yet</span></li></ul>
+  </details>
+
+  <details class="card hidden" id="advCard">
+    <summary><h2>Connection</h2></summary>
+    <ul class="list" id="devInfo"></ul>
+    <button class="btn" id="reconfigure" style="width:100%;margin-top:12px">Change robot settings</button>
+    <pre class="raw" id="raw"></pre>
+  </details>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+const LABEL = { auto: "Auto", small_room: "Small room", spot: "Spot", edge: "Edges",
+  standard: "Standard", turbo: "Turbo", max: "Max", boost_iq: "BoostIQ" };
+const ROBOT_FAN = { Standard: "standard", Turbo: "turbo", Max: "max", Boost_IQ: "boost_iq" };
+let S = null, choice = { mode: "auto", fan_speed: null }, forceSetup = false, busy = false;
+
+function storage(k, v) { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } }
+choice.mode = storage("mode") || "auto";
+choice.fan_speed = storage("fan") || null;
+
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 3200); }
+
+async function api(path, body) {
+  const headers = { "Content-Type": "application/json" };
+  const pin = storage("pin"); if (pin) headers["X-Pin"] = pin;
+  const r = await fetch(path, body === undefined ? { headers } : { method: "POST", headers, body: JSON.stringify(body) });
+  if (r.status === 401) {
+    const p = prompt("Enter the app PIN"); if (p) { storage("pin", p); return api(path, body); }
+    throw new Error("PIN needed");
+  }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `Error ${r.status}`);
+  return data;
+}
+
+async function refresh() {
+  try { S = await api("/api/state"); render(); }
+  catch (e) { $("pill").className = "pill off"; $("pill").textContent = "App offline"; }
+}
+
+function friendly(r) {
+  if (r.has_error) return "Needs help";
+  if (r.cleaning) return "Cleaning";
+  if (r.returning) return "Heading home";
+  if (r.docked) return /charg/i.test(r.status) && r.battery < 100 ? "Charging" : "On the dock";
+  return /pause/i.test(r.status) ? "Paused" : "Ready";
+}
+
+function render() {
+  const online = S.online, r = S.robot;
+  const pill = $("pill");
+  pill.className = "pill " + (online ? "ok" : S.configured ? "off" : "wait");
+  pill.textContent = online ? "Connected" : S.configured ? "Can't reach robot" : "Set up";
+
+  const showSetup = !online || forceSetup;
+  $("setup").classList.toggle("hidden", !showSetup);
+  for (const id of ["controls", "modeCard", "driveCard"]) $(id).classList.toggle("hidden", !online);
+  $("schedCard").classList.toggle("hidden", !S.configured);
+  $("advCard").classList.toggle("hidden", !S.configured);
+  $("problem").textContent = S.problem || "";
+  $("problem").classList.toggle("hidden", !S.problem);
+  if (S.device && !$("f-host").value) {
+    $("f-host").value = S.device.host; $("f-id").value = S.device.id; $("f-ver").value = String(S.device.version);
+  }
+
+  if (online) {
+    const b = r.battery ?? 0;
+    $("battery").textContent = r.battery == null ? "–" : b + "%";
+    $("ringArc").style.strokeDashoffset = 264 - 264 * b / 100;
+    $("ringArc").style.stroke = b < 20 ? "var(--bad)" : b < 40 ? "var(--warn)" : "var(--good)";
+    $("status").textContent = friendly(r);
+    $("detail").textContent = `${LABEL[(r.mode||"").toLowerCase()] || r.mode || "–"} · ${LABEL[ROBOT_FAN[r.fan_speed]] || r.fan_speed || "–"} suction`;
+    $("robotError").textContent = r.has_error ? `Error: ${r.error}. Check the wheels and brushes for tangles.` : "";
+    $("robotError").classList.toggle("hidden", !r.has_error);
+    $("quietNote").classList.toggle("hidden", !S.quiet_now);
+    const main = $("mainBtn");
+    if (r.cleaning) { main.textContent = "Pause"; main.dataset.act = "pause"; }
+    else if (/pause/i.test(r.status)) { main.textContent = "Resume"; main.dataset.act = "resume"; }
+    else { main.textContent = "Start cleaning"; main.dataset.act = "start"; }
+    main.disabled = busy;
+    if (r.cleaning || /pause/i.test(r.status)) {
+      choice.fan_speed = ROBOT_FAN[r.fan_speed] || choice.fan_speed;
+      choice.mode = Object.keys(LABEL).find(k => k.replace("_", "") === String(r.mode).toLowerCase()) || choice.mode;
+    }
+    $("fanHint").textContent = r.cleaning ? "Changes suction right away." : "Applies next time you press Start.";
+    chips("modes", S.modes.filter(m => m !== "nosweep"), choice.mode, (m) => { choice.mode = m; storage("mode", m); render(); });
+    chips("fans", S.fan_speeds, choice.fan_speed, async (f) => {
+      choice.fan_speed = f; storage("fan", f); render();
+      if (S.robot.cleaning) await send({ action: "fan", fan_speed: f }, `Suction: ${LABEL[f]}`);
+    });
+    $("raw").textContent = "Raw data points:\n" + JSON.stringify(r.raw, null, 1);
+  }
+
+  const sl = $("schedList"); sl.innerHTML = "";
+  if (!S.schedules.length) sl.innerHTML = "<li><span>No schedules</span></li>";
+  for (const s of S.schedules) {
+    const days = s.days.length === 7 ? "Every day" : s.days.join() === "0,1,2,3,4" ? "Weekdays"
+      : s.days.join() === "5,6" ? "Weekends" : s.days.map(d => DAYS[d]).join(", ");
+    sl.insertAdjacentHTML("beforeend", `<li><span>${esc(s.name)}<br><small class="r">${LABEL[s.mode]||s.mode}${s.fan_speed ? " · " + (LABEL[s.fan_speed]||s.fan_speed) : ""}</small></span><span class="r">${days}<br>${s.at}</span></li>`);
+  }
+  if (S.quiet_hours) sl.insertAdjacentHTML("beforeend", `<li><span>Quiet hours</span><span class="r">${S.quiet_hours.start}–${S.quiet_hours.end}</span></li>`);
+
+  const ll = $("logList");
+  ll.innerHTML = S.log.length ? "" : "<li><span>Nothing yet</span></li>";
+  for (const e of S.log) ll.insertAdjacentHTML("beforeend", `<li><span>${esc(e.title)}<br><small class="r">${esc(e.message)}</small></span><span class="r">${esc(e.at)}</span></li>`);
+
+  if (S.device) $("devInfo").innerHTML = `<li><span>IP address</span><span class="r">${esc(S.device.host)}</span></li><li><span>Device ID</span><span class="r">${esc(S.device.id)}</span></li><li><span>Protocol</span><span class="r">${S.device.version}</span></li>`;
+}
+
+function chips(id, list, selected, onPick) {
+  const el = $(id); el.innerHTML = "";
+  for (const v of list) {
+    const b = document.createElement("button");
+    b.className = "chip"; b.textContent = LABEL[v] || v; b.setAttribute("aria-pressed", v === selected);
+    b.onclick = () => onPick(v); el.appendChild(b);
+  }
+}
+
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+async function send(body, okMsg) {
+  busy = true; render();
+  try { await api("/api/command", body); if (okMsg) toast(okMsg); }
+  catch (e) { toast(e.message); }
+  finally { busy = false; setTimeout(refresh, 800); }
+}
+
+$("mainBtn").onclick = () => {
+  const act = $("mainBtn").dataset.act;
+  if (act === "start") send({ action: "start", mode: choice.mode, fan_speed: choice.fan_speed }, "Off it goes");
+  else send({ action: act }, act === "pause" ? "Paused" : "Resuming");
+};
+document.querySelectorAll("[data-act]").forEach(b => { if (b.id !== "mainBtn")
+  b.onclick = () => b.dataset.act === "spot"
+    ? send({ action: "start", mode: "spot", fan_speed: choice.fan_speed }, "Spot cleaning")
+    : send({ action: b.dataset.act }, { home: "Going home", find: "Beep!" }[b.dataset.act]); });
+document.querySelectorAll("[data-drive]").forEach(b => b.onclick = () => send({ action: "drive", direction: b.dataset.drive }));
+$("reconfigure").onclick = () => { forceSetup = true; render(); $("setup").scrollIntoView({ behavior: "smooth" }); };
+
+$("scanBtn").onclick = async () => {
+  const btn = $("scanBtn"), out = $("scanResults");
+  btn.disabled = true; btn.textContent = "Looking… (about 10 seconds)"; out.innerHTML = "";
+  try {
+    const { devices } = await api("/api/scan", {});
+    if (!devices.length) out.innerHTML = `<p class="hint">Didn't hear from any robot. Check it's switched on and connected to Wi-Fi (its light should be steady, not flashing), and that this computer is on the same Wi-Fi network rather than a guest network.</p>`;
+    for (const d of devices) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "found";
+      b.innerHTML = `<b>${esc(d.ip)}</b> · protocol ${esc(d.version)}<br><small>ID ${esc(d.id)}. Tap to use</small>`;
+      b.onclick = () => { $("f-host").value = d.ip; $("f-id").value = d.id; $("f-ver").value = String(d.version || "3.3"); $("f-key").focus(); };
+      out.appendChild(b);
+    }
+  } catch (e) { out.innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
+  finally { btn.disabled = false; btn.textContent = "Find my robot"; }
+};
+
+$("setupForm").onsubmit = async (ev) => {
+  ev.preventDefault();
+  try {
+    S = await api("/api/setup", { host: $("f-host").value, id: $("f-id").value, local_key: $("f-key").value, version: $("f-ver").value });
+    $("f-key").value = "";
+    forceSetup = false; render();
+    toast(S.online ? "Connected!" : "Saved, but the robot didn't answer yet.");
+  } catch (e) { toast(e.message); }
+};
+
+refresh();
+setInterval(() => { if (!document.hidden && !busy) refresh(); }, 5000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+</script>
+</body>
+</html>

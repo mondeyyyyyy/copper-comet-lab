@@ -49,3 +49,8 @@ name = "Edges on Wednesday"
 at = "14:00"
 days = ["wed"]
 mode = "edge"
+
+# The phone/PC app (`python -m g30 app`). Anyone on your Wi-Fi can open it;
+# set a PIN to stop housemates or guests from driving the robot around.
+[app]
+pin = ""

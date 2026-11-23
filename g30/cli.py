@@ -83,12 +83,21 @@ def main(argv: list[str] | None = None) -> int:
     dr.add_argument("direction", choices=list(dps.DIRECTIONS))
     sub.add_parser("watch", help="run schedules, quiet hours and alerts (leave this running)")
     sub.add_parser("test-notify", help="send a test phone notification")
+    ap = sub.add_parser("app", help="run the phone/PC app (also runs schedules and alerts)")
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--demo", action="store_true", help="use a pretend robot to try the app")
 
     a = p.parse_args(argv)
     logging.basicConfig(
         level=logging.DEBUG if a.verbose else logging.INFO,
         format="%(asctime)s %(levelname)s %(message)s",
     )
+
+    if a.cmd == "app":
+        from .server import serve
+
+        serve(a.config, port=a.port, demo=a.demo)
+        return 0
 
     try:
         cfg = load(a.config)

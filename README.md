@@ -19,6 +19,31 @@ doesn't change the robot's firmware, so the eufy app keeps working too.
 > The G30 navigates with a gyroscope, not lidar, so it has no map. Room
 > selection and no-go zones aren't possible on this model.
 
+## The app (phone + PC)
+
+```bash
+python -m g30 app            # the real thing
+python -m g30 app --demo     # try it with a pretend robot first
+```
+
+It prints two addresses. Open the first on the PC and the second on your phone
+(the phone has to be on the same Wi-Fi). On the phone, use **Add to Home Screen**
+so it opens full-screen like a normal app:
+
+- **iPhone:** Safari, then the Share button, then *Add to Home Screen*
+- **Android:** Chrome, then the ⋮ menu, then *Add to Home screen*
+- **PC:** Chrome or Edge, then the install icon in the address bar (or just bookmark it)
+
+The app also runs the schedules and alerts, so you don't need `watch` as well.
+The PC has to stay on for the app to work. If it sleeps a lot, use a Raspberry
+Pi instead. If the robot isn't connected, the app opens on a **Connect your
+robot** screen with a *Find my robot* button that searches your Wi-Fi for it.
+
+Anyone on your Wi-Fi can open the app. To lock it, set a PIN under `[app]` in
+`config.toml`. It only works at home. To use it while you're out, install
+[Tailscale](https://tailscale.com) on the PC and the phone. Don't open the port
+on your router.
+
 ## What you need
 
 - An always-on computer on the same Wi-Fi: a Raspberry Pi, an old laptop or a NAS.
@@ -110,7 +135,8 @@ User=pi
 WantedBy=multi-user.target
 ```
 
-then run `sudo systemctl enable --now robovac`. Remove any schedules in the eufy
+then run `sudo systemctl enable --now robovac`. (Use `app` instead of `watch` in
+`ExecStart` if you want the app.) Remove any schedules in the eufy
 app so the two don't clash.
 
 ## Commands

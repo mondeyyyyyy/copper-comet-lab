@@ -166,3 +166,76 @@ def test_finished_and_stuck_alerts():
     assert b.step(datetime(2026, 11, 23, 11, 10), state(status="Running")) == []
     done = b.step(datetime(2026, 11, 23, 11, 20), state(status="Charging"))
     assert done == [Notify("Cleaning finished", "Back on the dock after about 80 min.")]
+
+
+# ---- app server -----------------------------------------------------------
+
+import json as _json
+import threading
+import urllib.request
+from http.server import ThreadingHTTPServer
+
+from g30.server import App, make_handler, save_device
+
+
+def _run(app, pin=None):
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(app, pin))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return httpd, f"http://127.0.0.1:{httpd.server_address[1]}"
+
+
+def _req(url, body=None, pin=None):
+    headers = {"Content-Type": "application/json"}
+    if pin:
+        headers["X-Pin"] = pin
+    data = None if body is None else _json.dumps(body).encode()
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, data, headers)) as r:
+            return r.status, _json.loads(r.read() or b"{}") if "api" in url else r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, _json.loads(e.read())
+
+
+def test_app_demo_end_to_end():
+    app = App(ROOT / "config.example.toml", demo=True)
+    httpd, base = _run(app)
+    try:
+        code, page = _req(base + "/")
+        assert code == 200 and b"RoboVac" in page
+        code, st = _req(base + "/api/state")
+        assert st["online"] and st["robot"]["docked"] and len(st["schedules"]) == 3
+        assert _req(base + "/api/command", {"action": "start", "mode": "edge", "fan_speed": "max"})[0] == 200
+        st = _req(base + "/api/state")[1]
+        assert st["robot"]["cleaning"] and st["robot"]["mode"] == "Edge"
+        assert _req(base + "/api/command", {"action": "home"})[0] == 200
+        assert _req(base + "/api/command", {"action": "fly"})[0] == 400
+        assert _req(base + "/api/setup", {"id": "a", "host": "b", "local_key": "c"})[0] == 400
+    finally:
+        httpd.shutdown()
+
+
+def test_app_pin_required():
+    app = App(ROOT / "config.example.toml", demo=True)
+    httpd, base = _run(app, pin="1234")
+    try:
+        assert _req(base + "/api/state")[0] == 401
+        assert _req(base + "/api/state", pin="0000")[0] == 401
+        assert _req(base + "/api/state", pin="1234")[0] == 200
+    finally:
+        httpd.shutdown()
+
+
+def test_app_without_config_shows_setup(tmp_path):
+    app = App(tmp_path / "config.toml")
+    st = app.state()
+    assert not st["configured"] and not st["online"] and st["problem"]
+
+
+def test_save_device_keeps_other_settings(tmp_path):
+    p = tmp_path / "config.toml"
+    save_device(p, "dev123", "192.168.1.9", "abcdefghijklmnop", 3.4)
+    c = load(p)
+    assert (c.device_id, c.host, c.local_key, c.version) == ("dev123", "192.168.1.9", "abcdefghijklmnop", 3.4)
+    assert len(c.schedules) == 3  # example schedules survived
+    save_device(p, "dev123", "192.168.1.10", "abcdefghijklmnop", 3.3)
+    assert load(p).host == "192.168.1.10" and len(load(p).schedules) == 3

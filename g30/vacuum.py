@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -68,6 +69,8 @@ def _pick(name: str, table: dict[str, str]) -> str:
 class G30:
     def __init__(self, transport: Transport):
         self._t = transport
+        # The app's web requests and the scheduler share one connection.
+        self._lock = threading.RLock()
 
     @classmethod
     def connect(cls, device_id: str, host: str, local_key: str, version: float = 3.3) -> "G30":
@@ -80,7 +83,8 @@ class G30:
 
     # ---- reading -------------------------------------------------------
     def state(self) -> State:
-        reply = self._t.status() or {}
+        with self._lock:
+            reply = self._t.status() or {}
         if "Error" in reply:
             raise VacuumError(f"{reply.get('Error')} (code {reply.get('Err')})")
         d = {str(k): v for k, v in (reply.get("dps") or {}).items()}
@@ -104,23 +108,30 @@ class G30:
         values: dict[str, Any] = {dps.MODE: _pick(mode, dps.MODES)}
         if fan_speed:
             values[dps.FAN_SPEED] = _pick(fan_speed, dps.FAN_SPEEDS)
-        self._check(self._t.set_multiple_values(values))
-        self._check(self._t.set_value(dps.START_PAUSE, True))
+        with self._lock:
+            self._check(self._t.set_multiple_values(values))
+            self._check(self._t.set_value(dps.START_PAUSE, True))
 
     def pause(self) -> None:
-        self._check(self._t.set_value(dps.START_PAUSE, False))
+        with self._lock:
+            self._check(self._t.set_value(dps.START_PAUSE, False))
 
     def resume(self) -> None:
-        self._check(self._t.set_value(dps.START_PAUSE, True))
+        with self._lock:
+            self._check(self._t.set_value(dps.START_PAUSE, True))
 
     def return_home(self) -> None:
-        self._check(self._t.set_value(dps.RETURN_HOME, True))
+        with self._lock:
+            self._check(self._t.set_value(dps.RETURN_HOME, True))
 
     def locate(self) -> None:
-        self._check(self._t.set_value(dps.LOCATE, True))
+        with self._lock:
+            self._check(self._t.set_value(dps.LOCATE, True))
 
     def set_fan_speed(self, speed: str) -> None:
-        self._check(self._t.set_value(dps.FAN_SPEED, _pick(speed, dps.FAN_SPEEDS)))
+        with self._lock:
+            self._check(self._t.set_value(dps.FAN_SPEED, _pick(speed, dps.FAN_SPEEDS)))
 
     def drive(self, direction: str) -> None:
-        self._check(self._t.set_value(dps.DIRECTION, _pick(direction, dps.DIRECTIONS)))
+        with self._lock:
+            self._check(self._t.set_value(dps.DIRECTION, _pick(direction, dps.DIRECTIONS)))
