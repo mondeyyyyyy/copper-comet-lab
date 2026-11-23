@@ -34,6 +34,25 @@ so it opens full-screen like a normal app:
 - **Android:** Chrome, then the ⋮ menu, then *Add to Home screen*
 - **PC:** Chrome or Edge, then the install icon in the address bar (or just bookmark it)
 
+What's in it:
+
+- **Home:** status, battery, start/pause, dock, spot clean, beep, mode and
+  suction, a **Start later** timer, and hold-to-drive arrows
+- **Schedule:** add, edit and switch schedules on or off, **holiday mode** to
+  pause them all until a date, and quiet hours
+- **History:** cleans per day, weekly totals, recent cleans, and
+  **maintenance reminders** for the filter and brushes, counted in hours of
+  cleaning (the intervals are estimates)
+- **Settings:** find and connect the robot, phone alerts with a test button,
+  battery guard, stuck warning, and an optional PIN
+- On a PC: <kbd>Space</kbd> start/pause, <kbd>H</kbd> dock, <kbd>B</kbd> beep,
+  arrow keys drive, <kbd>1</kbd>–<kbd>4</kbd> switch tabs
+
+It's quick because one background thread talks to the robot and the app gets
+changes pushed to it live, so the page never waits on the robot. Settings you
+change in the app are saved to `config.toml`. History and reminders are saved to
+`g30-data.json` next to it.
+
 The app also runs the schedules and alerts, so you don't need `watch` as well.
 The PC has to stay on for the app to work. If it sleeps a lot, use a Raspberry
 Pi instead. If the robot isn't connected, the app opens on a **Connect your

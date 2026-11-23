@@ -77,8 +77,10 @@ class G30:
         import tinytuya  # imported lazily so tests don't need the network stack
 
         dev = tinytuya.Device(device_id, host, local_key, version=version)
-        dev.set_socketPersistent(False)
+        # Keep one connection open: skips the handshake on every command.
+        dev.set_socketPersistent(True)
         dev.set_socketTimeout(5)
+        dev.set_socketRetryLimit(2)
         return cls(dev)
 
     # ---- reading -------------------------------------------------------

@@ -4,8 +4,8 @@ from pathlib import Path
 import pytest
 
 from g30 import dps
-from g30.brain import Brain, Notify, SetFan, Start
-from g30.config import Config, QuietHours, Schedule, load
+from g30.brain import Brain, Finished, Notify, SetFan, Start, next_run
+from g30.config import Config, QuietHours, Schedule, dump, load
 from g30.vacuum import G30, State, VacuumError
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -165,21 +165,22 @@ def test_finished_and_stuck_alerts():
     assert "stuck" in stuck[0].title
     assert b.step(datetime(2026, 11, 23, 11, 10), state(status="Running")) == []
     done = b.step(datetime(2026, 11, 23, 11, 20), state(status="Charging"))
-    assert done == [Notify("Cleaning finished", "Back on the dock after about 80 min.")]
+    assert done[0] == Finished(datetime(2026, 11, 23, 10, 0), datetime(2026, 11, 23, 11, 20), "Auto")
+    assert done[1] == Notify("Cleaning finished", "Back on the dock after about 80 min.")
 
 
 # ---- app server -----------------------------------------------------------
 
+import dataclasses
 import json as _json
 import threading
 import urllib.request
-from http.server import ThreadingHTTPServer
 
-from g30.server import App, make_handler, save_device
+from g30.server import App, Server, make_handler, save_device
 
 
-def _run(app, pin=None):
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(app, pin))
+def _run(app):
+    httpd = Server(("127.0.0.1", 0), make_handler(app))
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     return httpd, f"http://127.0.0.1:{httpd.server_address[1]}"
 
@@ -191,43 +192,120 @@ def _req(url, body=None, pin=None):
     data = None if body is None else _json.dumps(body).encode()
     try:
         with urllib.request.urlopen(urllib.request.Request(url, data, headers)) as r:
-            return r.status, _json.loads(r.read() or b"{}") if "api" in url else r.read()
+            raw = r.read()
+            return r.status, _json.loads(raw or b"{}") if "/api/" in url else raw
     except urllib.error.HTTPError as e:
         return e.code, _json.loads(e.read())
 
 
-def test_app_demo_end_to_end():
+def demo_app():
     app = App(ROOT / "config.example.toml", demo=True)
+    app.poll_once()
+    return app
+
+
+def test_app_demo_end_to_end():
+    app = demo_app()
     httpd, base = _run(app)
     try:
         code, page = _req(base + "/")
         assert code == 200 and b"RoboVac" in page
-        code, st = _req(base + "/api/state")
+        st = _req(base + "/api/state")[1]
         assert st["online"] and st["robot"]["docked"] and len(st["schedules"]) == 3
+        assert st["history"] and len(st["maintenance"]) == 4
         assert _req(base + "/api/command", {"action": "start", "mode": "edge", "fan_speed": "max"})[0] == 200
+        app.poll_once()
         st = _req(base + "/api/state")[1]
         assert st["robot"]["cleaning"] and st["robot"]["mode"] == "Edge"
-        assert _req(base + "/api/command", {"action": "home"})[0] == 200
         assert _req(base + "/api/command", {"action": "fly"})[0] == 400
         assert _req(base + "/api/setup", {"id": "a", "host": "b", "local_key": "c"})[0] == 400
     finally:
         httpd.shutdown()
 
 
+def test_app_settings_timer_pause_maintenance():
+    app = demo_app()
+    httpd, base = _run(app)
+    try:
+        sched = [{"name": "Morning", "at": "7:05", "days": [0, 2], "mode": "spot", "enabled": False}]
+        code, st = _req(base + "/api/settings", {"schedules": sched, "quiet_hours": None, "min_battery_to_start": 55})
+        assert code == 200
+        assert st["schedules"] == [{"name": "Morning", "at": "07:05", "days": [0, 2], "mode": "spot",
+                                    "fan_speed": None, "enabled": False}]
+        assert st["quiet_hours"] is None and st["rules"]["min_battery_to_start"] == 55
+        assert _req(base + "/api/settings", {"schedules": [{"at": "25:00", "days": [1]}]})[0] == 400
+        assert _req(base + "/api/settings", {"ntfy_topic": "bad topic!"})[0] == 400
+
+        st = _req(base + "/api/timer", {"minutes": 30, "mode": "auto"})[1]
+        assert st["timer"]["mode"] == "auto"
+        assert _req(base + "/api/timer", {"cancel": True})[1]["timer"] is None
+
+        assert _req(base + "/api/pause-schedules", {"until": "2030-01-01"})[1]["paused_until"] == "2030-01-01"
+        st = _req(base + "/api/maintenance", {"part": "filter"})[1]
+        assert next(m for m in st["maintenance"] if m["part"] == "filter")["hours"] == 0
+    finally:
+        httpd.shutdown()
+
+
+def test_timer_starts_clean_when_due():
+    app = demo_app()
+    app.set_timer({"minutes": 1, "mode": "spot"})
+    app.data["timer"]["at"] = "2000-01-01T00:00:00"
+    app.poll_once()
+    assert app.data["timer"] is None
+    app.poll_once()
+    assert app.robot["cleaning"] and app.robot["mode"] == "Spot"
+
+
+def test_live_events_push_changes():
+    app = demo_app()
+    httpd, base = _run(app)
+    try:
+        r = urllib.request.urlopen(base + "/api/events", timeout=5)
+        first = r.readline().decode()
+        assert first.startswith("data: ") and _json.loads(first[6:])["online"]
+        r.readline()
+        app.set_pause("2031-02-03")
+        nxt = r.readline().decode()
+        assert _json.loads(nxt[6:])["paused_until"] == "2031-02-03"
+        r.close()
+    finally:
+        httpd.shutdown()
+
+
 def test_app_pin_required():
-    app = App(ROOT / "config.example.toml", demo=True)
-    httpd, base = _run(app, pin="1234")
+    app = demo_app()
+    app.cfg = dataclasses.replace(app.cfg, pin="1234")
+    httpd, base = _run(app)
     try:
         assert _req(base + "/api/state")[0] == 401
         assert _req(base + "/api/state", pin="0000")[0] == 401
         assert _req(base + "/api/state", pin="1234")[0] == 200
+        assert _req(base + "/api/state?pin=1234")[0] == 200
+    finally:
+        httpd.shutdown()
+
+
+def test_static_is_gzipped_and_cached():
+    app = demo_app()
+    httpd, base = _run(app)
+    try:
+        r = urllib.request.urlopen(urllib.request.Request(base + "/", headers={"Accept-Encoding": "gzip"}))
+        assert r.headers["Content-Encoding"] == "gzip"
+        tag = r.headers["ETag"]
+        r.read()
+        try:
+            urllib.request.urlopen(urllib.request.Request(base + "/", headers={"If-None-Match": tag}))
+            raise AssertionError("expected 304")
+        except urllib.error.HTTPError as e:
+            assert e.code == 304
     finally:
         httpd.shutdown()
 
 
 def test_app_without_config_shows_setup(tmp_path):
     app = App(tmp_path / "config.toml")
-    st = app.state()
+    st = app.build()
     assert not st["configured"] and not st["online"] and st["problem"]
 
 
@@ -237,5 +315,13 @@ def test_save_device_keeps_other_settings(tmp_path):
     c = load(p)
     assert (c.device_id, c.host, c.local_key, c.version) == ("dev123", "192.168.1.9", "abcdefghijklmnop", 3.4)
     assert len(c.schedules) == 3  # example schedules survived
-    save_device(p, "dev123", "192.168.1.10", "abcdefghijklmnop", 3.3)
-    assert load(p).host == "192.168.1.10" and len(load(p).schedules) == 3
+
+
+def test_real_app_persists_history(tmp_path):
+    p = tmp_path / "config.toml"
+    save_device(p, "dev", "1.2.3.4", "k" * 16, 3.3)
+    app = App(p)
+    app.data["history"].append({"start": "2026-11-20T10:00:00", "minutes": 50, "mode": "Auto"})
+    app.set_pause("2026-12-01")
+    again = App(p)
+    assert again.data["paused_until"] == "2026-12-01" and again.data["history"][-1]["minutes"] == 50

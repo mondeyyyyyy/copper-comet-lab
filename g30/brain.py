@@ -33,12 +33,22 @@ class Notify:
     message: str
 
 
-Action = Start | SetFan | Notify
+@dataclass(frozen=True)
+class Finished:
+    """A completed clean, for the history page."""
+
+    started: datetime
+    ended: datetime
+    mode: str | None
+
+
+Action = Start | SetFan | Notify | Finished
 
 
 class Brain:
     def __init__(self, config: Config):
         self.cfg = config
+        self.paused_until: date | None = None  # holiday mode: no schedules before this day
         self._fired: set[tuple[str, date]] = set()
         self._prev: State | None = None
         self._clean_started: datetime | None = None
@@ -64,7 +74,9 @@ class Brain:
 
     # ---- rules ---------------------------------------------------------
     def _due(self, s: Schedule, now: datetime) -> bool:
-        if now.weekday() not in s.days:
+        if not s.enabled or now.weekday() not in s.days:
+            return False
+        if self.paused_until and now.date() < self.paused_until:
             return False
         at = datetime.combine(now.date(), s.at, tzinfo=now.tzinfo)
         return at <= now < at + SCHEDULE_GRACE
@@ -131,7 +143,26 @@ class Brain:
 
         if prev is not None and not prev.is_docked and state.is_docked and self._clean_started:
             mins = int((now - self._clean_started).total_seconds() // 60)
+            out.append(Finished(self._clean_started, now, prev.mode or state.mode))
             out.append(Notify("Cleaning finished", f"Back on the dock after about {mins} min."))
             self._clean_started = None
 
         return out
+
+
+def next_run(cfg: Config, now: datetime, paused_until: date | None = None) -> tuple[datetime, Schedule] | None:
+    """When the next enabled schedule will fire (looks a week ahead)."""
+    best = None
+    for s in cfg.schedules:
+        if not s.enabled:
+            continue
+        for d in range(8):
+            day = (now + timedelta(days=d)).date()
+            if day.weekday() not in s.days or (paused_until and day < paused_until):
+                continue
+            at = datetime.combine(day, s.at, tzinfo=now.tzinfo)
+            if at > now:
+                if best is None or at < best[0]:
+                    best = (at, s)
+                break
+    return best

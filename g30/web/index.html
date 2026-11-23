@@ -10,84 +10,174 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="RoboVac">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141517" media="(prefers-color-scheme: dark)">
 <style>
+/* ---- Theme: every colour, radius and font lives here, so restyling is one block. ---- */
 :root {
   --bg: #f6f5f2; --card: #ffffff; --ink: #1c1d1f; --muted: #6b6e74; --line: #e6e4df;
-  --accent: #2f6fde; --accent-ink: #ffffff; --soft: #eef3fd;
-  --good: #1f8a5b; --warn: #b7791f; --bad: #c2413b; --chip: #f1f0ec;
+  --accent: #2f6fde; --accent-ink: #ffffff; --soft: #eef3fd; --chip: #f1f0ec;
+  --good: #1f8a5b; --warn: #a86a12; --bad: #c2413b;
+  --radius: 18px; --radius-sm: 12px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04);
+  --nav-h: 64px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #141517; --card: #1d1f22; --ink: #eceef0; --muted: #9aa0a8; --line: #2c2f33;
-    --accent: #6f9cf0; --accent-ink: #0d1424; --soft: #1e2a40;
-    --good: #4cc38a; --warn: #e0a640; --bad: #f07067; --chip: #26292d;
-    --shadow: none;
+    --accent: #6f9cf0; --accent-ink: #0d1424; --soft: #1e2a40; --chip: #26292d;
+    --good: #4cc38a; --warn: #e0a640; --bad: #f07067; --shadow: none;
   }
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--ink);
-  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-main { max-width: 560px; margin: 0 auto;
-  padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
-header { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 16px; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 var(--font);
+  -webkit-tap-highlight-color: transparent; }
+main { max-width: 640px; margin: 0 auto;
+  padding: max(16px, env(safe-area-inset-top)) 16px calc(var(--nav-h) + 24px + env(safe-area-inset-bottom)); }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 16px; }
 h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
-h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
-  margin: 0 0 10px; font-weight: 600; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
 .pill { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: var(--chip); color: var(--muted);
-  display: inline-flex; align-items: center; gap: 6px; }
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .pill.ok { color: var(--good); } .pill.off { color: var(--bad); } .pill.wait { color: var(--warn); }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px;
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px;
   margin-bottom: 14px; box-shadow: var(--shadow); }
 .hero { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; }
 .ring { width: 96px; height: 96px; position: relative; }
-.ring svg { transform: rotate(-90deg); }
+.ring svg { transform: rotate(-90deg); display: block; }
+.ring circle { transition: stroke-dashoffset .6s ease, stroke .3s; }
 .ring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 22px; font-variant-numeric: tabular-nums; }
 .status { font-size: 22px; font-weight: 650; margin: 0 0 2px; }
 .sub { color: var(--muted); font-size: 14px; margin: 0; }
-.alert { margin-top: 12px; padding: 10px 12px; border-radius: 12px; font-size: 14px;
+.alert { margin-top: 12px; padding: 10px 12px; border-radius: var(--radius-sm); font-size: 14px;
   background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); }
 .alert.info { background: var(--soft); color: var(--ink); }
-button { font: inherit; border: 0; cursor: pointer; color: inherit; }
+.alert.warn { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--ink);
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+button { font: inherit; border: 0; cursor: pointer; color: inherit; background: none; }
 button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .primary { width: 100%; padding: 16px; border-radius: 14px; background: var(--accent); color: var(--accent-ink);
-  font-weight: 650; font-size: 17px; margin-top: 16px; }
-.row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 10px; }
-.btn { padding: 12px 8px; border-radius: 12px; background: var(--chip); font-weight: 550; font-size: 15px;
-  display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  font-weight: 650; font-size: 17px; margin-top: 16px; transition: transform .08s; }
+.primary:active, .btn:active, .chip:active { transform: scale(.97); }
+.small-btn { padding: 8px 14px; border-radius: 10px; background: var(--chip); font-size: 14px; font-weight: 550; white-space: nowrap; }
+.small-btn.accent { background: var(--accent); color: var(--accent-ink); }
+.small-btn.danger { color: var(--bad); }
+.row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+.btn { padding: 12px 6px; border-radius: var(--radius-sm); background: var(--chip); font-weight: 550; font-size: 15px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; transition: transform .08s; }
 .btn svg { width: 22px; height: 22px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { padding: 9px 14px; border-radius: 999px; background: var(--chip); font-size: 15px; }
+.chip { padding: 9px 14px; border-radius: 999px; background: var(--chip); font-size: 15px; transition: transform .08s; }
 .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .hint { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
-.pad { display: grid; grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(2, 56px); gap: 8px;
-  justify-content: center; margin-top: 8px; }
-.pad button { border-radius: 12px; background: var(--chip); font-size: 20px; }
+.split { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.pad { display: grid; grid-template-columns: repeat(3, 68px); grid-template-rows: repeat(2, 60px); gap: 8px;
+  justify-content: center; margin-top: 4px; user-select: none; -webkit-user-select: none; touch-action: none; }
+.pad button { border-radius: var(--radius-sm); background: var(--chip); font-size: 20px; }
+.pad button.held { background: var(--accent); color: var(--accent-ink); }
 .list { list-style: none; margin: 0; padding: 0; }
-.list li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 15px; }
-.list li:first-child { border-top: 0; padding-top: 0; }
-.list .r { color: var(--muted); text-align: right; font-size: 14px; }
-details summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
-details summary::-webkit-details-marker { display: none; }
-details summary h2 { margin: 0; }
-details summary::after { content: ""; width: 8px; height: 8px; border-right: 2px solid var(--muted);
+.list > li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0;
+  border-top: 1px solid var(--line); font-size: 15px; }
+.list > li:first-child { border-top: 0; padding-top: 0; }
+.list > li:last-child { padding-bottom: 0; }
+.r { color: var(--muted); text-align: right; font-size: 14px; }
+.muted { color: var(--muted); font-size: 14px; }
+details > summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary h2 { margin: 0; }
+details > summary::after { content: ""; width: 8px; height: 8px; border-right: 2px solid var(--muted);
   border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .2s; margin-right: 4px; }
-details[open] summary::after { transform: rotate(45deg); }
-details[open] summary { margin-bottom: 12px; }
+details[open] > summary::after { transform: rotate(45deg); }
+details[open] > summary { margin-bottom: 14px; }
 label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
 input, select { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line);
   background: var(--bg); color: var(--ink); font: inherit; }
-.found { width: 100%; text-align: left; padding: 12px; border-radius: 12px; background: var(--soft); margin-top: 8px; font-size: 14px; }
-.toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%);
-  background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px;
-  opacity: 0; transition: opacity .2s; pointer-events: none; max-width: calc(100% - 32px); }
-.toast.show { opacity: 1; }
+input[type="time"], input[type="date"] { min-height: 44px; }
+input[type="range"] { padding: 0; accent-color: var(--accent); border: 0; background: none; }
+.inline { display: flex; gap: 8px; align-items: center; }
+.inline input { flex: 1; min-width: 0; }
+.found { width: 100%; text-align: left; padding: 12px; border-radius: var(--radius-sm); background: var(--soft); margin-top: 8px; font-size: 14px; }
 .hidden { display: none !important; }
 .raw { font: 12px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; color: var(--muted); margin: 0; }
+
+/* switch */
+.switch { position: relative; width: 48px; height: 28px; flex: none; display: inline-block; margin: 0; }
+.switch input { position: absolute; opacity: 0; inset: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; z-index: 1; }
+.switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--line); transition: background .2s; pointer-events: none; }
+.switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
+.switch input:checked + span { background: var(--accent); }
+.switch input:checked + span::after { transform: translateX(20px); }
+.switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* schedule rows */
+.sched { cursor: pointer; }
+.sched .t { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.sched.off .t, .sched.off .name { color: var(--muted); }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.days button { aspect-ratio: 1; border-radius: 50%; background: var(--chip); font-size: 14px; font-weight: 600;
+  max-width: 44px; width: 100%; justify-self: center; }
+.days button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+
+/* stats + chart */
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+.tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px; box-shadow: var(--shadow); }
+.tile b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.tile span { font-size: 13px; color: var(--muted); }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart text { fill: var(--muted); font-size: 11px; font-family: var(--font); }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .bar { fill: var(--accent); transition: opacity .12s; }
+.chart .hit { fill: transparent; cursor: pointer; }
+.chart .bar.on { opacity: .75; }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 13px;
+  padding: 6px 9px; border-radius: 8px; white-space: nowrap; transform: translate(-50%, -100%); opacity: 0; transition: opacity .12s; }
+.tip.show { opacity: 1; }
+.meter { height: 8px; border-radius: 999px; background: var(--chip); overflow: hidden; margin-top: 6px; }
+.meter i { display: block; height: 100%; border-radius: 999px; background: var(--good); }
+.meter.due i { background: var(--warn); }
+.part { flex: 1; min-width: 0; }
+.badge { font-size: 12px; font-weight: 600; color: var(--warn); margin-left: 6px; }
+
+/* nav */
+nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: color-mix(in srgb, var(--card) 92%, transparent);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+nav.tabs button { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; color: var(--muted); padding: 6px 0; border-radius: 10px; }
+nav.tabs button svg { width: 24px; height: 24px; }
+nav.tabs button[aria-selected="true"] { color: var(--accent); }
+.kbd-hint { display: none; }
+@media (min-width: 760px) {
+  main { padding-bottom: 32px; }
+  nav.tabs { position: static; display: flex; gap: 4px; background: var(--chip); border: 0; border-radius: 12px;
+    padding: 4px; margin: 0 0 16px; backdrop-filter: none; }
+  nav.tabs button { flex-direction: row; gap: 8px; font-size: 14px; padding: 8px 14px; flex: 1; justify-content: center; }
+  nav.tabs button svg { width: 18px; height: 18px; }
+  nav.tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+  .kbd-hint { display: block; }
+}
+kbd { font: 12px ui-monospace, Menlo, monospace; background: var(--chip); border-radius: 5px; padding: 1px 5px; }
+
+/* sheet */
+dialog { border: 0; padding: 0; background: var(--card); color: var(--ink); border-radius: var(--radius); width: min(520px, calc(100% - 24px));
+  max-height: calc(100dvh - 48px); box-shadow: 0 12px 48px rgba(0,0,0,.25); }
+dialog::backdrop { background: rgba(0,0,0,.4); }
+dialog form { padding: 20px; }
+dialog h3 { margin: 0; font-size: 18px; }
+@media (max-width: 759px) {
+  dialog { margin: auto 0 0; width: 100%; max-width: 100%; border-radius: var(--radius) var(--radius) 0 0;
+    padding-bottom: env(safe-area-inset-bottom); }
+}
+.toast { position: fixed; left: 50%; bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px; z-index: 10;
+  opacity: 0; transition: opacity .2s; pointer-events: none; max-width: calc(100% - 32px); }
+.toast.show { opacity: 1; }
+@media (min-width: 760px) { .toast { bottom: 24px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
@@ -97,250 +187,669 @@ input, select { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1p
     <span id="pill" class="pill wait">Connecting…</span>
   </header>
 
-  <!-- Main controls -->
-  <section id="controls" class="card hidden">
-    <div class="hero">
-      <div class="ring" aria-label="battery">
-        <svg width="96" height="96" viewBox="0 0 96 96">
-          <circle cx="48" cy="48" r="42" fill="none" stroke="var(--line)" stroke-width="8"/>
-          <circle id="ringArc" cx="48" cy="48" r="42" fill="none" stroke="var(--good)" stroke-width="8"
-                  stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="264"/>
-        </svg>
-        <b id="battery">–</b>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>Home</button>
+    <button role="tab" data-tab="schedule"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Schedule</button>
+    <button role="tab" data-tab="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>History</button>
+    <button role="tab" data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</button>
+  </nav>
+
+  <!-- ================= HOME ================= -->
+  <div data-panel="home">
+    <div id="offline" class="card hidden">
+      <h2>Can't reach your robot</h2>
+      <p id="offlineMsg" class="muted" style="margin:0"></p>
+      <button class="primary" data-goto="settings">Fix the connection</button>
+    </div>
+
+    <section id="heroCard" class="card">
+      <div class="hero">
+        <div class="ring" aria-label="battery">
+          <svg width="96" height="96" viewBox="0 0 96 96">
+            <circle cx="48" cy="48" r="42" fill="none" stroke="var(--line)" stroke-width="8"/>
+            <circle id="ringArc" cx="48" cy="48" r="42" fill="none" stroke="var(--good)" stroke-width="8"
+                    stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="264"/>
+          </svg>
+          <b id="battery">–</b>
+        </div>
+        <div>
+          <p class="status" id="status">–</p>
+          <p class="sub" id="detail">–</p>
+          <p class="sub" id="whenLine" style="margin-top:4px"></p>
+        </div>
       </div>
-      <div>
-        <p class="status" id="status">–</p>
-        <p class="sub" id="detail">–</p>
+      <div id="robotError" class="alert hidden"></div>
+      <div id="quietNote" class="alert info hidden">Quiet hours: suction stays low.</div>
+      <div id="dueNote" class="alert warn hidden"><span id="dueText"></span><button class="small-btn" data-goto="history">See</button></div>
+      <button class="primary" id="mainBtn">Start cleaning</button>
+      <div class="row">
+        <button class="btn" data-act="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Dock</button>
+        <button class="btn" data-act="spot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/></svg>Spot clean</button>
+        <button class="btn" data-act="find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0"/></svg>Beep</button>
       </div>
+    </section>
+
+    <section class="card" id="modeCard">
+      <h2>Mode</h2>
+      <div class="chips" id="modes"></div>
+      <h2 style="margin-top:18px">Suction</h2>
+      <div class="chips" id="fans"></div>
+      <p class="hint" id="fanHint">Applies next time you press Start.</p>
+    </section>
+
+    <section class="card" id="timerCard">
+      <div class="split"><h2 style="margin:0">Start later</h2><span class="muted" id="timerState"></span></div>
+      <div class="chips" id="timerChips" style="margin-top:12px"></div>
+      <button class="small-btn danger hidden" id="timerCancel" style="margin-top:12px">Cancel timer</button>
+      <p class="hint">Uses the mode and suction picked above, e.g. to start once you've left the house.</p>
+    </section>
+
+    <details class="card" id="driveCard">
+      <summary><h2>Drive</h2></summary>
+      <div class="pad">
+        <span></span><button data-drive="forward" aria-label="forward">▲</button><span></span>
+        <button data-drive="left" aria-label="left">◀</button><button data-drive="back" aria-label="back">▼</button><button data-drive="right" aria-label="right">▶</button>
+      </div>
+      <p class="hint">Hold an arrow to keep moving, e.g. to back off a rug fringe.</p>
+    </details>
+  </div>
+
+  <!-- ================= SCHEDULE ================= -->
+  <div data-panel="schedule" class="hidden">
+    <section class="card" id="holidayCard">
+      <div class="split">
+        <div><h2 style="margin:0 0 4px">Holiday mode</h2><p class="muted" id="holidayState" style="margin:0"></p></div>
+        <button class="small-btn accent hidden" id="holidayOff">Resume</button>
+      </div>
+      <div id="holidayPick" style="margin-top:12px">
+        <div class="chips" id="holidayChips"></div>
+        <div class="inline" style="margin-top:10px">
+          <input type="date" id="holidayDate" aria-label="Pause schedules until">
+          <button class="small-btn accent" id="holidaySet">Pause</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="split" style="margin-bottom:12px"><h2 style="margin:0">Schedules</h2>
+        <button class="small-btn accent" id="addSched">+ Add</button></div>
+      <ul class="list" id="schedList"></ul>
+      <p class="hint" id="nextRun"></p>
+    </section>
+
+    <section class="card">
+      <div class="split"><div><h2 style="margin:0 0 4px">Quiet hours</h2>
+        <p class="muted" style="margin:0">Low suction, no scheduled starts</p></div>
+        <label class="switch"><input type="checkbox" id="qOn" aria-label="Quiet hours on"><span></span></label></div>
+      <div id="qBody">
+        <div class="inline" style="margin-top:4px">
+          <div style="flex:1"><label for="qStart">From</label><input type="time" id="qStart"></div>
+          <div style="flex:1"><label for="qEnd">Until</label><input type="time" id="qEnd"></div>
+        </div>
+        <label>Suction during quiet hours</label>
+        <div class="chips" id="qFan"></div>
+        <div class="split" style="margin-top:16px"><span>Block scheduled cleans</span>
+          <label class="switch"><input type="checkbox" id="qBlock" aria-label="Block scheduled cleans"><span></span></label></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ================= HISTORY ================= -->
+  <div data-panel="history" class="hidden">
+    <div class="tiles">
+      <div class="tile"><b id="stCount">–</b><span>cleans this week</span></div>
+      <div class="tile"><b id="stTime">–</b><span>cleaning this week</span></div>
+      <div class="tile"><b id="stAvg">–</b><span>average clean</span></div>
     </div>
-    <div id="robotError" class="alert hidden"></div>
-    <div id="quietNote" class="alert info hidden">Quiet hours: suction stays low.</div>
-    <button class="primary" id="mainBtn">Start cleaning</button>
-    <div class="row">
-      <button class="btn" data-act="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Dock</button>
-      <button class="btn" data-act="spot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/></svg>Spot clean</button>
-      <button class="btn" data-act="find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0"/></svg>Beep</button>
-    </div>
-  </section>
+    <section class="card" id="chartCard">
+      <h2>Minutes cleaned, last 14 days</h2>
+      <div class="chart" id="chart"></div>
+    </section>
+    <section class="card" id="maintCard">
+      <h2>Maintenance</h2>
+      <ul class="list" id="maintList"></ul>
+      <p class="hint">Counted from hours of cleaning. The intervals are estimates; tap Done after you service a part.</p>
+    </section>
+    <section class="card">
+      <h2>Recent cleans</h2>
+      <ul class="list" id="cleanList"></ul>
+    </section>
+    <details class="card">
+      <summary><h2>Activity log</h2></summary>
+      <ul class="list" id="logList"></ul>
+    </details>
+  </div>
 
-  <section id="modeCard" class="card hidden">
-    <h2>Mode</h2>
-    <div class="chips" id="modes"></div>
-    <h2 style="margin-top:18px">Suction</h2>
-    <div class="chips" id="fans"></div>
-    <p class="hint" id="fanHint">Applies next time you press Start.</p>
-  </section>
+  <!-- ================= SETTINGS ================= -->
+  <div data-panel="settings" class="hidden">
+    <section class="card" id="setup">
+      <h2>Robot connection</h2>
+      <div id="problem" class="alert hidden" style="margin:0 0 12px"></div>
+      <ul class="list" id="devInfo"></ul>
+      <p class="hint">The robot should be switched on and on its dock, and this computer on the same Wi-Fi (not a guest network).</p>
+      <button class="primary" id="scanBtn">Find my robot</button>
+      <div id="scanResults"></div>
+      <details id="setupDetails" style="margin-top:16px">
+        <summary><span>Enter connection details</span></summary>
+        <form id="setupForm">
+          <label for="f-host">Robot IP address</label>
+          <input id="f-host" required placeholder="192.168.1.50" inputmode="decimal" autocomplete="off">
+          <label for="f-id">Device ID</label>
+          <input id="f-id" required autocomplete="off" autocapitalize="off">
+          <label for="f-key">Local key (16 characters)</label>
+          <input id="f-key" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <label for="f-ver">Protocol version</label>
+          <select id="f-ver"><option>3.3</option><option>3.4</option><option>3.5</option></select>
+          <button class="primary" type="submit">Save and connect</button>
+        </form>
+      </details>
+    </section>
 
-  <!-- Setup / troubleshooting -->
-  <section id="setup" class="card hidden">
-    <h2>Connect your robot</h2>
-    <div id="problem" class="alert"></div>
-    <p class="hint">Make sure the robot is switched on and on its dock, and that this computer is on the same Wi-Fi.</p>
-    <button class="primary" id="scanBtn">Find my robot</button>
-    <div id="scanResults"></div>
-    <form id="setupForm">
-      <label for="f-host">Robot IP address</label>
-      <input id="f-host" required placeholder="192.168.1.50" inputmode="decimal" autocomplete="off">
-      <label for="f-id">Device ID</label>
-      <input id="f-id" required autocomplete="off" autocapitalize="off">
-      <label for="f-key">Local key (16 characters)</label>
-      <input id="f-key" required autocomplete="off" autocapitalize="off" spellcheck="false">
-      <label for="f-ver">Protocol version</label>
-      <select id="f-ver"><option>3.3</option><option>3.4</option><option>3.5</option></select>
-      <button class="primary" type="submit">Save and connect</button>
-    </form>
-  </section>
+    <section class="card needs-config">
+      <h2>Phone alerts</h2>
+      <p class="muted" style="margin:0">Get notified when it finishes, gets stuck or goes offline. Install the free <b>ntfy</b> app and subscribe to a long, random topic name.</p>
+      <label for="ntfy">ntfy topic</label>
+      <div class="inline"><input id="ntfy" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="robovac-k3j9x2m8q7">
+        <button class="small-btn accent" id="ntfySave">Save</button></div>
+      <button class="small-btn" id="ntfyTest" style="margin-top:10px">Send a test</button>
+    </section>
 
-  <details class="card hidden" id="driveCard">
-    <summary><h2>Drive</h2></summary>
-    <div class="pad">
-      <span></span><button data-drive="forward" aria-label="forward">▲</button><span></span>
-      <button data-drive="left" aria-label="left">◀</button><button data-drive="back" aria-label="back">▼</button><button data-drive="right" aria-label="right">▶</button>
-    </div>
-    <p class="hint">Each tap nudges it a little, e.g. to back off a rug fringe.</p>
-  </details>
+    <section class="card needs-config">
+      <h2>Rules</h2>
+      <label for="minBat" style="margin-top:0">Don't start a scheduled clean below <b id="minBatVal"></b> battery</label>
+      <input type="range" id="minBat" min="0" max="80" step="5">
+      <label for="stuck">Warn me if a clean runs longer than</label>
+      <select id="stuck"><option value="60">1 hour</option><option value="90">1½ hours</option><option value="120">2 hours</option><option value="180">3 hours</option></select>
+    </section>
 
-  <details class="card hidden" id="schedCard">
-    <summary><h2>Schedule</h2></summary>
-    <ul class="list" id="schedList"></ul>
-    <p class="hint">Edit schedules in <code>config.toml</code> on the computer running the app, then restart it.</p>
-  </details>
+    <section class="card needs-config">
+      <h2>App PIN</h2>
+      <p class="muted" style="margin:0" id="pinState"></p>
+      <div class="inline" style="margin-top:10px"><input id="pin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="New PIN" aria-label="New PIN">
+        <button class="small-btn accent" id="pinSave">Save</button></div>
+      <button class="small-btn danger hidden" id="pinClear" style="margin-top:10px">Remove PIN</button>
+    </section>
 
-  <details class="card" id="logCard">
-    <summary><h2>Activity</h2></summary>
-    <ul class="list" id="logList"><li><span>Nothing yet</span></li></ul>
-  </details>
+    <section class="card">
+      <h2>Install on your phone</h2>
+      <p class="muted" style="margin:0"><b>iPhone:</b> Safari → Share → Add to Home Screen.<br><b>Android:</b> Chrome → ⋮ → Add to Home screen.</p>
+      <p class="muted kbd-hint" style="margin:12px 0 0">Shortcuts: <kbd>Space</kbd> start/pause · <kbd>H</kbd> dock · <kbd>B</kbd> beep · arrows drive · <kbd>1</kbd>–<kbd>4</kbd> tabs</p>
+    </section>
 
-  <details class="card hidden" id="advCard">
-    <summary><h2>Connection</h2></summary>
-    <ul class="list" id="devInfo"></ul>
-    <button class="btn" id="reconfigure" style="width:100%;margin-top:12px">Change robot settings</button>
-    <pre class="raw" id="raw"></pre>
-  </details>
+    <details class="card hidden" id="rawCard">
+      <summary><h2>Raw robot data</h2></summary>
+      <pre class="raw" id="raw"></pre>
+    </details>
+  </div>
 </main>
-<div class="toast" id="toast"></div>
+
+<dialog id="sheet" aria-labelledby="sheetTitle">
+  <form id="schedForm">
+    <div class="split"><h3 id="sheetTitle">New schedule</h3>
+      <label class="switch"><input type="checkbox" id="sEnabled" aria-label="Schedule on"><span></span></label></div>
+    <label for="sName">Name</label>
+    <input id="sName" maxlength="60" placeholder="e.g. While we're at work">
+    <label for="sAt">Time</label>
+    <input id="sAt" type="time" required>
+    <label>Days</label>
+    <div class="days" id="sDays"></div>
+    <label>Mode</label>
+    <div class="chips" id="sMode"></div>
+    <label>Suction</label>
+    <div class="chips" id="sFan"></div>
+    <div class="split" style="margin-top:20px">
+      <button type="button" class="small-btn danger" id="sDelete">Delete</button>
+      <div class="inline"><button type="button" class="small-btn" id="sCancel">Cancel</button>
+        <button type="submit" class="small-btn accent">Save</button></div>
+    </div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
+"use strict";
 const $ = (id) => document.getElementById(id);
 const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const LABEL = { auto: "Auto", small_room: "Small room", spot: "Spot", edge: "Edges",
   standard: "Standard", turbo: "Turbo", max: "Max", boost_iq: "BoostIQ" };
 const ROBOT_FAN = { Standard: "standard", Turbo: "turbo", Max: "max", Boost_IQ: "boost_iq" };
-let S = null, choice = { mode: "auto", fan_speed: null }, forceSetup = false, busy = false;
+const ROBOT_MODE = { Auto: "auto", SmallRoom: "small_room", Spot: "spot", Edge: "edge" };
+let S = null, busy = false, tab = "home", optimistic = null, es = null, pollTimer = null, sentToSetup = false;
 
-function storage(k, v) { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } }
-choice.mode = storage("mode") || "auto";
-choice.fan_speed = storage("fan") || null;
+function store(k, v) { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } }
+const choice = { mode: store("mode") || "auto", fan_speed: store("fan") || null };
 
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show");
-  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 3200); }
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 3000); }
+function buzz() { try { navigator.vibrate && navigator.vibrate(8); } catch {} }
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function ago(ms) { const m = Math.round(ms / 60000); if (m < 1) return "just now"; if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60); if (h < 24) return `${h} h ago`; const d = Math.round(h / 24); return d === 1 ? "yesterday" : `${d} days ago`; }
+function dur(min) { return min < 60 ? `${min}m` : `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, "0")}m`; }
+function dayName(d) { const t = new Date(); t.setHours(0,0,0,0); const x = new Date(d); x.setHours(0,0,0,0);
+  const diff = Math.round((x - t) / 864e5); if (diff === 0) return "Today"; if (diff === 1) return "Tomorrow"; if (diff === -1) return "Yesterday";
+  return x.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }); }
+function hhmm(d) { return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }); }
+function isoDate(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
 
+/* ---------------- networking: live push, polling as a fallback ---------------- */
 async function api(path, body) {
   const headers = { "Content-Type": "application/json" };
-  const pin = storage("pin"); if (pin) headers["X-Pin"] = pin;
+  const pin = store("pin"); if (pin) headers["X-Pin"] = pin;
   const r = await fetch(path, body === undefined ? { headers } : { method: "POST", headers, body: JSON.stringify(body) });
-  if (r.status === 401) {
-    const p = prompt("Enter the app PIN"); if (p) { storage("pin", p); return api(path, body); }
-    throw new Error("PIN needed");
-  }
+  if (r.status === 401) { askPin(); throw new Error("PIN needed"); }
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || `Error ${r.status}`);
+  if (data && "configured" in data) apply(data);
   return data;
 }
+function askPin() { if (askPin.open) return; askPin.open = true;
+  const p = prompt("Enter the app PIN"); askPin.open = false; if (p !== null) { store("pin", p); connect(); } }
 
-async function refresh() {
-  try { S = await api("/api/state"); render(); }
-  catch (e) { $("pill").className = "pill off"; $("pill").textContent = "App offline"; }
+function connect() {
+  if (es) es.close();
+  clearInterval(pollTimer);
+  const pin = store("pin") || "";
+  es = new EventSource("/api/events" + (pin ? "?pin=" + encodeURIComponent(pin) : ""));
+  es.onmessage = (e) => apply(JSON.parse(e.data));
+  es.onerror = () => {  // server restarting, wrong PIN, or something blocking live updates
+    es.close(); es = null;
+    api("/api/state").catch(offlineApp);
+    pollTimer = setInterval(() => { if (!document.hidden) api("/api/state").catch(offlineApp); }, 4000);
+    setTimeout(() => { if (!es) connect(); }, 15000);
+  };
+}
+function offlineApp(e) { if (e && e.message === "PIN needed") return; const p = $("pill"); p.className = "pill off"; p.textContent = "App offline"; }
+
+function apply(snap) {
+  S = snap;
+  if (optimistic && Date.now() < optimistic.until && S.robot) Object.assign(S.robot, optimistic.patch);
+  else optimistic = null;
+  render();
 }
 
+async function send(body, okMsg, patch) {
+  buzz();
+  if (patch && S && S.robot) { optimistic = { patch, until: Date.now() + 2500 }; Object.assign(S.robot, patch); render(); }
+  busy = true; renderMain();
+  try { await api("/api/command", body); if (okMsg) toast(okMsg); }
+  catch (e) { optimistic = null; toast(e.message); }
+  finally { busy = false; renderMain(); }
+}
+async function save(path, body, okMsg) {
+  try { await api(path, body); if (okMsg) toast(okMsg); return true; } catch (e) { toast(e.message); return false; }
+}
+
+/* ---------------- tabs ---------------- */
+function show(t) {
+  tab = t; store("tab", t);
+  document.querySelectorAll("[data-panel]").forEach(p => p.classList.toggle("hidden", p.dataset.panel !== t));
+  document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === t));
+  if (S) render();
+  window.scrollTo({ top: 0 });
+}
+document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => show(b.dataset.tab));
+document.querySelectorAll("[data-goto]").forEach(b => b.onclick = () => show(b.dataset.goto));
+
+/* ---------------- render ---------------- */
 function friendly(r) {
   if (r.has_error) return "Needs help";
   if (r.cleaning) return "Cleaning";
   if (r.returning) return "Heading home";
+  if (r.paused) return "Paused";
   if (r.docked) return /charg/i.test(r.status) && r.battery < 100 ? "Charging" : "On the dock";
-  return /pause/i.test(r.status) ? "Paused" : "Ready";
+  return "Ready";
 }
 
 function render() {
-  const online = S.online, r = S.robot;
+  if (!S) return;
   const pill = $("pill");
-  pill.className = "pill " + (online ? "ok" : S.configured ? "off" : "wait");
-  pill.textContent = online ? "Connected" : S.configured ? "Can't reach robot" : "Set up";
-
-  const showSetup = !online || forceSetup;
-  $("setup").classList.toggle("hidden", !showSetup);
-  for (const id of ["controls", "modeCard", "driveCard"]) $(id).classList.toggle("hidden", !online);
-  $("schedCard").classList.toggle("hidden", !S.configured);
-  $("advCard").classList.toggle("hidden", !S.configured);
-  $("problem").textContent = S.problem || "";
-  $("problem").classList.toggle("hidden", !S.problem);
-  if (S.device && !$("f-host").value) {
-    $("f-host").value = S.device.host; $("f-id").value = S.device.id; $("f-ver").value = String(S.device.version);
-  }
-
-  if (online) {
-    const b = r.battery ?? 0;
-    $("battery").textContent = r.battery == null ? "–" : b + "%";
-    $("ringArc").style.strokeDashoffset = 264 - 264 * b / 100;
-    $("ringArc").style.stroke = b < 20 ? "var(--bad)" : b < 40 ? "var(--warn)" : "var(--good)";
-    $("status").textContent = friendly(r);
-    $("detail").textContent = `${LABEL[(r.mode||"").toLowerCase()] || r.mode || "–"} · ${LABEL[ROBOT_FAN[r.fan_speed]] || r.fan_speed || "–"} suction`;
-    $("robotError").textContent = r.has_error ? `Error: ${r.error}. Check the wheels and brushes for tangles.` : "";
-    $("robotError").classList.toggle("hidden", !r.has_error);
-    $("quietNote").classList.toggle("hidden", !S.quiet_now);
-    const main = $("mainBtn");
-    if (r.cleaning) { main.textContent = "Pause"; main.dataset.act = "pause"; }
-    else if (/pause/i.test(r.status)) { main.textContent = "Resume"; main.dataset.act = "resume"; }
-    else { main.textContent = "Start cleaning"; main.dataset.act = "start"; }
-    main.disabled = busy;
-    if (r.cleaning || /pause/i.test(r.status)) {
-      choice.fan_speed = ROBOT_FAN[r.fan_speed] || choice.fan_speed;
-      choice.mode = Object.keys(LABEL).find(k => k.replace("_", "") === String(r.mode).toLowerCase()) || choice.mode;
-    }
-    $("fanHint").textContent = r.cleaning ? "Changes suction right away." : "Applies next time you press Start.";
-    chips("modes", S.modes.filter(m => m !== "nosweep"), choice.mode, (m) => { choice.mode = m; storage("mode", m); render(); });
-    chips("fans", S.fan_speeds, choice.fan_speed, async (f) => {
-      choice.fan_speed = f; storage("fan", f); render();
-      if (S.robot.cleaning) await send({ action: "fan", fan_speed: f }, `Suction: ${LABEL[f]}`);
-    });
-    $("raw").textContent = "Raw data points:\n" + JSON.stringify(r.raw, null, 1);
-  }
-
-  const sl = $("schedList"); sl.innerHTML = "";
-  if (!S.schedules.length) sl.innerHTML = "<li><span>No schedules</span></li>";
-  for (const s of S.schedules) {
-    const days = s.days.length === 7 ? "Every day" : s.days.join() === "0,1,2,3,4" ? "Weekdays"
-      : s.days.join() === "5,6" ? "Weekends" : s.days.map(d => DAYS[d]).join(", ");
-    sl.insertAdjacentHTML("beforeend", `<li><span>${esc(s.name)}<br><small class="r">${LABEL[s.mode]||s.mode}${s.fan_speed ? " · " + (LABEL[s.fan_speed]||s.fan_speed) : ""}</small></span><span class="r">${days}<br>${s.at}</span></li>`);
-  }
-  if (S.quiet_hours) sl.insertAdjacentHTML("beforeend", `<li><span>Quiet hours</span><span class="r">${S.quiet_hours.start}–${S.quiet_hours.end}</span></li>`);
-
-  const ll = $("logList");
-  ll.innerHTML = S.log.length ? "" : "<li><span>Nothing yet</span></li>";
-  for (const e of S.log) ll.insertAdjacentHTML("beforeend", `<li><span>${esc(e.title)}<br><small class="r">${esc(e.message)}</small></span><span class="r">${esc(e.at)}</span></li>`);
-
-  if (S.device) $("devInfo").innerHTML = `<li><span>IP address</span><span class="r">${esc(S.device.host)}</span></li><li><span>Device ID</span><span class="r">${esc(S.device.id)}</span></li><li><span>Protocol</span><span class="r">${S.device.version}</span></li>`;
+  if (S.online) { pill.className = "pill ok"; pill.textContent = S.demo ? "Demo robot" : "Connected"; }
+  else { pill.className = "pill " + (S.configured ? "off" : "wait"); pill.textContent = S.configured ? "Can't reach robot" : "Set up"; }
+  if (!S.configured && !sentToSetup) { sentToSetup = true; if (tab !== "settings") return show("settings"); }
+  $("offline").classList.toggle("hidden", S.online || !S.configured);
+  $("offlineMsg").textContent = S.problem || "";
+  for (const id of ["heroCard", "modeCard", "timerCard", "driveCard"]) $(id).classList.toggle("hidden", !S.online);
+  ({ home: renderHome, schedule: renderSchedule, history: renderHistory, settings: renderSettings })[tab]();
 }
 
-function chips(id, list, selected, onPick) {
-  const el = $(id); el.innerHTML = "";
+function renderMain() {
+  if (!S || !S.robot) return;
+  const r = S.robot, main = $("mainBtn");
+  if (r.cleaning) { main.textContent = "Pause"; main.dataset.act = "pause"; }
+  else if (r.paused) { main.textContent = "Resume"; main.dataset.act = "resume"; }
+  else { main.textContent = "Start cleaning"; main.dataset.act = "start"; }
+  main.disabled = busy;
+}
+
+function renderHome() {
+  const r = S.robot;
+  if (!r) return;
+  const b = r.battery ?? 0;
+  $("battery").textContent = r.battery == null ? "–" : b + "%";
+  $("ringArc").style.strokeDashoffset = 264 - 264 * b / 100;
+  $("ringArc").style.stroke = b < 20 ? "var(--bad)" : b < 40 ? "var(--warn)" : "var(--good)";
+  $("status").textContent = friendly(r);
+  $("detail").textContent = `${LABEL[ROBOT_MODE[r.mode]] || r.mode || "–"} · ${LABEL[ROBOT_FAN[r.fan_speed]] || r.fan_speed || "–"} suction`;
+  const bits = [];
+  const last = S.history.length ? new Date(S.history[S.history.length - 1].start) : null;
+  if (last) bits.push(`Last clean ${ago(Date.now() - last)}`);
+  if (S.next_run) { const n = new Date(S.next_run.at); bits.push(`next: ${dayName(n)} ${hhmm(n)}`); }
+  $("whenLine").textContent = bits.join(" · ");
+  $("robotError").textContent = r.has_error ? `Error: ${r.error}. Check the wheels and brushes for tangles, then press Start.` : "";
+  $("robotError").classList.toggle("hidden", !r.has_error);
+  $("quietNote").classList.toggle("hidden", !S.quiet_now);
+  const due = S.maintenance.filter(m => m.hours >= m.every);
+  $("dueText").textContent = due.length ? `Maintenance due: ${due.map(m => m.label.toLowerCase()).join(", ")}.` : "";
+  $("dueNote").classList.toggle("hidden", !due.length);
+  renderMain();
+
+  if (r.cleaning || r.paused) {
+    choice.fan_speed = ROBOT_FAN[r.fan_speed] || choice.fan_speed;
+    choice.mode = ROBOT_MODE[r.mode] || choice.mode;
+  }
+  $("fanHint").textContent = r.cleaning ? "Changes suction right away." : "Applies next time you press Start.";
+  chips($("modes"), S.modes, choice.mode, (m) => { choice.mode = m; store("mode", m); renderHome(); });
+  chips($("fans"), S.fan_speeds, choice.fan_speed, (f) => {
+    choice.fan_speed = f; store("fan", f);
+    if (S.robot.cleaning) send({ action: "fan", fan_speed: f }, `Suction: ${LABEL[f]}`,
+      { fan_speed: Object.keys(ROBOT_FAN).find(k => ROBOT_FAN[k] === f) });
+    else renderHome();
+  });
+
+  const t = S.timer;
+  $("timerCancel").classList.toggle("hidden", !t);
+  if (t) { const at = new Date(t.at), mins = Math.max(0, Math.round((at - Date.now()) / 60000));
+    $("timerState").textContent = `Starts ${hhmm(at)} (in ${dur(mins)})`; }
+  else $("timerState").textContent = "";
+  chips($("timerChips"), [15, 30, 60, 120], undefined, (m) =>
+    save("/api/timer", { minutes: m, mode: choice.mode, fan_speed: choice.fan_speed }, `Will start in ${dur(m)}`),
+    (m) => m < 60 ? `${m} min` : m === 60 ? "1 hour" : `${m / 60} hours`);
+}
+
+/* Build a row of chip buttons; skips the rebuild when nothing changed. */
+function chips(el, list, selected, onPick, label) {
+  const key = JSON.stringify([list, selected ?? null]);
+  el._pick = onPick;
+  if (el.dataset.key === key) return;
+  el.dataset.key = key; el.innerHTML = "";
   for (const v of list) {
-    const b = document.createElement("button");
-    b.className = "chip"; b.textContent = LABEL[v] || v; b.setAttribute("aria-pressed", v === selected);
-    b.onclick = () => onPick(v); el.appendChild(b);
+    const b = document.createElement("button"); b.type = "button";
+    b.className = "chip"; b.textContent = label ? label(v) : (LABEL[v] || v);
+    if (selected !== undefined) b.setAttribute("aria-pressed", v === selected);
+    b.onclick = () => { buzz(); el._pick(v); }; el.appendChild(b);
   }
 }
 
-function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+/* ---------------- schedule tab ---------------- */
+function daysText(d) {
+  const j = d.join();
+  return d.length === 7 ? "Every day" : j === "0,1,2,3,4" ? "Weekdays" : j === "5,6" ? "Weekends" : d.map(x => DAYS[x]).join(", ");
+}
+function renderSchedule() {
+  if (!S.configured) { $("schedList").innerHTML = `<li class="muted">Connect the robot in Settings first.</li>`; return; }
+  const p = S.paused_until;
+  $("holidayState").textContent = p
+    ? `Schedules paused until ${new Date(p + "T00:00").toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}`
+    : "Pause all schedules while you're away.";
+  $("holidayOff").classList.toggle("hidden", !p);
+  $("holidayPick").classList.toggle("hidden", !!p);
+  chips($("holidayChips"), [1, 3, 7, 14], undefined, (n) => { const d = new Date(); d.setDate(d.getDate() + n); setHoliday(isoDate(d)); },
+    (n) => n === 1 ? "Until tomorrow" : n === 7 ? "1 week" : n === 14 ? "2 weeks" : `${n} days`);
+  if (!$("holidayDate").value) { const d = new Date(); d.setDate(d.getDate() + 7); $("holidayDate").value = isoDate(d); }
+  $("holidayDate").min = isoDate(new Date());
 
-async function send(body, okMsg) {
-  busy = true; render();
-  try { await api("/api/command", body); if (okMsg) toast(okMsg); }
-  catch (e) { toast(e.message); }
-  finally { busy = false; setTimeout(refresh, 800); }
+  const sl = $("schedList"), key = JSON.stringify(S.schedules);
+  if (sl.dataset.key !== key) {
+    sl.dataset.key = key; sl.innerHTML = "";
+    if (!S.schedules.length) sl.innerHTML = `<li class="muted">No schedules yet. Tap + Add.</li>`;
+    S.schedules.forEach((s, i) => {
+      const li = document.createElement("li"); li.className = "sched" + (s.enabled ? "" : " off");
+      li.innerHTML = `<div style="flex:1;min-width:0"><div class="t">${esc(s.at)}</div><div class="name">${esc(s.name)}</div>
+        <div class="muted">${daysText(s.days)} · ${LABEL[s.mode] || esc(s.mode)}${s.fan_speed ? " · " + (LABEL[s.fan_speed] || esc(s.fan_speed)) : ""}</div></div>
+        <label class="switch"><input type="checkbox" ${s.enabled ? "checked" : ""}><span></span></label>`;
+      const sw = li.querySelector("input"); sw.setAttribute("aria-label", `${s.name} on`);
+      sw.onchange = () => toggleSched(i, sw.checked);
+      li.querySelector(".switch").onclick = (e) => e.stopPropagation();
+      li.onclick = () => openSheet(i);
+      sl.appendChild(li);
+    });
+  }
+  if (S.next_run) { const n = new Date(S.next_run.at); $("nextRun").textContent = `Next: ${S.next_run.name}, ${dayName(n)} at ${hhmm(n)}`; }
+  else $("nextRun").textContent = S.schedules.length ? "No upcoming cleans." : "";
+
+  const q = S.quiet_hours;
+  if (!document.activeElement?.closest("#qBody")) {
+    $("qOn").checked = !!q;
+    $("qBody").classList.toggle("hidden", !q);
+    $("qStart").value = q ? q.start : "21:00"; $("qEnd").value = q ? q.end : "08:00";
+    $("qBlock").checked = S.rules.block_starts_in_quiet_hours;
+  }
+  chips($("qFan"), S.fan_speeds, q ? q.fan_speed : "standard", (f) => saveQuiet({ fan_speed: f }));
+}
+function setHoliday(until) { save("/api/pause-schedules", { until }, until ? "Schedules paused" : "Schedules back on"); }
+$("holidaySet").onclick = () => setHoliday($("holidayDate").value);
+$("holidayOff").onclick = () => setHoliday(null);
+function toggleSched(i, on) {
+  const list = S.schedules.map((s, j) => j === i ? { ...s, enabled: on } : s);
+  save("/api/settings", { schedules: list }, on ? "Schedule on" : "Schedule off");
+}
+function saveQuiet(patch) {
+  const cur = S.quiet_hours || { start: "21:00", end: "08:00", fan_speed: "standard" };
+  const q = $("qOn").checked ? { ...cur, start: $("qStart").value || cur.start, end: $("qEnd").value || cur.end, ...patch } : null;
+  save("/api/settings", { quiet_hours: q, block_starts_in_quiet_hours: $("qBlock").checked }, "Saved");
+}
+$("qOn").onchange = () => { $("qBody").classList.toggle("hidden", !$("qOn").checked); saveQuiet({}); };
+$("qStart").onchange = $("qEnd").onchange = $("qBlock").onchange = () => saveQuiet({});
+
+/* schedule editor */
+let editing = null, draft = null;
+function openSheet(i) {
+  editing = i;
+  draft = i == null ? { name: "", at: "10:00", days: [0,1,2,3,4], mode: "auto", fan_speed: null, enabled: true }
+                    : JSON.parse(JSON.stringify(S.schedules[i]));
+  $("sheetTitle").textContent = i == null ? "New schedule" : "Edit schedule";
+  $("sName").value = draft.name; $("sAt").value = draft.at; $("sEnabled").checked = draft.enabled;
+  $("sDelete").classList.toggle("hidden", i == null);
+  drawSheet();
+  $("sheet").showModal();
+}
+function drawSheet() {
+  const days = $("sDays"); days.innerHTML = "";
+  DAYS.forEach((d, i) => { const b = document.createElement("button"); b.type = "button"; b.textContent = d[0];
+    b.setAttribute("aria-label", d); b.setAttribute("aria-pressed", draft.days.includes(i));
+    b.onclick = () => { draft.days = draft.days.includes(i) ? draft.days.filter(x => x !== i) : [...draft.days, i].sort(); drawSheet(); };
+    days.appendChild(b); });
+  chips($("sMode"), S.modes, draft.mode, (m) => { draft.mode = m; drawSheet(); });
+  chips($("sFan"), ["keep", ...S.fan_speeds], draft.fan_speed || "keep", (f) => { draft.fan_speed = f === "keep" ? null : f; drawSheet(); },
+    (f) => f === "keep" ? "Don't change" : LABEL[f]);
+}
+$("addSched").onclick = () => openSheet(null);
+$("sCancel").onclick = () => $("sheet").close();
+$("sheet").addEventListener("click", (e) => { if (e.target === $("sheet")) $("sheet").close(); });
+$("sDelete").onclick = async () => {
+  const list = S.schedules.filter((_, j) => j !== editing);
+  if (await save("/api/settings", { schedules: list }, "Schedule deleted")) $("sheet").close();
+};
+$("schedForm").onsubmit = async (e) => {
+  e.preventDefault();
+  if (!draft.days.length) return toast("Pick at least one day");
+  const item = { ...draft, name: $("sName").value.trim() || `${LABEL[draft.mode]} clean`, at: $("sAt").value, enabled: $("sEnabled").checked };
+  const list = [...S.schedules]; if (editing == null) list.push(item); else list[editing] = item;
+  list.sort((a, b) => a.at.localeCompare(b.at));
+  if (await save("/api/settings", { schedules: list }, "Schedule saved")) $("sheet").close();
+};
+
+/* ---------------- history tab ---------------- */
+function renderHistory() {
+  const h = S.history, weekAgo = new Date(Date.now() - 7 * 864e5);
+  const week = h.filter(x => new Date(x.start) >= weekAgo);
+  $("stCount").textContent = week.length;
+  $("stTime").textContent = dur(week.reduce((a, x) => a + x.minutes, 0));
+  $("stAvg").textContent = h.length ? dur(Math.round(h.reduce((a, x) => a + x.minutes, 0) / h.length)) : "–";
+  drawChart(h);
+
+  const ml = $("maintList"); ml.innerHTML = "";
+  for (const m of S.maintenance) {
+    const due = m.hours >= m.every, pct = Math.min(100, 100 * m.hours / m.every);
+    const li = document.createElement("li");
+    li.innerHTML = `<div class="part"><div>${esc(m.label)}${due ? '<span class="badge">⚠ Due</span>' : ""}</div>
+      <div class="muted">${m.hours} of ${m.every} hours</div>
+      <div class="meter${due ? " due" : ""}" role="progressbar" aria-label="${esc(m.label)}" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div></div>
+      <button class="small-btn">Done</button>`;
+    li.querySelector("button").onclick = () => save("/api/maintenance", { part: m.part }, "Reset. Nice one!");
+    ml.appendChild(li);
+  }
+
+  const cl = $("cleanList"); cl.innerHTML = "";
+  const recent = h.slice(-8).reverse();
+  if (!recent.length) cl.innerHTML = `<li class="muted">Finished cleans will show up here.</li>`;
+  for (const c of recent) { const d = new Date(c.start);
+    cl.insertAdjacentHTML("beforeend", `<li><span>${esc(dayName(d))}, ${hhmm(d)}<br><small class="muted">${esc(LABEL[ROBOT_MODE[c.mode]] || c.mode || "Clean")}</small></span><span class="r">${dur(c.minutes)}</span></li>`); }
+  const ll = $("logList"); ll.innerHTML = S.log.length ? "" : `<li class="muted">Nothing yet</li>`;
+  for (const e of S.log) { const d = new Date(e.at);
+    ll.insertAdjacentHTML("beforeend", `<li><span>${esc(e.title)}<br><small class="muted">${esc(e.message)}</small></span><span class="r">${esc(dayName(d))}<br>${hhmm(d)}</span></li>`); }
 }
 
-$("mainBtn").onclick = () => {
-  const act = $("mainBtn").dataset.act;
-  if (act === "start") send({ action: "start", mode: choice.mode, fan_speed: choice.fan_speed }, "Off it goes");
-  else send({ action: act }, act === "pause" ? "Paused" : "Resuming");
-};
-document.querySelectorAll("[data-act]").forEach(b => { if (b.id !== "mainBtn")
-  b.onclick = () => b.dataset.act === "spot"
-    ? send({ action: "start", mode: "spot", fan_speed: choice.fan_speed }, "Spot cleaning")
-    : send({ action: b.dataset.act }, { home: "Going home", find: "Beep!" }[b.dataset.act]); });
-document.querySelectorAll("[data-drive]").forEach(b => b.onclick = () => send({ action: "drive", direction: b.dataset.drive }));
-$("reconfigure").onclick = () => { forceSetup = true; render(); $("setup").scrollIntoView({ behavior: "smooth" }); };
+function drawChart(h) {
+  const box = $("chart"), W = Math.max(260, box.clientWidth), H = 160, padL = 34, padB = 24, padT = 12;
+  const days = [];
+  for (let i = 13; i >= 0; i--) { const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() - i); days.push({ d, m: 0, n: 0 }); }
+  for (const c of h) { const d = new Date(c.start); d.setHours(0,0,0,0);
+    const slot = days.find(x => x.d.getTime() === d.getTime()); if (slot) { slot.m += c.minutes; slot.n++; } }
+  const top = Math.ceil(Math.max(60, ...days.map(x => x.m)) / 30) * 30;
+  const iw = W - padL, ih = H - padB - padT, step = iw / days.length, bw = Math.max(6, step - 4);
+  const y = (v) => padT + ih - ih * v / top;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Minutes cleaned per day over the last 14 days">`;
+  for (const v of [0, top / 2, top]) svg += `<line class="grid" x1="${padL}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text x="${padL - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  days.forEach((x, i) => {
+    const cx = padL + i * step + step / 2, x0 = cx - bw / 2, t0 = y(x.m), base = y(0), r = Math.min(4, bw / 2, base - t0);
+    if (x.m > 0) svg += `<path class="bar" data-i="${i}" d="M${x0},${base} V${t0 + r} Q${x0},${t0} ${x0 + r},${t0} H${x0 + bw - r} Q${x0 + bw},${t0} ${x0 + bw},${t0 + r} V${base} Z"/>`;
+    svg += `<rect class="hit" data-i="${i}" x="${padL + i * step}" y="${padT}" width="${step}" height="${ih}"/>`;
+    if (i % 2 === 1) svg += `<text x="${cx}" y="${H - 6}" text-anchor="middle">${x.d.getDate()}</text>`;
+  });
+  box.innerHTML = svg + `</svg><div class="tip" id="tip"></div>`;
+  const tip = $("tip");
+  const showTip = (i) => {
+    const x = days[i];
+    box.querySelectorAll(".bar").forEach(b => b.classList.toggle("on", +b.dataset.i === i));
+    tip.textContent = `${x.d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}: ${x.m ? dur(x.m) + (x.n > 1 ? ` (${x.n} cleans)` : "") : "no cleaning"}`;
+    tip.style.left = Math.min(W - 80, Math.max(80, padL + i * step + step / 2)) + "px";
+    tip.style.top = Math.max(22, y(x.m) - 6) + "px"; tip.classList.add("show");
+  };
+  box.querySelectorAll(".hit").forEach(el => {
+    el.addEventListener("pointerenter", () => showTip(+el.dataset.i));
+    el.addEventListener("click", () => showTip(+el.dataset.i));
+  });
+  box.onpointerleave = () => { tip.classList.remove("show"); box.querySelectorAll(".bar").forEach(b => b.classList.remove("on")); };
+}
+
+/* ---------------- settings tab ---------------- */
+function renderSettings() {
+  document.querySelectorAll(".needs-config").forEach(el => el.classList.toggle("hidden", !S.configured));
+  $("problem").textContent = S.problem || ""; $("problem").classList.toggle("hidden", !S.problem);
+  $("devInfo").innerHTML = S.device ? `<li><span>IP address</span><span class="r">${esc(S.device.host)}</span></li><li><span>Device ID</span><span class="r">${esc(S.device.id)}</span></li><li><span>Protocol</span><span class="r">${esc(S.device.version)}</span></li><li><span>Last heard from</span><span class="r" id="heard">never</span></li>` : "";
+  tickHeard();
+  if (!S.configured) $("setupDetails").open = true;
+  if (S.device && !$("f-host").value) { $("f-host").value = S.device.host; $("f-id").value = S.device.id; $("f-ver").value = String(S.device.version); }
+  $("f-key").required = !S.configured;
+  $("f-key").placeholder = S.configured ? "Leave blank to keep the current key" : "";
+  if (document.activeElement !== $("ntfy")) $("ntfy").value = S.ntfy_topic || "";
+  if (S.rules && document.activeElement !== $("minBat")) {
+    $("minBat").value = S.rules.min_battery_to_start; $("minBatVal").textContent = S.rules.min_battery_to_start + "%";
+    $("stuck").value = String(S.rules.stuck_minutes);
+  }
+  $("pinState").textContent = S.pin_set ? "A PIN is set. Everyone opening the app needs it." : "No PIN. Anyone on your Wi-Fi can open the app.";
+  $("pinClear").classList.toggle("hidden", !S.pin_set);
+  $("rawCard").classList.toggle("hidden", !S.robot);
+  if (S.robot) $("raw").textContent = JSON.stringify(S.robot.raw, null, 1);
+}
+function tickHeard() { const el = $("heard"); if (el && S?.updated_at) el.textContent = ago(Date.now() - S.updated_at * 1000); }
+$("ntfySave").onclick = () => save("/api/settings", { ntfy_topic: $("ntfy").value }, "Saved");
+$("ntfyTest").onclick = () => save("/api/test-notify", {}, "Sent. Check your phone.");
+$("minBat").oninput = () => $("minBatVal").textContent = $("minBat").value + "%";
+$("minBat").onchange = () => save("/api/settings", { min_battery_to_start: +$("minBat").value }, "Saved");
+$("stuck").onchange = () => save("/api/settings", { stuck_minutes: +$("stuck").value }, "Saved");
+$("pinSave").onclick = async () => { const p = $("pin").value.trim(); if (!p) return toast("Type a PIN first");
+  if (await save("/api/settings", { pin: p }, "PIN set")) { store("pin", p); $("pin").value = ""; connect(); } };
+$("pinClear").onclick = () => save("/api/settings", { pin: "" }, "PIN removed");
 
 $("scanBtn").onclick = async () => {
   const btn = $("scanBtn"), out = $("scanResults");
   btn.disabled = true; btn.textContent = "Looking… (about 10 seconds)"; out.innerHTML = "";
   try {
     const { devices } = await api("/api/scan", {});
-    if (!devices.length) out.innerHTML = `<p class="hint">Didn't hear from any robot. Check it's switched on and connected to Wi-Fi (its light should be steady, not flashing), and that this computer is on the same Wi-Fi network rather than a guest network.</p>`;
+    if (!devices.length) out.innerHTML = `<p class="hint">Didn't hear from any robot. Check it's switched on and its Wi-Fi light is steady, not flashing. If it's flashing, reconnect it in the eufy app first.</p>`;
     for (const d of devices) {
       const b = document.createElement("button"); b.type = "button"; b.className = "found";
       b.innerHTML = `<b>${esc(d.ip)}</b> · protocol ${esc(d.version)}<br><small>ID ${esc(d.id)}. Tap to use</small>`;
-      b.onclick = () => { $("f-host").value = d.ip; $("f-id").value = d.id; $("f-ver").value = String(d.version || "3.3"); $("f-key").focus(); };
+      b.onclick = () => { $("setupDetails").open = true; $("f-host").value = d.ip; $("f-id").value = d.id; $("f-ver").value = String(d.version || "3.3"); $("f-key").focus(); };
       out.appendChild(b);
     }
   } catch (e) { out.innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
   finally { btn.disabled = false; btn.textContent = "Find my robot"; }
 };
-
 $("setupForm").onsubmit = async (ev) => {
   ev.preventDefault();
   try {
-    S = await api("/api/setup", { host: $("f-host").value, id: $("f-id").value, local_key: $("f-key").value, version: $("f-ver").value });
+    await api("/api/setup", { host: $("f-host").value, id: $("f-id").value, version: $("f-ver").value, local_key: $("f-key").value.trim() });
     $("f-key").value = "";
-    forceSetup = false; render();
     toast(S.online ? "Connected!" : "Saved, but the robot didn't answer yet.");
+    if (S.online) show("home");
   } catch (e) { toast(e.message); }
 };
 
-refresh();
-setInterval(() => { if (!document.hidden && !busy) refresh(); }, 5000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+/* ---------------- controls ---------------- */
+$("mainBtn").onclick = () => {
+  const act = $("mainBtn").dataset.act;
+  if (act === "start") send({ action: "start", mode: choice.mode, fan_speed: choice.fan_speed }, "Off it goes",
+    { cleaning: true, paused: false, docked: false, status: "Running" });
+  else if (act === "pause") send({ action: "pause" }, "Paused", { cleaning: false, paused: true, status: "Paused" });
+  else send({ action: "resume" }, "Resuming", { cleaning: true, paused: false, status: "Running" });
+};
+document.querySelectorAll(".btn[data-act]").forEach(b => b.onclick = () => {
+  const a = b.dataset.act;
+  if (a === "spot") send({ action: "start", mode: "spot", fan_speed: choice.fan_speed }, "Spot cleaning",
+    { cleaning: true, paused: false, docked: false, status: "Running", mode: "Spot" });
+  else if (a === "home") send({ action: "home" }, "Going home", { cleaning: false, paused: false, returning: true, status: "Recharge" });
+  else send({ action: "find" }, "Beep!");
+});
+$("timerCancel").onclick = () => save("/api/timer", { cancel: true }, "Timer cancelled");
+
+/* hold-to-drive: repeat the nudge every 350 ms while held */
+let driveLoop = null;
+function driveStart(btn) {
+  driveStop(); btn.classList.add("held"); buzz();
+  const go = () => api("/api/command", { action: "drive", direction: btn.dataset.drive }).catch(e => toast(e.message));
+  go(); driveLoop = { btn, t: setInterval(go, 350) };
+}
+function driveStop() { if (driveLoop) { clearInterval(driveLoop.t); driveLoop.btn.classList.remove("held"); driveLoop = null; } }
+document.querySelectorAll("[data-drive]").forEach(b => {
+  b.addEventListener("pointerdown", (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); driveStart(b); });
+  for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(ev, driveStop);
+  b.addEventListener("contextmenu", (e) => e.preventDefault());
+});
+
+/* keyboard shortcuts (PC) */
+const KEYDIR = { ArrowUp: "forward", ArrowDown: "back", ArrowLeft: "left", ArrowRight: "right" };
+document.addEventListener("keydown", (e) => {
+  if (e.target.closest("input, select, textarea, dialog") || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (["1", "2", "3", "4"].includes(e.key)) return show(["home", "schedule", "history", "settings"][+e.key - 1]);
+  if (!S?.online || tab !== "home") return;
+  if (e.key === " ") { e.preventDefault(); $("mainBtn").click(); }
+  else if (e.key.toLowerCase() === "h") document.querySelector('.btn[data-act="home"]').click();
+  else if (e.key.toLowerCase() === "b") document.querySelector('.btn[data-act="find"]').click();
+  else if (KEYDIR[e.key] && !e.repeat) { e.preventDefault(); $("driveCard").open = true; driveStart(document.querySelector(`[data-drive="${KEYDIR[e.key]}"]`)); }
+});
+document.addEventListener("keyup", (e) => { if (KEYDIR[e.key]) driveStop(); });
+
+/* ---------------- start ---------------- */
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !es) connect(); });
+setInterval(() => { if (S && tab === "home" && S.timer) renderHome(); tickHeard(); }, 20000);
+let lastW = innerWidth;
+addEventListener("resize", () => { if (S && tab === "history" && Math.abs(innerWidth - lastW) > 20) { lastW = innerWidth; drawChart(S.history); } });
+show(store("tab") || "home");
+connect();
 </script>
 </body>
 </html>

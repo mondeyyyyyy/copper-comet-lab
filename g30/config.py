@@ -35,6 +35,7 @@ class Schedule:
     mode: str = "auto"
     fan_speed: str | None = None
     name: str = ""
+    enabled: bool = True
 
 
 @dataclass(frozen=True)
@@ -63,6 +64,7 @@ class Config:
     ntfy_server: str = "https://ntfy.sh"
     poll_seconds: int = 30
     stuck_minutes: int = 120
+    pin: str | None = None
 
 
 def load(path: str | Path) -> Config:
@@ -86,6 +88,7 @@ def load(path: str | Path) -> Config:
                 mode=mode,
                 fan_speed=fan,
                 name=s.get("name", f"schedule {i + 1}"),
+                enabled=bool(s.get("enabled", True)),
             )
         )
 
@@ -108,4 +111,61 @@ def load(path: str | Path) -> Config:
         ntfy_server=notify.get("ntfy_server", "https://ntfy.sh"),
         poll_seconds=int(rules.get("poll_seconds", 30)),
         stuck_minutes=int(rules.get("stuck_minutes", 120)),
+        pin=str(data.get("app", {}).get("pin") or "") or None,
     )
+
+
+def _q(v) -> str:
+    import json
+
+    return json.dumps(v)  # JSON strings are valid TOML basic strings
+
+
+def _days_out(days: set[int]):
+    d = sorted(days)
+    if d == list(range(7)):
+        return _q("daily")
+    if d == list(range(5)):
+        return _q("weekdays")
+    if d == [5, 6]:
+        return _q("weekends")
+    return "[" + ", ".join(_q(DAY_NAMES[i]) for i in d) + "]"
+
+
+def dump(c: Config) -> str:
+    """Write a Config back out as TOML (used when settings change in the app)."""
+    out = [
+        "# Saved by the RoboVac app. You can still edit this by hand;",
+        "# restart the app afterwards. See config.example.toml for notes.",
+        "",
+        "[device]",
+        f"id = {_q(c.device_id)}",
+        f"host = {_q(c.host)}",
+        f"local_key = {_q(c.local_key)}",
+        f"version = {c.version}",
+        "",
+        "[rules]",
+        f"min_battery_to_start = {c.min_battery_to_start}",
+        f"stuck_minutes = {c.stuck_minutes}",
+        f"poll_seconds = {c.poll_seconds}",
+        f"block_starts_in_quiet_hours = {str(c.block_starts_in_quiet_hours).lower()}",
+    ]
+    if c.quiet_hours:
+        q = c.quiet_hours
+        out += [
+            "",
+            "[rules.quiet_hours]",
+            f"start = {_q(q.start.strftime('%H:%M'))}",
+            f"end = {_q(q.end.strftime('%H:%M'))}",
+            f"fan_speed = {_q(q.fan_speed)}",
+        ]
+    out += ["", "[notify]", f"ntfy_topic = {_q(c.ntfy_topic or '')}", f"ntfy_server = {_q(c.ntfy_server)}",
+            "", "[app]", f"pin = {_q(c.pin or '')}"]
+    for s in c.schedules:
+        out += ["", "[[schedule]]", f"name = {_q(s.name)}", f"at = {_q(s.at.strftime('%H:%M'))}",
+                f"days = {_days_out(s.days)}", f"mode = {_q(s.mode)}"]
+        if s.fan_speed:
+            out.append(f"fan_speed = {_q(s.fan_speed)}")
+        if not s.enabled:
+            out.append("enabled = false")
+    return "\n".join(out) + "\n"
