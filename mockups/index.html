@@ -48,7 +48,7 @@ kbd{font:500 13px "Schibsted Grotesk",sans-serif;border:1px solid var(--rule);bo
 <main>
 <section class="band">
 <h1>bolt loads an ad-heavy page 5.7× faster than Chromium</h1>
-<p class="lede">bolt is a small, fast browser for Linux: tabs down the side, one field for addresses and searches, a built-in ad blocker, and little else. Below: what it looks like, and how it compares in a cold-start test, launch to fully loaded page, median of 7 runs.</p>
+<p class="lede">bolt is a small, fast browser for Linux, one 367 KB file: tabs down the side, one field for addresses and searches, a built-in ad blocker, and the features of the macOS browser Search (pinned tabs, spaces, split view, floating video, peek, passwords, reading mode). Below: what it looks like, and how it compares in a cold-start test, launch to fully loaded page, median of 7 runs.</p>
 <div class="kpis">
 <div class="kpi me"><b>382 ms</b><span>bolt, ad-heavy page</span></div>
 <div class="kpi"><b>2,194 ms</b><span>Chromium, same page</span></div>
@@ -94,6 +94,22 @@ kbd{font:500 13px "Schibsted Grotesk",sans-serif;border:1px solid var(--rule);bo
 <img src="bolt-reader.png" alt="an article in bolt's reading mode: just the text" width="1200" height="800"></div>
 <figcaption><b>Reading mode</b> with <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>R</kbd>: menus, sidebars and footers gone.</figcaption></figure>
 </div>
+<div class="two" style="margin-top:24px">
+<figure><div class="win"><div class="chrome"><i></i><i></i><i></i><span>bolt, split view</span></div>
+<img src="bolt-split.png" alt="two pages side by side, a pinned tab at the top of the sidebar" width="1280" height="820"></div>
+<figcaption><b>Split view</b> with <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>N</kbd>, or drag a tab onto the page. The pinned tab is the "1" at the top.</figcaption></figure>
+<figure><div class="win"><div class="chrome"><i></i><i></i><i></i><span>bolt, peek</span></div>
+<img src="bolt-peek.png" alt="a link opened in a sheet over the current page" width="1280" height="820"></div>
+<figcaption><b>Peek</b>: <kbd>Shift</kbd>-click a link to look without leaving the page. <kbd>Ctrl</kbd> <kbd>Enter</kbd> keeps it as a tab.</figcaption></figure>
+</div>
+<div class="two" style="margin-top:24px">
+<figure><div class="win"><div class="chrome"><i></i><i></i><i></i><span>bolt, passwords</span></div>
+<img src="bolt-passwords.png" alt="the passwords page listing saved sign-ins" width="1280" height="820"></div>
+<figcaption><b>Passwords</b> in the system keyring, filled on sign-in pages, imported from Chrome, Brave, Edge, Firefox or Bitwarden.</figcaption></figure>
+<figure><div class="win"><div class="chrome"><i></i><i></i><i></i><span>bolt, settings</span></div>
+<img src="bolt-settings.png" alt="the settings page in the dark theme" width="1280" height="820"></div>
+<figcaption><b>Settings</b> with <kbd>Ctrl</kbd> <kbd>,</kbd>: theme, wall, search engine, spaces, sync folder, updates.</figcaption></figure>
+</div>
 <div class="sheet" style="margin-top:24px">
 <h2>Controls</h2>
 <div class="sub">No toolbar, no menus. Everything is a key.</div>
@@ -103,7 +119,11 @@ kbd{font:500 13px "Schibsted Grotesk",sans-serif;border:1px solid var(--rule);bo
 <div><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>N</kbd> private tab</div><div><kbd>Ctrl</kbd> <kbd>1</kbd>…<kbd>9</kbd> jump to tab</div>
 <div><kbd>Alt</kbd> <kbd>←</kbd> <kbd>→</kbd> back, forward</div><div><kbd>Ctrl</kbd> <kbd>R</kbd> reload</div>
 <div><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>R</kbd> reading mode</div><div><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>H</kbd> hide something</div>
-<div><kbd>Ctrl</kbd> <kbd>F</kbd> find</div><div><kbd>Ctrl</kbd> <kbd>Q</kbd> quit</div>
+<div><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>P</kbd> pin tab</div><div><kbd>Alt</kbd> <kbd>1</kbd>…<kbd>9</kbd> switch space</div>
+<div><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>N</kbd> split view</div><div><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>P</kbd> float the video</div>
+<div><kbd>Shift</kbd>-click peek at a link</div><div><kbd>Ctrl</kbd> <kbd>I</kbd> this site's settings</div>
+<div><kbd>Ctrl</kbd> <kbd>B</kbd> / <kbd>Y</kbd> bookmarks / history</div><div><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>L</kbd> passwords</div>
+<div><kbd>Ctrl</kbd> <kbd>,</kbd> settings</div><div><kbd>Ctrl</kbd> <kbd>F</kbd> find</div>
 </div></div>
 </section>
 

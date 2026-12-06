@@ -4,7 +4,8 @@
 #   builds bolt and installs it for your user in ~/.local:
 #     ~/.local/bin/bolt                         the browser (ad block list built in)
 #     ~/.local/share/applications/bolt.desktop  app-menu entry
-#   It also sets up the ad blocker now, so the first launch is instant.
+#   It also sets up the ad blocker now, so the first launch is instant, and
+#   remembers this folder so bolt can update itself (git pull + rebuild, daily).
 #   --default    also make bolt your default browser
 #   --uninstall  remove all of the above, plus bolt's cache and data
 set -eu
@@ -21,18 +22,18 @@ if [ "${1:-}" = "--uninstall" ]; then
     exit 0
 fi
 
-# 1. Dependencies: a C compiler, make, pkg-config, GTK 4 and WebKitGTK 6.0.
+# 1. Dependencies: a C compiler, make, pkg-config, GTK 4, WebKitGTK 6.0, libsecret.
 if ! command -v cc >/dev/null || ! command -v make >/dev/null ||
-   ! pkg-config --exists gtk4 webkitgtk-6.0 2>/dev/null; then
+   ! pkg-config --exists gtk4 webkitgtk-6.0 libsecret-1 2>/dev/null; then
     SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
     echo "Installing build dependencies (needs sudo)..."
-    if   command -v apt-get >/dev/null; then $SUDO apt-get install -y gcc make pkg-config libwebkitgtk-6.0-dev
-    elif command -v dnf     >/dev/null; then $SUDO dnf install -y gcc make pkgconf-pkg-config webkitgtk6.0-devel
-    elif command -v pacman  >/dev/null; then $SUDO pacman -S --needed --noconfirm gcc make pkgconf webkitgtk-6.0
-    elif command -v zypper  >/dev/null; then $SUDO zypper install -y gcc make pkg-config webkitgtk-6_0-devel
+    if   command -v apt-get >/dev/null; then $SUDO apt-get install -y gcc make pkg-config libwebkitgtk-6.0-dev libsecret-1-dev
+    elif command -v dnf     >/dev/null; then $SUDO dnf install -y gcc make pkgconf-pkg-config webkitgtk6.0-devel libsecret-devel
+    elif command -v pacman  >/dev/null; then $SUDO pacman -S --needed --noconfirm gcc make pkgconf webkitgtk-6.0 libsecret
+    elif command -v zypper  >/dev/null; then $SUDO zypper install -y gcc make pkg-config webkitgtk-6_0-devel libsecret-devel
     else
         echo "Unknown package manager. Install a C compiler, make, pkg-config and the"
-        echo "WebKitGTK 6.0 development package, then run this again." >&2
+        echo "WebKitGTK 6.0 and libsecret development packages, then run this again." >&2
         exit 1
     fi
 fi
@@ -43,6 +44,11 @@ make -s bolt
 # 3. Install for this user.
 install -Dm755 bolt "$BIN/bolt"
 rm -f "$DATA/bolt/blocklist.json"     # left by older versions; now built in
+mkdir -p "$DATA/bolt"
+if [ -d .git ]; then                   # for auto-update: where to pull and build
+    pwd > "$DATA/bolt/source"
+    git rev-parse HEAD > "$DATA/bolt/built" 2>/dev/null || true
+fi
 "$BIN/bolt" --prepare || echo "Note: the ad blocker will be set up on first launch instead."
 mkdir -p "$APPS"
 cat > "$APPS/bolt.desktop" <<EOF
@@ -50,7 +56,7 @@ cat > "$APPS/bolt.desktop" <<EOF
 Type=Application
 Name=bolt
 GenericName=Web Browser
-Comment=Barebones fast browser with ad blocking
+Comment=Fast, light browser with ad blocking, split view and spaces
 Exec=$BIN/bolt %u
 Icon=web-browser
 Terminal=false
