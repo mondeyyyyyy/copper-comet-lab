@@ -2,10 +2,10 @@
 PREFIX  ?= /usr/local
 RULES   ?= $(PREFIX)/share/bolt
 PKGS     = gtk4 webkitgtk-6.0
-CFLAGS  ?= -O2 -pipe
+CFLAGS  ?= -Os -pipe -ffunction-sections -fdata-sections -fno-asynchronous-unwind-tables -fno-ident
 CFLAGS  += -std=c11 -Wall -Wextra $(shell pkg-config --cflags $(PKGS))
 LDLIBS   = $(shell pkg-config --libs $(PKGS))
-LDFLAGS += -Wl,-O1 -Wl,--as-needed -s
+LDFLAGS += -Wl,-O1 -Wl,--as-needed -Wl,--gc-sections -Wl,--hash-style=gnu -s
 HOSTS_URL = https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts
 
 bolt: src/bolt.c

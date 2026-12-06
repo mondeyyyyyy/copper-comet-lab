@@ -12,6 +12,8 @@ For each browser and run:
   dcl  = page's DOMContentLoaded beacon reaches the server
   load = page's window.onload beacon reaches the server (all subresources done)
   mem  = total PSS of every process the browser spawned, 1.5 s after load
+  cpu  = CPU time (user+system) all its processes used up to that point
+  idle = CPU time used in the next 5 s, page loaded, nothing happening
   ads  = requests that reached the fake ad network
 
 Needs: an X display ($DISPLAY, e.g. Xvfb), the /etc/hosts entries listed in
@@ -189,6 +191,22 @@ def pss_mb(pids):
     return total / 1024
 
 
+TICK = os.sysconf("SC_CLK_TCK")
+
+
+def cpu_ms(pids):
+    """User+system CPU time of the given processes (and their reaped children)."""
+    total = 0
+    for p in pids:
+        try:
+            with open(f"/proc/{p}/stat") as f:
+                v = f.read().rsplit(")", 1)[1].split()
+            total += sum(int(x) for x in v[11:15])  # utime stime cutime cstime
+        except OSError:
+            pass
+    return total * 1000 / TICK
+
+
 def kill_tree(proc, pids):
     for p in pids | {proc.pid}:
         try:
@@ -236,9 +254,13 @@ def run_once(cmd, extra_env):
     time.sleep(1.5)
     pids = descendants(proc.pid)
     mem = pss_mb(pids)
+    cpu_load = cpu_ms(pids)
+    time.sleep(5)                       # sitting open, page loaded
+    pids |= descendants(proc.pid)
+    cpu_idle = cpu_ms(pids) - cpu_load
     res = {"dcl_ms": (state["dcl"] - t0) * 1000 if state["dcl"] else None,
            "load_ms": (state["load"] - t0) * 1000 if ok else None,
-           "mem_mb": mem, "ad_requests": state["ads"], "procs": len(pids)}
+           "mem_mb": mem, "cpu_ms": cpu_load, "idle_cpu_ms": cpu_idle, "ad_requests": state["ads"], "procs": len(pids)}
     kill_tree(proc, pids)
     time.sleep(0.5)
     return res
@@ -265,7 +287,8 @@ def main():
         out[name] = {"runs": len(samples), "ok": len(good),
                      "dcl_ms": med("dcl_ms"), "load_ms": med("load_ms"),
                      "load_ms_min": round(min(s["load_ms"] for s in good), 1) if good else None,
-                     "mem_mb": med("mem_mb"), "ad_requests": med("ad_requests"),
+                     "mem_mb": med("mem_mb"), "cpu_ms": med("cpu_ms"),
+                     "idle_cpu_ms": med("idle_cpu_ms"), "ad_requests": med("ad_requests"),
                      "procs": med("procs"), "samples": samples}
     json.dump(out, sys.stdout, indent=1)
 

@@ -2,7 +2,7 @@
 
 A barebones, unbloated web browser with a built-in ad blocker. One window, one
 address bar, one web view. No tabs, no sidebar, no sync, no telemetry, no
-extensions, no history database. About 300 lines of C.
+extensions, no history database. About 350 lines of C.
 
 ![bolt with ad blocking on](mockups/bolt-adblock-on.png)
 
@@ -13,7 +13,7 @@ extensions, no history database. About 300 lines of C.
   bytecode once, then checks each request in microseconds. A blocked request
   never touches the network, and blocked ad scripts never run.
 - **The block list is compiled once and cached.** The first launch takes about
-  2–5 s to compile it. After that, loading the cached list costs about 12 ms,
+  2–3 s to compile it. After that, loading the cached list costs about 12 ms,
   and it loads off-thread while the window is built.
 - **Nothing runs in the background.** By default the session is ephemeral: no
   disk cache, cookie jar or history to maintain. Third-party cookies are off,
@@ -21,6 +21,35 @@ extensions, no history database. About 300 lines of C.
 - **No GPU? No GL.** On a machine without a GPU render node, bolt skips
   software OpenGL (llvmpipe), which would cost about 100 MB, and renders on the
   CPU instead.
+- **WebGL is off** by default (`BOLT_WEBGL=1` to enable). It saves memory and
+  closes a fingerprinting hole; very few sites need it.
+
+## Easy on the rest of your computer
+
+- **Lower priority.** bolt and every process it spawns run at CPU niceness 5
+  and the lowest disk-I/O priority. When your machine is idle this costs
+  nothing. When it is busy, your other programs get the CPU and disk first.
+  `BOLT_NICE=0` turns this off.
+- **Memory budget.** The page and network processes start dropping caches at
+  about a third of a 1 GB budget (checked every 5 s), instead of growing until
+  the system swaps. Set the budget with `BOLT_MEM_MB`.
+- **Background tabs don't exist.** There is one page at a time, so nothing
+  runs out of sight.
+- **No disk clutter.** The compiled block list (~9.5 MB) is the only file
+  bolt keeps. Old copies are deleted when the list changes.
+
+## Where ads are blocked
+
+Ads are blocked **before any network activity**. Every request a page makes
+(scripts, images, frames, XHR/fetch, WebSockets) is checked against the
+compiled list inside the browser engine *before* it goes to the network
+process. A blocked request never does a DNS lookup or opens a connection.
+
+That is earlier and finer-grained than DNS-level blocking (Pi-hole, a hosts
+file): it also matches URL paths, and it doesn't need a system change. If you
+want *every* app on your machine covered too, install the source list,
+[StevenBlack/hosts](https://github.com/StevenBlack/hosts), as your system
+hosts file. bolt keeps working the same way alongside it.
 
 ## Benchmark
 
@@ -74,6 +103,9 @@ open popups.
 | `BOLT_NOADBLOCK=1` | Turn off ad blocking |
 | `BOLT_RULES=path` | Use another block list (WebKit content-blocker JSON) |
 | `BOLT_CPU=1` | Force CPU rendering (automatic when there is no GPU) |
+| `BOLT_NICE=n` | CPU niceness for all bolt processes (default 5, `0` = normal priority) |
+| `BOLT_MEM_MB=n` | Memory budget before caches are dropped (default 1024) |
+| `BOLT_WEBGL=1` | Enable WebGL |
 
 ## Block list
 

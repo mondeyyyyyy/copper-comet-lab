@@ -17,11 +17,19 @@
  *        BOLT_RULES=path     use another content-blocker JSON list
  *        BOLT_PERSIST=1      keep cookies/cache between runs (default: none)
  *        BOLT_CPU=1          force CPU rendering (automatic when no GPU)
+ *        BOLT_NICE=n         CPU niceness for all bolt processes (default 5; 0 = off)
+ *        BOLT_MEM_MB=n       memory budget per process before caches are shed (default 1024)
+ *        BOLT_WEBGL=1        enable WebGL (default off)
  */
+#define _GNU_SOURCE
 #include <gtk/gtk.h>
 #include <webkit/webkit.h>
 #include <glib/gstdio.h>
 #include <string.h>
+#include <stdlib.h>
+#include <sys/resource.h>
+#include <sys/syscall.h>
+#include <unistd.h>
 
 #ifndef BOLT_RULES_DIR
 #define BOLT_RULES_DIR "rules"
@@ -87,12 +95,29 @@ static void filter_ready(WebKitUserContentFilter *f, Bolt *b) {
     load_start(b);
 }
 
+static void on_removed(GObject *src, GAsyncResult *res, gpointer data) {
+    (void)data;
+    webkit_user_content_filter_store_remove_finish(WEBKIT_USER_CONTENT_FILTER_STORE(src), res, NULL);
+}
+
+/* After a recompile, delete the compiled copies of older lists (~10 MB each). */
+static void on_ids(GObject *src, GAsyncResult *res, gpointer data) {
+    Bolt *b = data;
+    WebKitUserContentFilterStore *store = WEBKIT_USER_CONTENT_FILTER_STORE(src);
+    char **ids = webkit_user_content_filter_store_fetch_identifiers_finish(store, res);
+    for (char **i = ids; i && *i; i++)
+        if (strcmp(*i, b->filter_id))
+            webkit_user_content_filter_store_remove(store, *i, NULL, on_removed, NULL);
+    g_strfreev(ids);
+}
+
 static void on_filter_saved(GObject *src, GAsyncResult *res, gpointer data) {
     GError *err = NULL;
-    WebKitUserContentFilter *f = webkit_user_content_filter_store_save_finish(
-        WEBKIT_USER_CONTENT_FILTER_STORE(src), res, &err);
+    WebKitUserContentFilterStore *store = WEBKIT_USER_CONTENT_FILTER_STORE(src);
+    WebKitUserContentFilter *f = webkit_user_content_filter_store_save_finish(store, res, &err);
     if (err) { g_printerr("bolt: adblock disabled: %s\n", err->message); g_error_free(err); }
     filter_ready(f, data);
+    if (f) webkit_user_content_filter_store_fetch_identifiers(store, NULL, on_ids, data);
 }
 
 /* Cache miss: compile rules JSON to bytecode (once per rules change). */
@@ -210,7 +235,7 @@ static void activate(GtkApplication *app, Bolt *b) {
         "enable-smooth-scrolling", FALSE,
         "enable-back-forward-navigation-gestures", FALSE,
         "enable-page-cache", TRUE,            /* instant back/forward */
-        "enable-webaudio", TRUE,
+        "enable-webgl", g_getenv("BOLT_WEBGL") != NULL,   /* off: saves memory, stops GPU fingerprinting */
         "javascript-can-open-windows-automatically", FALSE,
         "media-playback-requires-user-gesture", TRUE,
         NULL);
@@ -219,6 +244,18 @@ static void activate(GtkApplication *app, Bolt *b) {
 
     WebKitWebsitePolicies *pol = webkit_website_policies_new_with_policies(
         "autoplay", WEBKIT_AUTOPLAY_DENY, NULL);
+
+    /* Memory: page and network processes start shedding caches at ~1/3 and
+     * ~1/2 of the limit, checked every 5 s, instead of growing until the
+     * system swaps. Limit = BOLT_MEM_MB, default 1024. */
+    WebKitMemoryPressureSettings *mp = webkit_memory_pressure_settings_new();
+    const char *mem = g_getenv("BOLT_MEM_MB");
+    webkit_memory_pressure_settings_set_memory_limit(mp, mem ? (guint)atoi(mem) : 1024);
+    webkit_memory_pressure_settings_set_poll_interval(mp, 5.0);
+    webkit_network_session_set_memory_pressure_settings(mp);
+    WebKitWebContext *ctx = WEBKIT_WEB_CONTEXT(g_object_new(WEBKIT_TYPE_WEB_CONTEXT,
+        "memory-pressure-settings", mp, NULL));
+    webkit_memory_pressure_settings_free(mp);
 
     /* Ephemeral-by-default network session: no disk cache or history DB to
      * maintain. Set BOLT_PERSIST=1 to keep cookies/cache between runs. */
@@ -241,8 +278,9 @@ static void activate(GtkApplication *app, Bolt *b) {
         "user-content-manager", b->ucm,
         "website-policies", pol,
         "network-session", ns,
+        "web-context", ctx,
         NULL));
-    g_object_unref(s); g_object_unref(pol); g_object_unref(ns);
+    g_object_unref(s); g_object_unref(pol); g_object_unref(ns); g_object_unref(ctx);
 
     b->url = GTK_ENTRY(gtk_entry_new());
     gtk_entry_set_placeholder_text(b->url, "Search or enter address");
@@ -294,6 +332,15 @@ int main(int argc, char **argv) {
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--bench")) b.bench = TRUE;
         else b.start_url = argv[i];
+    }
+    /* Be a good neighbour: lower CPU and disk priority, inherited by every
+     * WebKit process spawned later. When the machine is idle this costs
+     * nothing; when it is busy, other programs win. BOLT_NICE=0 to opt out. */
+    const char *nice_env = g_getenv("BOLT_NICE");
+    int nice_val = nice_env ? atoi(nice_env) : 5;
+    if (nice_val) {
+        if (setpriority(PRIO_PROCESS, 0, nice_val) != 0) { /* not fatal */ }
+        syscall(SYS_ioprio_set, 1 /* IOPRIO_WHO_PROCESS */, 0, (2 << 13) | 7 /* best-effort, lowest */);
     }
     if (no_gpu()) {
         b.cpu = TRUE;
