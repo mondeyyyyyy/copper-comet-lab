@@ -1,8 +1,13 @@
 # bolt
 
-A barebones, unbloated web browser with a built-in ad blocker. One window, one
-address bar, one web view. No tabs, no sidebar, no sync, no telemetry, no
-extensions, no history database. About 400 lines of C.
+A small, fast, quiet web browser for Linux with a built-in ad blocker. Tabs
+down the left (or across the top), the page in the rest of the window, one
+field for addresses and searches. No toolbar, no account, no sync, no
+telemetry, no extensions. About 1,000 lines of C; a 51 KB program.
+
+The design follows [Search](https://github.com/driceroland/Search), a macOS
+browser by Office Commun: the same layout and keyboard-first approach, rebuilt
+on GTK and WebKitGTK, keeping only what stays fast and light.
 
 ![bolt with ad blocking on](mockups/bolt-adblock-on.png)
 
@@ -33,8 +38,8 @@ extensions, no history database. About 400 lines of C.
 - **Memory budget.** The page and network processes start dropping caches at
   about a third of a 1 GB budget (checked every 5 s), instead of growing until
   the system swaps. Set the budget with `BOLT_MEM_MB`.
-- **Background tabs don't exist.** There is one page at a time, so nothing
-  runs out of sight.
+- **Background tabs are throttled, then unloaded.** WebKit slows timers in
+  tabs you can't see; tabs unused for a while are unloaded entirely.
 - **No disk clutter.** Besides cookies and the HTTP cache (which WebKit
   trims itself), bolt keeps only the compiled block list (~9.5 MB). Old
   copies are deleted when the list changes. `--private` keeps no cookies,
@@ -62,10 +67,10 @@ ad-server latency, and ad scripts that burn CPU and chain-load more trackers.
 
 | Browser | Ad-heavy page | Plain page (no ads) | Memory | CPU to load | Idle CPU (5 s) | Ad requests |
 |---|---:|---:|---:|---:|---:|---:|
-| **bolt** | **398 ms** | **386 ms** | **219 MB** | **400 ms** | **0 ms** | **0** |
-| bolt, adblock off | 3,163 ms | 376 ms | 221 MB | 2,010 ms | 0 ms | 98 |
-| Chromium 1243 | 2,161 ms | 429 ms | 447 MB | 3,300 ms | 200 ms | 96 |
-| surf 2.1 | 3,556 ms | 978 ms | 333 MB | 3,070 ms | 1,340 ms | 105 |
+| **bolt** | **382 ms** | **392 ms** | **210 MB** | **390 ms** | **0 ms** | **0** |
+| bolt, adblock off | 3,056 ms | 371 ms | 214 MB | 2,030 ms | 0 ms | 101 |
+| Chromium 1243 | 2,194 ms | 422 ms | 445 MB | 3,270 ms | 200 ms | 96 |
+| surf 2.1 | 3,577 ms | 983 ms | 322 MB | 3,080 ms | 1,370 ms | 103 |
 
 Memory, CPU and ad requests are for the ad-heavy page. CPU is user + system
 time across all the browser's processes. Raw data is in `bench/results.json` and `bench/results-plain.json`. See
@@ -95,31 +100,59 @@ block list; bolt recompiles it on next launch.
 ## Use
 
 ```sh
-bolt                       # empty window, cursor in the address bar
-bolt example.com           # open a site
+bolt                       # your tabs from last time
+bolt example.com           # open a site in a new tab
 bolt how to cook rice      # search DuckDuckGo
-bolt --private example.com # no cookies, cache or site data kept
+bolt --private             # private window: nothing kept after closing
 bolt --no-adblock          # ad blocking off
 ```
 
-By default bolt keeps cookies and an HTTP cache, so you stay logged in and
-revisited sites load from disk (about 2.5× faster in a test with 20 cacheable
-files). It keeps no history. `--private` keeps no cookies, cache or site
-data.
+**Tabs are nearly free.** Tabs from last time come back as names only: a tab
+gets a page engine the first time you open it. Tabs you haven't looked at
+for a while are unloaded (at most 8 stay loaded; `BOLT_LIVE_TABS` changes
+that) and reload when you go back to them. Restoring 7 tabs starts one page
+process, not seven.
+
+**One field.** Type an address to go there, or words to search. It completes
+site names from your own history as you type (`git` becomes `github.com`) and
+sends nothing anywhere until you press Enter, apart from looking up the site's
+address so it's ready when you do.
+
+**Built in, no extensions needed:** ad blocking, reading mode, hiding page
+clutter for good, find in page, private tabs. Downloads go to your Downloads
+folder.
+
+bolt keeps cookies and an HTTP cache, so you stay logged in and revisited
+sites load from disk (about 2.5× faster in a test with 20 cacheable files).
+History is a plain list of addresses, used only for completion. Everything
+lives in `~/.local/share/bolt` and `~/.cache/bolt`. Private tabs and windows
+keep nothing.
 
 | Key | Action |
 |---|---|
-| Ctrl+L | Focus the address bar |
-| Enter | Go (text that is not a URL is searched on DuckDuckGo) |
-| Alt+← / Alt+→ | Back / forward |
-| Ctrl+R, F5 | Reload |
-| Esc | Stop loading |
-| Ctrl+= / Ctrl+- / Ctrl+0 | Zoom in / out / reset |
+| Ctrl+L | Address field |
+| Ctrl+K | Switch tab: type part of its name, Enter |
+| Ctrl+T / Ctrl+W | New tab / close tab |
+| Ctrl+Shift+T | Reopen closed tab |
+| Ctrl+Shift+N | New private tab |
+| Ctrl+Tab, Ctrl+Shift+Tab | Next / previous tab |
+| Ctrl+1 … Ctrl+9 | Jump to tab (9 = last) |
+| Alt+← / Alt+→, Ctrl+[ / Ctrl+] | Back / forward |
+| Ctrl+R, F5 / Ctrl+Alt+R | Reload / reload from origin |
+| Ctrl+S | Fold the tabs away |
+| Ctrl+Shift+S | Tabs on the left or across the top |
+| Ctrl+Shift+R | Reading mode (again to leave) |
+| Ctrl+Shift+H | Hide something: click it. Remembered for that site |
+| Ctrl+Shift+U | Bring back everything hidden on this site |
+| Ctrl+F, Ctrl+G / Ctrl+Shift+G | Find, next / previous |
+| Ctrl+D | Duplicate tab |
+| Ctrl+Shift+C / Ctrl+Shift+V | Copy address / paste and go |
+| Ctrl+= / Ctrl+- / Ctrl+0 | Zoom |
+| Esc | Stop loading, close the find bar, leave the field |
 | Ctrl+Q | Quit |
 
-Links that try to open a new window open in the same window. Scripts cannot
-open popups. While you type an address, bolt already looks up the site's IP
-address, so the DNS lookup is done by the time you press Enter.
+Middle-click or Ctrl+click a link to open it in a background tab;
+middle-click a tab to close it. Scripts can't open popups.
 
 Advanced settings, as environment variables:
 
@@ -128,6 +161,7 @@ Advanced settings, as environment variables:
 | `BOLT_RULES=path` | Use another block list (WebKit content-blocker JSON) |
 | `BOLT_NICE=n` | CPU niceness for all bolt processes (default 5, `0` = normal priority) |
 | `BOLT_MEM_MB=n` | Memory budget before caches are dropped (default 1024) |
+| `BOLT_LIVE_TABS=n` | Most tabs kept loaded at once (default 8) |
 | `BOLT_WEBGL=1` | Enable WebGL |
 | `BOLT_CPU=1` | Force CPU rendering (automatic when there is no GPU) |
 

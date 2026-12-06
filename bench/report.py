@@ -83,7 +83,7 @@ kbd{{font:500 13px "Schibsted Grotesk",sans-serif;border:1px solid var(--rule);b
 <main>
 <section class="band">
 <h1>bolt loads an ad-heavy page {speed_c:.1f}× faster than Chromium</h1>
-<p class="lede">bolt is a barebones browser: one window, one address bar, a built-in ad blocker, and nothing else. Below: what it looks like, and how it compares in a cold-start test, launch to fully loaded page, median of 7 runs.</p>
+<p class="lede">bolt is a small, fast browser for Linux: tabs down the side, one field for addresses and searches, a built-in ad blocker, and little else. Below: what it looks like, and how it compares in a cold-start test, launch to fully loaded page, median of 7 runs.</p>
 <div class="kpis">
 <div class="kpi me"><b>{b['load_ms']:,.0f} ms</b><span>bolt, ad-heavy page</span></div>
 <div class="kpi"><b>{c['load_ms']:,.0f} ms</b><span>Chromium, same page</span></div>
@@ -101,7 +101,7 @@ kbd{{font:500 13px "Schibsted Grotesk",sans-serif;border:1px solid var(--rule);b
 
 <section class="band">
 <h2>What it looks like</h2>
-<p class="sub">Real screenshots of bolt on the benchmark page, not drawings. The window is just an address bar and the page.</p>
+<p class="sub">Real screenshots of bolt on the benchmark page, not drawings. Tabs down the left, one field for addresses and searches, the page in the rest of the window.</p>
 <div class="two">
 <figure><div class="win"><div class="chrome"><i></i><i></i><i></i><span>bolt</span></div>
 <img src="bolt-adblock-on.png" alt="bolt showing the article with no ads" width="1200" height="800"></div>
@@ -110,14 +110,24 @@ kbd{{font:500 13px "Schibsted Grotesk",sans-serif;border:1px solid var(--rule);b
 <img src="bolt-adblock-off.png" alt="the same page buried under sponsored banners" width="1200" height="800"></div>
 <figcaption><b>Ad blocker off.</b> The same page: the article is pushed below a stack of injected ads.</figcaption></figure>
 </div>
+<div class="two" style="margin-top:24px">
+<figure><div class="win"><div class="chrome"><i></i><i></i><i></i><span>bolt, tabs across the top</span></div>
+<img src="bolt-top.png" alt="bolt with its tabs in a row across the top" width="1200" height="800"></div>
+<figcaption><b>Tabs across the top</b> with <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>S</kbd>, or fold them away with <kbd>Ctrl</kbd> <kbd>S</kbd>.</figcaption></figure>
+<figure><div class="win"><div class="chrome"><i></i><i></i><i></i><span>bolt, reading mode</span></div>
+<img src="bolt-reader.png" alt="an article in bolt's reading mode: just the text" width="1200" height="800"></div>
+<figcaption><b>Reading mode</b> with <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>R</kbd>: menus, sidebars and footers gone.</figcaption></figure>
+</div>
 <div class="sheet" style="margin-top:24px">
 <h2>Controls</h2>
-<div class="sub">No buttons, no menus. Everything is a key.</div>
+<div class="sub">No toolbar, no menus. Everything is a key.</div>
 <div class="keys">
-<div><kbd>Ctrl</kbd> <kbd>L</kbd> address bar</div><div><kbd>Enter</kbd> go or search</div>
+<div><kbd>Ctrl</kbd> <kbd>L</kbd> address or search</div><div><kbd>Ctrl</kbd> <kbd>K</kbd> switch tab by name</div>
+<div><kbd>Ctrl</kbd> <kbd>T</kbd> / <kbd>W</kbd> new / close tab</div><div><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>T</kbd> reopen closed</div>
+<div><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>N</kbd> private tab</div><div><kbd>Ctrl</kbd> <kbd>1</kbd>…<kbd>9</kbd> jump to tab</div>
 <div><kbd>Alt</kbd> <kbd>←</kbd> <kbd>→</kbd> back, forward</div><div><kbd>Ctrl</kbd> <kbd>R</kbd> reload</div>
-<div><kbd>Esc</kbd> stop</div><div><kbd>Ctrl</kbd> <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd> zoom</div>
-<div><kbd>Ctrl</kbd> <kbd>Q</kbd> quit</div>
+<div><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>R</kbd> reading mode</div><div><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>H</kbd> hide something</div>
+<div><kbd>Ctrl</kbd> <kbd>F</kbd> find</div><div><kbd>Ctrl</kbd> <kbd>Q</kbd> quit</div>
 </div></div>
 </section>
 
