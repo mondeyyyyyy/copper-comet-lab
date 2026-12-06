@@ -7,7 +7,11 @@
  * lazy: a page engine is only created when a tab is first shown, and tabs
  * unused for a while are unloaded, so many tabs cost almost nothing.
  *
- * Env:   BOLT_RULES=path     use another content-blocker JSON list
+ * The ad block list is built into the binary (rules/domains.z), so bolt is a
+ * single file: copy it anywhere and run it.
+ *
+ * Env:   BOLT_RULES=path     use another block list: a hosts file, a list of
+ *                            domains, or WebKit content-blocker JSON
  *        BOLT_CPU=1          force CPU rendering (automatic when no GPU)
  *        BOLT_NICE=n         CPU niceness for all bolt processes (default 5; 0 = off)
  *        BOLT_MEM_MB=n       memory budget per process before caches are shed (default 1024)
@@ -25,8 +29,8 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 
-#ifndef BOLT_RULES_DIR
-#define BOLT_RULES_DIR "rules"
+#ifndef BOLT_LIST
+#define BOLT_LIST "rules/domains.z"
 #endif
 #define SEARCH_HOST "duckduckgo.com"
 #define SEARCH_URL "https://" SEARCH_HOST "/html/?q="
@@ -35,6 +39,7 @@ static const char HELP[] =
     "usage: bolt [options] [URL or search]\n"
     "  --private     private window: nothing is kept after you close it\n"
     "  --no-adblock  turn off ad blocking\n"
+    "  --prepare     compile the block list now (else the first launch does it), then exit\n"
     "  --bench       print ms from launch to page loaded, then exit\n"
     "\n"
     "Ctrl+L address      Ctrl+K switch tab     Ctrl+T new tab      Ctrl+W close\n"
@@ -69,6 +74,8 @@ static struct {
     WebKitUserContentManager *ucm;
     char          *datadir, *rules_path, *start_url;
     char           filter_id[64];
+    GMainLoop     *loop;      /* --prepare */
+    int            pending;
     gboolean       bench, private_mode, no_adblock, cpu, ready, top, switching, completing;
     guint          save_id, status_id, max_live;
     long           typed_len;
@@ -77,6 +84,7 @@ static struct {
 } B;
 
 static void tab_select(Tab *t);
+static void status(const char *msg);
 static Tab *tab_new(const char *uri, const char *title, gboolean priv, gboolean after_cur);
 
 /* Focus sits on a text widget inside the entry, not on the entry itself. */
@@ -331,9 +339,36 @@ static void run_js(const char *js) {
 
 /* -------------------------------------------------------------- ad block */
 
+/* The built-in list: ad and tracker domains with their labels reversed
+ * ("com.example.ads"), sorted, each line starting with one byte that says how
+ * many characters it shares with the line before, then zlib-compressed.
+ * About 250 KB for 43,000 domains. tools/gen-rules.py makes it. */
+__asm__(".section .rodata.bolt_list,\"a\"\n"
+        "bolt_list: .incbin \"" BOLT_LIST "\"\n"
+        "bolt_list_end:\n"
+        ".previous\n");
+extern const unsigned char bolt_list[] __attribute__((visibility("hidden")));
+extern const unsigned char bolt_list_end[] __attribute__((visibility("hidden")));
+
+/* Hide ad slots that are left empty once their requests are blocked. */
+static const char COSMETIC[] =
+    "{\"trigger\":{\"url-filter\":\".*\"},\"action\":{\"type\":\"css-display-none\",\"selector\":\""
+    "ins.adsbygoogle,.adsbygoogle,[id^='div-gpt-ad'],[id^='google_ads_'],[data-ad-slot],"
+    ".ad-banner,.ad-container,iframe[src*='doubleclick.net'],iframe[src*='googlesyndication.com'],"
+    "iframe[src*='adnxs.com'],iframe[src*='criteo.com'],iframe[src*='taboola.com'],"
+    "iframe[src*='outbrain.com'],iframe[src*='rubiconproject.com'],iframe[src*='pubmatic.com'],"
+    "iframe[src*='openx.net'],iframe[src*='casalemedia.com'],iframe[src*='adsrvr.org'],"
+    "iframe[src*='amazon-adsystem.com'],iframe[src*='krxd.net'],iframe[src*='moatads.com']\"}}";
+
+static void quit_when_done(void) {
+    if (B.loop && B.pending == 0) g_main_loop_quit(B.loop);
+}
+
 static void on_removed(GObject *src, GAsyncResult *res, gpointer d) {
     (void)d;
     webkit_user_content_filter_store_remove_finish(WEBKIT_USER_CONTENT_FILTER_STORE(src), res, NULL);
+    B.pending--;
+    quit_when_done();
 }
 
 /* After a recompile, delete the compiled copies of older lists (~10 MB each). */
@@ -342,12 +377,22 @@ static void on_ids(GObject *src, GAsyncResult *res, gpointer d) {
     WebKitUserContentFilterStore *store = WEBKIT_USER_CONTENT_FILTER_STORE(src);
     char **ids = webkit_user_content_filter_store_fetch_identifiers_finish(store, res);
     for (char **i = ids; i && *i; i++)
-        if (strcmp(*i, B.filter_id))
+        if (strcmp(*i, B.filter_id)) {
+            B.pending++;
             webkit_user_content_filter_store_remove(store, *i, NULL, on_removed, NULL);
+        }
     g_strfreev(ids);
+    B.pending--;
+    quit_when_done();
 }
 
 static void filter_ready(WebKitUserContentFilter *f) {
+    if (B.loop) {                   /* --prepare: compiled and cached, done */
+        if (f) webkit_user_content_filter_unref(f);
+        else B.pending = -1000;     /* failed: exit code 1 */
+        if (B.pending < 0) g_main_loop_quit(B.loop); else quit_when_done();
+        return;
+    }
     if (f) {
         webkit_user_content_manager_add_filter(B.ucm, f);
         webkit_user_content_filter_unref(f);
@@ -364,8 +409,100 @@ static void on_filter_saved(GObject *src, GAsyncResult *res, gpointer d) {
     WebKitUserContentFilterStore *store = WEBKIT_USER_CONTENT_FILTER_STORE(src);
     WebKitUserContentFilter *f = webkit_user_content_filter_store_save_finish(store, res, &err);
     if (err) { g_printerr("bolt: ad blocking off: %s\n", err->message); g_error_free(err); }
+    if (f) { B.pending++; webkit_user_content_filter_store_fetch_identifiers(store, NULL, on_ids, NULL); }
+    if (f && !B.loop) status("Ad blocker ready");
     filter_ready(f);
-    if (f) webkit_user_content_filter_store_fetch_identifiers(store, NULL, on_ids, NULL);
+}
+
+/* One blocking rule for a domain and all its subdomains. The domain is
+ * checked first, so nothing from a list can break the JSON or the regex. */
+static void add_rule(GString *j, const char *d, gsize n) {
+    if (n < 3 || n > 253 || !memchr(d, '.', n)) return;
+    for (gsize i = 0; i < n; i++)
+        if (!g_ascii_isalnum(d[i]) && d[i] != '.' && d[i] != '-' && d[i] != '_') return;
+    /* Unanchored ("://" rather than "^https?://"): compiles ~30% smaller. */
+    g_string_append(j, "{\"trigger\":{\"url-filter\":\"://([^/:]*\\\\.)?");
+    for (gsize i = 0; i < n; i++)
+        if (d[i] == '.') g_string_append(j, "\\\\.");
+        else g_string_append_c(j, g_ascii_tolower(d[i]));
+    g_string_append(j, "[:/]\"},\"action\":{\"type\":\"block\"}},");
+}
+
+/* Hosts file ("0.0.0.0 ads.example.com") or plain list of domains. */
+static void add_hosts(GString *j, char *txt) {
+    for (char *line = strtok(txt, "\n"); line; line = strtok(NULL, "\n")) {
+        char *hash = strchr(line, '#');
+        if (hash) *hash = 0;
+        char **w = g_strsplit_set(line, " \t\r", -1);
+        for (char **x = w; *x; x++) {
+            if (!**x || strspn(*x, "0123456789.:") == strlen(*x) ||
+                g_str_has_prefix(*x, "localhost") || !strcmp(*x, "broadcasthost")) continue;
+            add_rule(j, *x, strlen(*x));
+        }
+        g_strfreev(w);
+    }
+}
+
+static GBytes *inflate_list(void) {
+    GInputStream *mem = g_memory_input_stream_new_from_data(bolt_list, bolt_list_end - bolt_list, NULL);
+    GZlibDecompressor *z = g_zlib_decompressor_new(G_ZLIB_COMPRESSOR_FORMAT_ZLIB);
+    GInputStream *in = g_converter_input_stream_new(mem, G_CONVERTER(z));
+    GOutputStream *out = g_memory_output_stream_new_resizable();
+    gssize r = g_output_stream_splice(out, in, G_OUTPUT_STREAM_SPLICE_CLOSE_SOURCE |
+                                      G_OUTPUT_STREAM_SPLICE_CLOSE_TARGET, NULL, NULL);
+    GBytes *b = r < 0 ? NULL : g_memory_output_stream_steal_as_bytes(G_MEMORY_OUTPUT_STREAM(out));
+    g_object_unref(out); g_object_unref(in); g_object_unref(z); g_object_unref(mem);
+    return b;
+}
+
+/* Decode the built-in list (see above) into rules. */
+static void add_builtin(GString *j) {
+    GBytes *b = inflate_list();
+    if (!b) return;
+    gsize n;
+    const char *p = g_bytes_get_data(b, &n), *end = p + n;
+    char rev[256], dom[256];
+    gsize len = 0;
+    while (p < end) {
+        gsize keep = (unsigned char)*p++;
+        const char *nl = memchr(p, '\n', end - p);
+        if (!nl || keep > len || keep + (nl - p) > 253) break;
+        memcpy(rev + keep, p, nl - p);
+        len = keep + (nl - p);
+        p = nl + 1;
+        gsize o = 0, e = len;           /* "com.example.ads" -> "ads.example.com" */
+        while (e > 0) {
+            gsize s0 = e;
+            while (s0 > 0 && rev[s0 - 1] != '.') s0--;
+            if (o) dom[o++] = '.';
+            memcpy(dom + o, rev + s0, e - s0);
+            o += e - s0;
+            e = s0 ? s0 - 1 : 0;
+        }
+        add_rule(j, dom, o);
+    }
+    g_bytes_unref(b);
+}
+
+static GBytes *build_rules(void) {
+    GString *j = g_string_sized_new(4400000);
+    g_string_append_c(j, '[');
+    if (B.rules_path) {
+        char *txt = NULL; gsize len = 0;
+        if (!g_file_get_contents(B.rules_path, &txt, &len, NULL)) {
+            g_string_free(j, TRUE);
+            return NULL;
+        }
+        if (*g_strchug(txt) == '[') {   /* already WebKit JSON: use as is */
+            g_string_free(j, TRUE);
+            return g_bytes_new_take(txt, strlen(txt));
+        }
+        add_hosts(j, txt);
+        g_free(txt);
+    } else add_builtin(j);
+    g_string_append(j, COSMETIC);
+    g_string_append_c(j, ']');
+    return g_string_free_to_bytes(j);
 }
 
 static void on_filter_loaded(GObject *src, GAsyncResult *res, gpointer d) {
@@ -373,44 +510,30 @@ static void on_filter_loaded(GObject *src, GAsyncResult *res, gpointer d) {
     WebKitUserContentFilterStore *store = WEBKIT_USER_CONTENT_FILTER_STORE(src);
     WebKitUserContentFilter *f = webkit_user_content_filter_store_load_finish(store, res, NULL);
     if (f) { filter_ready(f); return; }          /* cache hit: precompiled bytecode */
-    char *json = NULL; gsize len = 0;            /* cache miss: compile once */
-    if (!g_file_get_contents(B.rules_path, &json, &len, NULL)) { filter_ready(NULL); return; }
-    GBytes *bytes = g_bytes_new_take(json, len);
+    GBytes *bytes = build_rules();               /* cache miss: compile once */
+    if (!bytes) { g_printerr("bolt: can't read %s, ad blocking is off\n", B.rules_path); filter_ready(NULL); return; }
+    if (!B.loop) status("Setting up the ad blocker (first launch only)…");
     webkit_user_content_filter_store_save(store, B.filter_id, bytes, NULL, on_filter_saved, NULL);
     g_bytes_unref(bytes);
 }
 
-/* First block list found: $BOLT_RULES, ~/.local/share/bolt, next to the
- * binary (rules/ in a source checkout), then the install prefix. */
-static char *find_rules(void) {
-    const char *env = g_getenv("BOLT_RULES");
-    if (env) return g_strdup(env);
-    char *exe = g_file_read_link("/proc/self/exe", NULL);
-    char *exedir = exe ? g_path_get_dirname(exe) : g_strdup(".");
-    char *c[] = {
-        g_build_filename(g_get_user_data_dir(), "bolt", "blocklist.json", NULL),
-        g_build_filename(exedir, "rules", "blocklist.json", NULL),
-        g_build_filename(BOLT_RULES_DIR, "blocklist.json", NULL),
-    };
-    char *found = NULL;
-    for (unsigned i = 0; i < G_N_ELEMENTS(c); i++) {
-        if (!found && g_file_test(c[i], G_FILE_TEST_IS_REGULAR)) found = c[i];
-        else g_free(c[i]);
-    }
-    g_free(exe); g_free(exedir);
-    return found;
-}
-
 static void setup_adblock(void) {
-    GStatBuf st;
-    if (!B.no_adblock) B.rules_path = find_rules();
-    if (B.no_adblock || !B.rules_path || g_stat(B.rules_path, &st) != 0) {
-        if (!B.no_adblock) g_printerr("bolt: no block list found, ad blocking is off\n");
+    if (B.no_adblock) {
         g_idle_add_full(G_PRIORITY_HIGH, filter_none, NULL, NULL);
         return;
     }
-    g_snprintf(B.filter_id, sizeof B.filter_id, "bolt-%lld-%lld",
-               (long long)st.st_mtime, (long long)st.st_size);
+    const char *env = g_getenv("BOLT_RULES");
+    GStatBuf st;
+    if (env && *env) {
+        B.rules_path = g_strdup(env);
+        if (g_stat(env, &st) != 0) st.st_mtime = st.st_size = 0;
+        g_snprintf(B.filter_id, sizeof B.filter_id, "bolt-file-%lld-%lld",
+                   (long long)st.st_mtime, (long long)st.st_size);
+    } else {    /* the built-in list: its checksum names the compiled copy */
+        char *sum = g_compute_checksum_for_data(G_CHECKSUM_MD5, bolt_list, bolt_list_end - bolt_list);
+        g_snprintf(B.filter_id, sizeof B.filter_id, "bolt-%.16s", sum);
+        g_free(sum);
+    }
     char *dir = g_build_filename(g_get_user_cache_dir(), "bolt", "filters", NULL);
     WebKitUserContentFilterStore *store = webkit_user_content_filter_store_new(dir);
     g_free(dir);
@@ -1063,6 +1186,7 @@ int main(int argc, char **argv) {
         if (!strcmp(a, "--bench")) B.bench = TRUE;
         else if (!strcmp(a, "--private")) B.private_mode = TRUE;
         else if (!strcmp(a, "--no-adblock")) B.no_adblock = TRUE;
+        else if (!strcmp(a, "--prepare")) B.loop = g_main_loop_new(NULL, FALSE);
         else if (a[0] == '-' && a[1]) {
             gboolean h = !strcmp(a, "-h") || !strcmp(a, "--help");
             fputs(HELP, h ? stdout : stderr);
@@ -1088,6 +1212,11 @@ int main(int argc, char **argv) {
         B.cpu = TRUE;
         g_setenv("GSK_RENDERER", "cairo", FALSE);
         g_setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1", FALSE);
+    }
+    if (B.loop) {               /* --prepare: no window, just the block list */
+        setup_adblock();
+        g_main_loop_run(B.loop);
+        return B.pending < 0;
     }
     GtkApplication *app = gtk_application_new(NULL, G_APPLICATION_NON_UNIQUE);
     g_signal_connect(app, "activate", G_CALLBACK(activate), NULL);

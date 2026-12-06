@@ -1,6 +1,6 @@
-# bolt — barebones browser. `make` builds, `make install` installs to PREFIX.
+# bolt: `make` builds ./bolt, a single file with the ad block list inside.
+# `make install` copies it to PREFIX/bin. `make rules` refreshes the list.
 PREFIX  ?= /usr/local
-RULES   ?= $(PREFIX)/share/bolt
 PKGS     = gtk4 webkitgtk-6.0
 CFLAGS  ?= -Os -pipe -ffunction-sections -fdata-sections -fno-asynchronous-unwind-tables -fno-ident
 CFLAGS  += -std=c11 -Wall -Wextra $(shell pkg-config --cflags $(PKGS))
@@ -8,23 +8,20 @@ LDLIBS   = $(shell pkg-config --libs $(PKGS))
 LDFLAGS += -Wl,-O1 -Wl,--as-needed -Wl,--gc-sections -Wl,--hash-style=gnu -s
 HOSTS_URL = https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts
 
-bolt: src/bolt.c
-	$(CC) $(CFLAGS) -DBOLT_RULES_DIR='"rules"' $< -o $@ $(LDFLAGS) $(LDLIBS)
+bolt: src/bolt.c rules/domains.z
+	$(CC) $(CFLAGS) $< -o $@ $(LDFLAGS) $(LDLIBS)
 
-bolt-installed: src/bolt.c
-	$(CC) $(CFLAGS) -DBOLT_RULES_DIR='"$(RULES)"' $< -o $@ $(LDFLAGS) $(LDLIBS)
-
-# Refresh the block list. bolt notices the new file and recompiles it once.
+# Refresh the block list, then rebuild. bolt recompiles it once on next launch.
 rules:
 	curl -fsSL $(HOSTS_URL) -o hosts.tmp
-	python3 tools/gen-rules.py hosts.tmp > rules/blocklist.json
+	python3 tools/gen-rules.py hosts.tmp > rules/domains.z
 	rm -f hosts.tmp
+	$(MAKE) bolt
 
-install: bolt-installed
-	install -Dm755 bolt-installed $(DESTDIR)$(PREFIX)/bin/bolt
-	install -Dm644 rules/blocklist.json $(DESTDIR)$(RULES)/blocklist.json
+install: bolt
+	install -Dm755 bolt $(DESTDIR)$(PREFIX)/bin/bolt
 
 clean:
-	rm -f bolt bolt-installed
+	rm -f bolt
 
 .PHONY: rules install clean

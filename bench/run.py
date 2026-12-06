@@ -290,7 +290,8 @@ def main():
     srv.daemon_threads = True
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     out = {}
-    for name in list(browsers("x")):
+    only = os.environ.get("BENCH_ONLY")  # e.g. BENCH_ONLY=bolt: just that browser
+    for name in [n for n in browsers("x") if not only or n == only]:
         samples = []
         for i in range(runs + 1):  # first run is warm-up (disk cache), discarded
             prof = tempfile.mkdtemp(prefix="bench-")

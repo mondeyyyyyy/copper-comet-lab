@@ -2,9 +2,9 @@
 # bolt installer: ./install.sh [--default] | --uninstall
 #   Installs build dependencies (asks for sudo only if they are missing),
 #   builds bolt and installs it for your user in ~/.local:
-#     ~/.local/bin/bolt                         the browser
-#     ~/.local/share/bolt/blocklist.json        the ad block list
+#     ~/.local/bin/bolt                         the browser (ad block list built in)
 #     ~/.local/share/applications/bolt.desktop  app-menu entry
+#   It also sets up the ad blocker now, so the first launch is instant.
 #   --default    also make bolt your default browser
 #   --uninstall  remove all of the above, plus bolt's cache and data
 set -eu
@@ -42,7 +42,8 @@ make -s bolt
 
 # 3. Install for this user.
 install -Dm755 bolt "$BIN/bolt"
-install -Dm644 rules/blocklist.json "$DATA/bolt/blocklist.json"
+rm -f "$DATA/bolt/blocklist.json"     # left by older versions; now built in
+"$BIN/bolt" --prepare || echo "Note: the ad blocker will be set up on first launch instead."
 mkdir -p "$APPS"
 cat > "$APPS/bolt.desktop" <<EOF
 [Desktop Entry]

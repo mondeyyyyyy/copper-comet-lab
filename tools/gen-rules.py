@@ -1,32 +1,27 @@
 #!/usr/bin/env python3
-"""Build bolt's ad/tracker block list in WebKit content-blocker JSON.
+"""Build bolt's built-in ad/tracker block list, rules/domains.z.
 
-Input: one or more hosts-format files ("0.0.0.0 ads.example.com") or plain
-domain lists. Output: rules/blocklist.json.
+Input: hosts-format files ("0.0.0.0 ads.example.com") or plain domain lists.
 
-Size matters for compile time, so the list is minimised:
+The list is made as small as possible, since it is compiled into bolt:
   * subdomains of an already-blocked domain are dropped (the rule for
     example.com already matches ads.example.com);
-  * a handful of generic cosmetic rules hide leftover ad slots.
+  * each domain is written with its labels reversed ("com.example.ads") and
+    the list sorted, so neighbours share long beginnings;
+  * each line starts with one byte: how many characters it shares with the
+    line before. Only the rest follows, then "\\n";
+  * the whole thing is zlib-compressed.
+bolt turns it into WebKit content-blocker rules the first time it runs.
 
-Usage: tools/gen-rules.py hosts.txt [more.txt ...] > rules/blocklist.json
+Usage: tools/gen-rules.py hosts.txt [more.txt ...] > rules/domains.z
 """
-import json
 import re
 import sys
+import zlib
 
 SKIP = {"localhost", "localhost.localdomain", "local", "broadcasthost",
         "ip6-localhost", "ip6-loopback", "0.0.0.0", "127.0.0.1"}
 DOMAIN = re.compile(r"^[a-z0-9_-]+(\.[a-z0-9_-]+)+$")
-
-# Generic element hiding for ad slots that survive request blocking.
-COSMETIC = ", ".join([
-    "ins.adsbygoogle", ".adsbygoogle", "[id^='div-gpt-ad']", "[id^='google_ads_']",
-    "[data-ad-slot]", ".ad-banner", ".ad-container",
-] + [f"iframe[src*='{d}']" for d in (  # frames of major ad networks: blocked, so hide the hole
-    "doubleclick.net", "googlesyndication.com", "adnxs.com", "criteo.com", "taboola.com",
-    "outbrain.com", "rubiconproject.com", "pubmatic.com", "openx.net", "casalemedia.com",
-    "adsrvr.org", "amazon-adsystem.com", "krxd.net", "moatads.com")])
 
 
 def domains(paths):
@@ -37,9 +32,9 @@ def domains(paths):
                 if not line:
                     continue
                 parts = line.split()
-                d = parts[1] if len(parts) > 1 else parts[0]
-                if d not in SKIP and DOMAIN.match(d):
-                    yield d
+                for d in parts[1:] if len(parts) > 1 else parts:
+                    if d not in SKIP and DOMAIN.match(d) and len(d) <= 253:
+                        yield d
 
 
 def minimise(ds):
@@ -50,20 +45,25 @@ def minimise(ds):
         if any(".".join(labels[i:]) in keep for i in range(1, len(labels) - 1)):
             continue
         keep.add(d)
-    return sorted(keep)
+    return keep
+
+
+def encode(ds):
+    out, prev = bytearray(), b""
+    for d in sorted(".".join(d.split(".")[::-1]).encode() for d in ds):
+        n = 0
+        while n < min(len(prev), len(d), 255) and prev[n] == d[n]:
+            n += 1
+        out += bytes([n]) + d[n:] + b"\n"
+        prev = d
+    return zlib.compress(bytes(out), 9)
 
 
 def main():
     ds = minimise(domains(sys.argv[1:]))
-    rules = [{
-        # Unanchored ("://" rather than "^scheme://"): compiles ~30% smaller.
-        "trigger": {"url-filter": "://([^/:]*\\.)?" + re.escape(d) + "[:/]"},
-        "action": {"type": "block"},
-    } for d in ds]
-    rules.append({"trigger": {"url-filter": ".*"},
-                  "action": {"type": "css-display-none", "selector": COSMETIC}})
-    json.dump(rules, sys.stdout, separators=(",", ":"))
-    print(f"{len(ds)} domains -> {len(rules)} rules", file=sys.stderr)
+    data = encode(ds)
+    sys.stdout.buffer.write(data)
+    print(f"{len(ds)} domains, {len(data)} bytes", file=sys.stderr)
 
 
 if __name__ == "__main__":
