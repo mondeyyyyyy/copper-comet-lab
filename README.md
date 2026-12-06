@@ -3,24 +3,27 @@
 A small, fast, quiet web browser for Linux with a built-in ad blocker. Tabs
 down the left (or across the top), the page in the rest of the window, one
 field for addresses and searches, everything on a key. No account, no
-telemetry, nothing running in the background. About 3,000 lines of C.
+telemetry, nothing running in the background. About 3,700 lines of C.
 
-**bolt is one 375 KB file**, ad block list included: about 120 KB of program
-and 250 KB of compressed list. Copy it anywhere and run it.
+**bolt is one 354 KB file**, ad block list included: about 130 KB of program
+and 220 KB of compressed list. Copy it anywhere and run it.
 
 The design follows [Search](https://github.com/driceroland/Search), a macOS
 browser by Office Commun (MIT licence), rebuilt on GTK and WebKitGTK for
 Linux. bolt has Search's features (see [the list below](#features-from-search))
-except the few that only exist on a Mac, and Search's look: its greys, a
-white (or 11% grey) column with a hairline, quiet 28 px rows with a letter
-mark, pins as pale tiles, a faint "+ New tab", and no address bar until you
-want one (Ctrl+L, or click the tab you're on).
+except the few that only exist on a Mac, Search's settings (about 60 of
+them, grouped as Search groups them, with a "Find a setting" field), and
+Search's look: its greys, a white (or 11% grey) column with a hairline, quiet
+28 px rows marked with the site's letter, pins as pale tiles, a faint
+"+ New tab", and no address bar until you want one (Ctrl+L, or click the tab
+you're on). Search's appearance options are there too: the page as a card,
+roomier tabs, a narrow column of icons, a loading line, high-contrast text.
 
 ![bolt with ad blocking on](mockups/bolt-adblock-on.png)
 
-| Split view, pinned tab | Peek at a link | Settings, dark theme |
-|---|---|---|
-| ![](mockups/bolt-split.png) | ![](mockups/bolt-peek.png) | ![](mockups/bolt-settings.png) |
+| Split view, pinned tabs | Peek at a link | Settings, dark theme | The page as a card |
+|---|---|---|---|
+| ![](mockups/bolt-split.png) | ![](mockups/bolt-peek.png) | ![](mockups/bolt-settings.png) | ![](mockups/bolt-card.png) |
 
 ## Why it's fast
 
@@ -56,13 +59,19 @@ want one (Ctrl+L, or click the tab you're on).
 - **Memory budget.** The page and network processes start dropping caches at
   about a third of a 1 GB budget (checked every 5 s), instead of growing until
   the system swaps. Set the budget with `BOLT_MEM_MB`.
-- **Tabs go to sleep.** As in Search, a tab you haven't looked at for 15
-  minutes is unloaded (not one playing sound, a floating video, or a site you
-  keep awake), and at most 5 stay loaded. Each loaded tab is a page process of
+- **Tabs go to sleep.** As in Search, a tab you haven't looked at for a while
+  is unloaded: after 10 minutes by default (Search's "Sooner"; "Normal" is 30
+  minutes, "Later" 2 hours), never one playing sound, a floating video, or a
+  site you keep awake. At most 5 stay loaded. Tabs left alone for days can
+  also close themselves, as in Search. Each loaded tab is a page process of
   40–80 MB, so this is most of bolt's memory. Change both in settings.
 - **Small caches.** WebKit runs with its "document browser" cache model:
   smaller memory caches, fewer pages kept for Back, and a disk cache of tens
   of MB rather than up to a GB.
+- **Tracker-free links.** Click trackers (`utm_`, `fbclid`, `gclid` and the
+  like) are taken off links before they load, http links try https first,
+  and sites get the Global Privacy Control signal. All on by default, as in
+  Search.
 - **No disk clutter.** bolt keeps the compiled block list (7.5 MB), cookies,
   a capped HTTP cache and the small text files below. There is no
   tracking-prevention database (third-party cookies are off and trackers are
@@ -91,17 +100,17 @@ ad-server latency, and ad scripts that burn CPU and chain-load more trackers.
 
 | Browser | Ad-heavy page | Plain page (no ads) | Memory | CPU to load | Idle CPU (5 s) | Ad requests |
 |---|---:|---:|---:|---:|---:|---:|
-| **bolt** | **382 ms** | **392 ms** | **210 MB** | **390 ms** | **0 ms** | **0** |
-| bolt, adblock off | 3,056 ms | 371 ms | 214 MB | 2,030 ms | 0 ms | 101 |
-| Chromium 1243 | 2,194 ms | 422 ms | 445 MB | 3,270 ms | 200 ms | 96 |
-| surf 2.1 | 3,577 ms | 983 ms | 322 MB | 3,080 ms | 1,370 ms | 103 |
+| **bolt** | **361 ms** | **360 ms** | **157 MB** | **390 ms** | **0 ms** | **0** |
+| bolt, adblock off | 2,907 ms | 369 ms | 179 MB | 2,110 ms | 10 ms | 100 |
+| Chromium 1243 | 2,202 ms | 443 ms | 432 MB | 3,290 ms | 220 ms | 96 |
+| surf 2.1 | 3,610 ms | 982 ms | 300 MB | 3,220 ms | 1,320 ms | 102 |
 
 Memory, CPU and ad requests are for the ad-heavy page. CPU is user + system
 time across all the browser's processes. Raw data is in `bench/results.json` and `bench/results-plain.json`. See
 [bench/README.md](bench/README.md) for how to run it and what it does and does
-not show. In short: on clean pages bolt starts about as fast as Chromium. The
-big win is on real-world, ad-heavy pages, where the ad blocker removes most of
-the work.
+not show. In short: on clean pages bolt starts a little faster than Chromium
+(360 vs 443 ms) in about a third of the memory. The big win is on real-world,
+ad-heavy pages, where the ad blocker removes most of the work.
 
 ## Install
 
@@ -143,18 +152,43 @@ second browser.
 
 **Tabs are nearly free.** Tabs from last time come back as names only: a tab
 gets a page engine the first time you open it, and a new blank tab has none.
-Tabs you haven't looked at for 15 minutes are unloaded (and at most 5 stay
-loaded) and reload when you go back to them.
+Tabs you haven't looked at for 10 minutes are unloaded (and at most 5 stay
+loaded), drawn fainter, and reload when you go back to them.
 
 **One field.** Type an address to go there, or words to search. It completes
 site names from your own history as you type and sends nothing anywhere
-until you press Enter.
+until you press Enter. Shift+Enter searches with a second engine (Google by
+default). Site shortcuts as in Search: `w otters` searches Wikipedia, and
+`yt`, `gh`, `r` (Reddit), `m` (maps), `so`, `amz`, `g` and `d` work
+too; add your own in settings.
 
-**Settings are a page, not a file.** Ctrl+, opens them: theme, tab position,
-the wall behind a blank tab, search engine, ad blocking, memory, when tabs
-sleep, shortcuts,
-space names, sync folder and updates. They're saved in
-`~/.local/share/bolt/settings.ini`.
+**Settings are a page, not a file.** Ctrl+, opens them, laid out as Search's
+are, with a field to find one:
+
+- **General:** confirm before quitting, where downloads go (or ask each
+  time), sync folder, export bookmarks.
+- **Appearance:** light, dark or system; darken pages that stay light; tabs
+  in a column or across the top; the page as a card; a loading line; always
+  show the address bar; shorter tab bar; roomier tabs; a narrow column of
+  icons; high-contrast text; dim sleeping tabs; reduce animations.
+- **Home background:** a colour, gradient or picture behind a new tab.
+- **Tabs:** where new tabs go; new tabs private; load background tabs only
+  when you go to them; closing goes back to the tab before (or the one below);
+  close the window with its last tab; tidy tab titles.
+- **Memory:** when tabs sleep (Sooner, Normal, Later, Never), close tabs left
+  alone (12 hours to a week), tabs kept loaded, memory budget, low priority.
+- **Browsing:** search engine, Shift+Enter engine, site shortcuts, videos
+  (wait for a click, play muted, or play), page zoom, spelling, WebGL.
+- **Spaces:** switch keys, names, links from pins open in a new tab.
+- **Passwords:** offer to save, fill in sign-ins.
+- **Privacy:** ad blocking, third-party cookies, click trackers, Global
+  Privacy Control, https first, notifications, camera/microphone/location
+  (asked in a bar above the page), clear history, cookies or cache.
+- **Keyboard and mouse:** peek key, Alt+click to split, Backspace goes back,
+  Esc stops loading, Tab reaches links, smooth scrolling.
+- **About:** automatic updates, developer tools (Ctrl+Shift+I).
+
+They're saved in `~/.local/share/bolt/settings.ini`.
 
 ## Features from Search
 
@@ -174,13 +208,20 @@ space names, sync folder and updates. They're saved in
 | Passwords: save, fill, import from other browsers | Yes, in your system keyring (GNOME Keyring or KWallet). Import a CSV export from Chrome, Brave, Edge, Firefox or Bitwarden |
 | Bookmarks, history, downloads pages | Yes: Ctrl+B, Ctrl+Y, Ctrl+Shift+J, each searchable |
 | Light / dark / system theme, a wall behind blank tabs | Yes: colour, gradient or picture |
-| Choice of search engine | Yes: 8 built in, or your own |
+| Choice of search engine, Shift-Return engine, site shortcuts | Yes: 8 built in, or your own; `w otters` style shortcuts |
+| Search's settings pages | Yes, about 60 settings in the same groups, with a search field. The ones bolt lacks are below |
+| Page as a card, roomier tabs, narrow column, loading line, high contrast, dim sleeping tabs | Yes, in Appearance |
+| Sleep tabs (Sooner / Normal / Later), close tabs left alone | Yes |
+| Remove click trackers, Do Not Sell (GPC), HTTPS first, permission prompts | Yes |
 | Restore tabs, reopen closed tabs, private tabs | Yes |
 | Profiles | Yes: `--profile NAME` |
 | Automatic updates | Yes: daily, from the git folder you installed from |
 | iCloud sync between Macs | Sync folder instead: point it at a Syncthing, Nextcloud or Dropbox folder and your tabs, bookmarks and hidden items go there |
 | Chrome extensions | **Not possible.** WebKitGTK has no extension runtime. Ad blocking, reading mode, hiding and passwords are built in instead |
-| Apple Passwords, passkeys, Handoff, AppleScript | **Mac-only**, no Linux equivalent. Passwords use the Linux keyring instead |
+| Apple Passwords, passkeys, Touch ID, Handoff, iPhone app, AppleScript | **Mac-only**, no Linux equivalent. Passwords use the Linux keyring instead |
+| Liquid Glass, translucency, grain, menu bar in full screen | **Mac-only** looks (macOS materials) |
+| Site favicons on tabs | Letter marks instead: fetching icons costs a request per site |
+| Page translation, capture pages, your own page scripts and styles, AI tab titles | Not yet |
 
 ## Keys
 
@@ -211,6 +252,9 @@ space names, sync folder and updates. They're saved in
 | Ctrl+Shift+J | Downloads |
 | Ctrl+Alt+L | Passwords |
 | Ctrl+, | Settings |
+| Ctrl+Shift+I | Web Inspector (turn on developer tools in settings) |
+| Shift+Enter in the field | Search with the second engine |
+| Alt+click a link | Open it beside this page, in split view |
 | Ctrl+F, Ctrl+G / Ctrl+Shift+G | Find, next / previous |
 | Ctrl+Shift+C / Ctrl+Shift+V | Copy address / paste and go |
 | Ctrl+= / Ctrl+- / Ctrl+0 | Zoom |
@@ -248,6 +292,6 @@ Environment variables override settings, for scripts:
 into the binary. To keep it small, subdomains of already-blocked domains are
 dropped, each domain is stored as just the characters that differ from the
 one before it (sorted by reversed name, so `com.example.ads` follows
-`com.example`), and the result is compressed: 796 KB of names become
-250 KB. On first run bolt expands it into WebKit rules in about 15 ms. A
+`com.example`), and the result is LZMA-compressed: 796 KB of names become
+220 KB. On first run bolt expands it into WebKit rules in about 15 ms. A
 few generic cosmetic rules also hide leftover ad slots.

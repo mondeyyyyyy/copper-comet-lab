@@ -24,13 +24,13 @@ fi
 
 # 1. Dependencies: a C compiler, make, pkg-config, GTK 4, WebKitGTK 6.0, libsecret.
 if ! command -v cc >/dev/null || ! command -v make >/dev/null ||
-   ! pkg-config --exists gtk4 webkitgtk-6.0 libsecret-1 2>/dev/null; then
+   ! pkg-config --exists gtk4 webkitgtk-6.0 libsecret-1 liblzma 2>/dev/null; then
     SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
     echo "Installing build dependencies (needs sudo)..."
-    if   command -v apt-get >/dev/null; then $SUDO apt-get install -y gcc make pkg-config libwebkitgtk-6.0-dev libsecret-1-dev
-    elif command -v dnf     >/dev/null; then $SUDO dnf install -y gcc make pkgconf-pkg-config webkitgtk6.0-devel libsecret-devel
-    elif command -v pacman  >/dev/null; then $SUDO pacman -S --needed --noconfirm gcc make pkgconf webkitgtk-6.0 libsecret
-    elif command -v zypper  >/dev/null; then $SUDO zypper install -y gcc make pkg-config webkitgtk-6_0-devel libsecret-devel
+    if   command -v apt-get >/dev/null; then $SUDO apt-get install -y gcc make pkg-config libwebkitgtk-6.0-dev libsecret-1-dev liblzma-dev
+    elif command -v dnf     >/dev/null; then $SUDO dnf install -y gcc make pkgconf-pkg-config webkitgtk6.0-devel libsecret-devel xz-devel
+    elif command -v pacman  >/dev/null; then $SUDO pacman -S --needed --noconfirm gcc make pkgconf webkitgtk-6.0 libsecret xz
+    elif command -v zypper  >/dev/null; then $SUDO zypper install -y gcc make pkg-config webkitgtk-6_0-devel libsecret-devel xz-devel
     else
         echo "Unknown package manager. Install a C compiler, make, pkg-config and the"
         echo "WebKitGTK 6.0 and libsecret development packages, then run this again." >&2

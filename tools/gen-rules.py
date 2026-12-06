@@ -8,16 +8,20 @@ The list is made as small as possible, since it is compiled into bolt:
     example.com already matches ads.example.com);
   * each domain is written with its labels reversed ("com.example.ads") and
     the list sorted, so neighbours share long beginnings;
-  * each line starts with one byte: how many characters it shares with the
-    line before. Only the rest follows, then "\\n";
-  * the whole thing is zlib-compressed.
+  * each entry starts with one byte, 128 + how many characters it shares
+    with the entry before (domain characters are all below 128, so this
+    byte also marks where an entry starts); only the rest follows;
+  * the whole thing is LZMA2-compressed (raw, 512 KiB dictionary, lc=4
+    lp=0 pb=0: tuned for text), after 4 bytes giving its size unpacked.
+    That is ~12% smaller than zlib, and liblzma is already loaded by WebKit.
 bolt turns it into WebKit content-blocker rules the first time it runs.
 
 Usage: tools/gen-rules.py hosts.txt [more.txt ...] > rules/domains.z
 """
 import re
 import sys
-import zlib
+import lzma
+import struct
 
 SKIP = {"localhost", "localhost.localdomain", "local", "broadcasthost",
         "ip6-localhost", "ip6-loopback", "0.0.0.0", "127.0.0.1"}
@@ -52,11 +56,14 @@ def encode(ds):
     out, prev = bytearray(), b""
     for d in sorted(".".join(d.split(".")[::-1]).encode() for d in ds):
         n = 0
-        while n < min(len(prev), len(d), 255) and prev[n] == d[n]:
+        while n < min(len(prev), len(d), 127) and prev[n] == d[n]:
             n += 1
-        out += bytes([n]) + d[n:] + b"\n"
+        out += bytes([128 + n]) + d[n:]
         prev = d
-    return zlib.compress(bytes(out), 9)
+    lz = lzma.compress(bytes(out), format=lzma.FORMAT_RAW, filters=[{
+        "id": lzma.FILTER_LZMA2, "preset": 9 | lzma.PRESET_EXTREME, "dict_size": 1 << 19,
+        "lc": 4, "lp": 0, "pb": 0, "nice_len": 273}])
+    return struct.pack("<I", len(out)) + lz
 
 
 def main():

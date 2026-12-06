@@ -83,7 +83,7 @@ kbd{{font:500 13px "Schibsted Grotesk",sans-serif;border:1px solid var(--rule);b
 <main>
 <section class="band">
 <h1>bolt loads an ad-heavy page {speed_c:.1f}× faster than Chromium</h1>
-<p class="lede">bolt is a small, fast browser for Linux, one 375 KB file in the style of the macOS browser Search: tabs down the side, one field for addresses and searches, a built-in ad blocker, and Search's features (pinned tabs, spaces, split view, floating video, peek, passwords, reading mode). Below: what it looks like, and how it compares in a cold-start test, launch to fully loaded page, median of 7 runs.</p>
+<p class="lede">bolt is a small, fast browser for Linux, one 354 KB file in the style of the macOS browser Search: tabs down the side, one field for addresses and searches, a built-in ad blocker, and Search's features (pinned tabs, spaces, split view, floating video, peek, passwords, reading mode) and settings. Below: what it looks like, and how it compares in a cold-start test, launch to fully loaded page, median of 7 runs.</p>
 <div class="kpis">
 <div class="kpi me"><b>{b['load_ms']:,.0f} ms</b><span>bolt, ad-heavy page</span></div>
 <div class="kpi"><b>{c['load_ms']:,.0f} ms</b><span>Chromium, same page</span></div>
@@ -104,24 +104,24 @@ kbd{{font:500 13px "Schibsted Grotesk",sans-serif;border:1px solid var(--rule);b
 <p class="sub">Real screenshots of bolt on the benchmark page, not drawings. Tabs down the left, one field for addresses and searches, the page in the rest of the window.</p>
 <div class="two">
 <figure><div class="win"><div class="chrome"><i></i><i></i><i></i><span>bolt</span></div>
-<img src="bolt-adblock-on.png" alt="bolt showing the article with no ads" width="1200" height="800"></div>
+<img src="bolt-adblock-on.png" alt="bolt showing the article with no ads" width="1280" height="820"></div>
 <figcaption><b>Ad blocker on.</b> The article starts at the top. Blocked ad frames are hidden, not left as holes.</figcaption></figure>
 <figure><div class="win"><div class="chrome"><i></i><i></i><i></i><span>bolt, blocker off</span></div>
-<img src="bolt-adblock-off.png" alt="the same page buried under sponsored banners" width="1200" height="800"></div>
+<img src="bolt-adblock-off.png" alt="the same page buried under sponsored banners" width="1280" height="820"></div>
 <figcaption><b>Ad blocker off.</b> The same page: the article is pushed below a stack of injected ads.</figcaption></figure>
 </div>
 <div class="two" style="margin-top:24px">
 <figure><div class="win"><div class="chrome"><i></i><i></i><i></i><span>bolt, tabs across the top</span></div>
-<img src="bolt-top.png" alt="bolt with its tabs in a row across the top" width="1200" height="800"></div>
+<img src="bolt-top.png" alt="bolt with its tabs in a row across the top" width="1280" height="820"></div>
 <figcaption><b>Tabs across the top</b> with <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>S</kbd>, or fold them away with <kbd>Ctrl</kbd> <kbd>S</kbd>.</figcaption></figure>
 <figure><div class="win"><div class="chrome"><i></i><i></i><i></i><span>bolt, reading mode</span></div>
-<img src="bolt-reader.png" alt="an article in bolt's reading mode: just the text" width="1200" height="800"></div>
+<img src="bolt-reader.png" alt="an article in bolt's reading mode: just the text" width="1280" height="820"></div>
 <figcaption><b>Reading mode</b> with <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>R</kbd>: menus, sidebars and footers gone.</figcaption></figure>
 </div>
 <div class="two" style="margin-top:24px">
 <figure><div class="win"><div class="chrome"><i></i><i></i><i></i><span>bolt, split view</span></div>
 <img src="bolt-split.png" alt="two pages side by side, a pinned tab at the top of the sidebar" width="1280" height="820"></div>
-<figcaption><b>Split view</b> with <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>N</kbd>, or drag a tab onto the page. The pinned tab is the "1" at the top.</figcaption></figure>
+<figcaption><b>Split view</b> with <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>N</kbd>, or drag a tab onto the page. Pinned tabs are the tiles at the top.</figcaption></figure>
 <figure><div class="win"><div class="chrome"><i></i><i></i><i></i><span>bolt, peek</span></div>
 <img src="bolt-peek.png" alt="a link opened in a sheet over the current page" width="1280" height="820"></div>
 <figcaption><b>Peek</b>: <kbd>Shift</kbd>-click a link to look without leaving the page. <kbd>Ctrl</kbd> <kbd>Enter</kbd> keeps it as a tab.</figcaption></figure>
@@ -132,7 +132,12 @@ kbd{{font:500 13px "Schibsted Grotesk",sans-serif;border:1px solid var(--rule);b
 <figcaption><b>Passwords</b> in the system keyring, filled on sign-in pages, imported from Chrome, Brave, Edge, Firefox or Bitwarden.</figcaption></figure>
 <figure><div class="win"><div class="chrome"><i></i><i></i><i></i><span>bolt, settings</span></div>
 <img src="bolt-settings.png" alt="the settings page in the dark theme" width="1280" height="820"></div>
-<figcaption><b>Settings</b> with <kbd>Ctrl</kbd> <kbd>,</kbd>: theme, wall, search engine, spaces, sync folder, updates.</figcaption></figure>
+<figcaption><b>Settings</b> with <kbd>Ctrl</kbd> <kbd>,</kbd>: about 60 of them, grouped as Search's are, with a field to find one.</figcaption></figure>
+</div>
+<div class="two" style="margin-top:24px">
+<figure><div class="win"><div class="chrome"><i></i><i></i><i></i><span>bolt, the page as a card</span></div>
+<img src="bolt-card.png" alt="the page inset as a rounded card on a pale grey frame" width="1280" height="820"></div>
+<figcaption><b>The page as a card</b>, one of Search's looks: inset with rounded corners on a pale frame. Also: roomier tabs, a narrow column of icons, a loading line.</figcaption></figure>
 </div>
 <div class="sheet" style="margin-top:24px">
 <h2>Controls</h2>
