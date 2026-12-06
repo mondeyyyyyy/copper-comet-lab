@@ -68,6 +68,9 @@ roomier tabs, a narrow column of icons, a loading line, high-contrast text.
 - **Memory budget.** The page and network processes start dropping caches at
   about a third of a 1 GB budget (checked every 5 s), instead of growing until
   the system swaps. Set the budget with `BOLT_MEM_MB`.
+- **Memory handed back.** Once a page has loaded, or a tab is put to sleep,
+  bolt returns the memory it freed to the system instead of keeping it for
+  later: 4–11 MB less for the window process.
 - **Tabs go to sleep.** As in Search, a tab you haven't looked at for a while
   is unloaded: after 10 minutes by default (Search's "Sooner"; "Normal" is 30
   minutes, "Later" 2 hours), never one playing sound, a floating video, or a
@@ -113,8 +116,8 @@ not a race on one computer.
 | On disk | about 14 MB | **358 KB** |
 | Code | about 298,000 lines of Swift | about 3,800 lines of C |
 | Blank window, at rest | 40.8 MB in 1 process (66 MB in 3 in 1.0.21) | **10 MB, 1 process** (47 MB counting shared library code) |
-| Memory, 50 tabs, one page shown | 75 MB | **55–56 MB**, all processes |
-| Memory, 400 tabs, one page shown | 114 MB | **55–61 MB**, all processes |
+| Memory, 50 tabs, one page shown | 75 MB | **44–45 MB**, all processes |
+| Memory, 400 tabs, one page shown | 114 MB | **51 MB**, all processes |
 | Memory per extra tab | about 110 KB | **under 20 KB** |
 | Switch space, 50 tabs | 470 ms | **2–16 ms** |
 | Switch space, 400 tabs | 880–1,150 ms | **3–38 ms** |

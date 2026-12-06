@@ -24,6 +24,8 @@
 #include <glib/gstdio.h>
 #include <dlfcn.h>
 #include <lzma.h>
+#include <malloc.h>
+static void trim_soon(void);
 #if defined(HAVE_X11) && defined(GDK_WINDOWING_X11)
 #include <gdk/x11/gdkx.h>
 #endif
@@ -1419,11 +1421,19 @@ static void on_load(WebKitWebView *v, WebKitLoadEvent ev, Tab *t) {
     }
     if (ev == WEBKIT_LOAD_COMMITTED) g_clear_pointer(&t->fallback, g_free);   /* https worked */
     if (ev != WEBKIT_LOAD_FINISHED) return;
+    trim_soon();
     if (B.bench) { g_print("%.1f\n", (double)(g_get_monotonic_time() - B.t0) / 1000.0); exit(0); }
     const char *title = webkit_web_view_get_title(v);
     if (title && *title) history_add(t);
     else t->hist_pending = TRUE;                /* the title often comes just after */
 }
+
+/* Give memory freed while a page was drawn back to the system, once the
+ * page has settled, instead of keeping it in malloc's free lists: 4-11 MB.
+ * (Tuning malloc at startup saved the same but slowed launch by ~20 ms.) */
+static guint trim_id;
+static gboolean trim_now(gpointer d) { (void)d; trim_id = 0; malloc_trim(0); return G_SOURCE_REMOVE; }
+static void trim_soon(void) { if (!trim_id) trim_id = g_timeout_add_seconds(3, trim_now, NULL); }
 
 /* target=_blank and window.open (after a click): a new tab next to this one. */
 static GtkWidget *on_create(WebKitWebView *v, WebKitNavigationAction *a, Tab *t) {
@@ -1664,6 +1674,7 @@ static void view_drop(Tab *t) {
     detach(GTK_WIDGET(t->view));
     g_clear_object(&t->view);
     tab_dim(t);
+    trim_soon();
 }
 
 /* ------------------------------------------------------------------ tabs */
@@ -3648,6 +3659,7 @@ static void activate(void) {
     if (B.folded) gtk_widget_set_visible(B.side, FALSE);
     layout();
     tab_select(first);
+    trim_soon();                                /* blank window: hand back start-up memory */
     gtk_window_present(B.win);
     if (!B.cur->uri || !*B.cur->uri) focus_url();
     if (start) panel_uri(start);
