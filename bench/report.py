@@ -33,6 +33,18 @@ table = "\n".join(
     f"<td>{ad[n]['cpu_ms']:,.0f} ms</td><td>{ad[n]['idle_cpu_ms']:,.0f} ms</td>"
     f"<td>{ad[n]['ad_requests']:.0f}</td><td>{ad[n]['procs']:.0f}</td></tr>" for n in ORDER)
 
+SEARCH = [  # (what, Search's published figure, bolt measured here)
+ ("On disk", "14 MB", "358 KB"),
+ ("Code", "~298,000 lines of Swift", "~3,800 lines of C"),
+ ("At rest", "40.8 MB, 1 process", "47 MB total, 11 MB its own, 1 process"),
+ ("50 tabs", "75 MB", "23 MB"),
+ ("400 tabs", "114 MB", "32 MB"),
+ ("Each extra tab", "~110 KB", "~26 KB"),
+ ("Switch space, 50 tabs", "470 ms", "2–16 ms"),
+ ("Switch space, 400 tabs", "880–1,150 ms", "3–38 ms"),
+ ("New tab, 400 tabs", "~160 ms", "11–17 ms"),
+]
+search_rows = "\n".join(f"<tr><td>{a}</td><td>{b}</td><td><b>{c}</b></td></tr>" for a, b, c in SEARCH)
 html = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -83,7 +95,7 @@ kbd{{font:500 13px "Schibsted Grotesk",sans-serif;border:1px solid var(--rule);b
 <main>
 <section class="band">
 <h1>bolt loads an ad-heavy page {speed_c:.1f}× faster than Chromium</h1>
-<p class="lede">bolt is a small, fast browser for Linux, one 354 KB file in the style of the macOS browser Search: tabs down the side, one field for addresses and searches, a built-in ad blocker, and Search's features (pinned tabs, spaces, split view, floating video, peek, passwords, reading mode) and settings. Below: what it looks like, and how it compares in a cold-start test, launch to fully loaded page, median of 7 runs.</p>
+<p class="lede">bolt is a small, fast browser for Linux, one 358 KB file in the style of the macOS browser Search: tabs down the side, one field for addresses and searches, a built-in ad blocker, and Search's features (pinned tabs, spaces, split view, floating video, peek, passwords, reading mode) and settings. Below: what it looks like, and how it compares in a cold-start test, launch to fully loaded page, median of 7 runs.</p>
 <div class="kpis">
 <div class="kpi me"><b>{b['load_ms']:,.0f} ms</b><span>bolt, ad-heavy page</span></div>
 <div class="kpi"><b>{c['load_ms']:,.0f} ms</b><span>Chromium, same page</span></div>
@@ -175,6 +187,15 @@ kbd{{font:500 13px "Schibsted Grotesk",sans-serif;border:1px solid var(--rule);b
 <thead><tr><th>Browser</th><th>Ad page, loaded</th><th>Ad page, DOM ready</th><th>Plain page, loaded</th><th>Memory</th><th>CPU to load</th><th>Idle CPU / 5 s</th><th>Ad requests</th><th>Processes</th></tr></thead>
 <tbody>{table}</tbody></table></div>
 </div>
+</section>
+
+<section class="band">
+<h2>bolt and Search, measured</h2>
+<p>Search publishes its own numbers for size, memory and tab handling. bolt was measured the same way here: tabs restored from a session file, memory counted when they have settled. Search's tab figures count sleeping tabs; bolt's tabs also sleep until opened.</p>
+<div class="sheet"><div class="scroll"><table>
+<thead><tr><th></th><th>Search (macOS)</th><th>bolt (Linux)</th></tr></thead>
+<tbody>{search_rows}</tbody></table></div>
+<p class="sub">Search's figures are from its README and performance notes, on a Mac. bolt's are from this Linux container, no GPU, median of 3 runs. bolt's memory counts its own process; the WebKit page process adds about 36 MB the first time a page is shown. Different machines and systems, so read these as orders of magnitude, not a race.</p></div>
 </section>
 
 <section class="band">

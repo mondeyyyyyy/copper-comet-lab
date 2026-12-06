@@ -5,7 +5,7 @@ down the left (or across the top), the page in the rest of the window, one
 field for addresses and searches, everything on a key. No account, no
 telemetry, nothing running in the background. About 3,700 lines of C.
 
-**bolt is one 354 KB file**, ad block list included: about 130 KB of program
+**bolt is one 358 KB file**, ad block list included: about 130 KB of program
 and 220 KB of compressed list. Copy it anywhere and run it.
 
 The design follows [Search](https://github.com/driceroland/Search), a macOS
@@ -35,14 +35,23 @@ roomier tabs, a narrow column of icons, a loading line, high-contrast text.
   the installer does it for you, or else the first launch does (it says so).
   After that, loading the cached list costs about 12 ms, and it loads
   off-thread while the window is built.
-- **The page engine starts while the window is built.** The first tab's page
-  process is started straight away on an empty page, so it is up by the time
-  the block list is in and the real page can load. Launch to page loaded:
-  about 200 ms, down from 275 ms.
+- **The page engine starts before the window is built.** The tabs are read
+  and the first tab's page process is started straight away on an empty
+  page, so it boots while the window is built and is up by the time the
+  block list is in. Launch to a local page loaded: about 150 ms (it was 275
+  two versions ago, 195 one version ago).
+- **Links are looked up before you click.** When the pointer rests on a
+  link, bolt asks for the site's address (DNS) then, so the click doesn't
+  wait for it.
+- **Hundreds of tabs stay quick.** Opening or closing a tab moves only the
+  buttons that change, not the whole column: 11–17 ms with 400 tabs, where
+  it was about 50.
 - **Nothing runs in the background.** No history database, no sync service,
   no extensions. Third-party cookies are off, autoplay is off, popups are off.
 - **Features cost nothing until you use them.** Panels, peek, split view and
-  the floating video create their page engines only when opened.
+  the floating video create their page engines only when opened. Even
+  WebKit's network process (23 MB) waits for the first page or the first key
+  typed in the field, so a blank window is one process.
 - **Revisits come from disk.** The HTTP cache persists between runs.
 - **No GPU? No GL.** On a machine without a GPU render node, bolt draws on
   the CPU, and keeps its own window from loading OpenGL at all: no Mesa, no
@@ -90,6 +99,34 @@ file): it also matches URL paths, and it doesn't need a system change. If you
 want *every* app on your machine covered too, install the source list,
 [StevenBlack/hosts](https://github.com/StevenBlack/hosts), as your system
 hosts file. bolt keeps working the same way alongside it.
+
+## bolt and Search, measured
+
+Search (the macOS browser bolt follows) publishes its own measurements in its
+source tree (`README.md`, `PERF-NOTES.md`, late November 2026). bolt was
+measured the same way where it could be, on Linux in a cloud container. The
+machines and operating systems differ, so read these as orders of magnitude,
+not a race on one computer.
+
+| | Search 1.0.x (macOS) | bolt |
+|---|---:|---:|
+| On disk | about 14 MB | **358 KB** |
+| Code | about 298,000 lines of Swift | about 3,800 lines of C |
+| Blank window, at rest | 40.8 MB in 1 process (66 MB in 3 in 1.0.21) | **11 MB of its own, 47 MB with all library code, 1 process** |
+| Browser's own memory, 50 tabs | 75 MB | **23 MB** |
+| Browser's own memory, 400 tabs | 114 MB | **32 MB** |
+| Memory per extra tab | about 110 KB | **about 26 KB** |
+| Switch space, 50 tabs | 470 ms | **2–16 ms** |
+| Switch space, 400 tabs | 880–1,150 ms | **3–38 ms** |
+| New tab, 400 tabs | about 160 ms (0.4 ms a tab) | **11–17 ms** |
+| Ad blocking | WebKit content blocker | WebKit content blocker, 43,000 domains built in |
+
+Memory: Search quotes macOS "footprint" (memory the app has written to);
+bolt's figure is the nearest Linux measure, its private dirty memory, with
+the total including shared library code alongside. Times are from the key
+press until the window has redrawn. The tab sessions were built like
+Search's test: 3 spaces holding 50, 30 and 20 % of the tabs, 6 pins in
+each. `bench/run.py` doesn't run Search (it needs a Mac).
 
 ## Benchmark
 

@@ -118,7 +118,7 @@ static struct {
     char           filter_id[64];
     GMainLoop     *loop;        /* --prepare */
     int            pending, space;
-    gboolean       narrow, egl_hidden, bench, private_mode, no_adblock, cpu, ready, top, switching, completing, filter_on, sheet_peek;
+    gboolean       folded, narrow, egl_hidden, bench, private_mode, no_adblock, cpu, ready, top, switching, completing, filter_on, sheet_peek;
     guint          save_id, status_id, max_live;
     long           typed_len;
     GPtrArray     *hist;        /* hosts, most recent first; loaded on first keystroke */
@@ -142,6 +142,7 @@ static void panel_refresh(const char *name);
 static void save_soon(void);
 static void split_with(Tab *a, Tab *b);
 static void ensure_view(Tab *t);
+static WebKitNetworkSession *net(void);
 
 /* ----------------------------------------------------------------- helpers */
 
@@ -473,7 +474,7 @@ static int restore_session(void) {
     g_array_free(partners, TRUE);
     B.top = top;
     B.space = CLAMP(space, 0, 8);
-    if (folded) gtk_widget_set_visible(B.side, FALSE);
+    B.folded = folded;                  /* applied once the window is built */
     g_strfreev(lines);
     g_free(txt);
     return cur < 0 ? -1 : (int)first + cur;
@@ -576,7 +577,7 @@ static gboolean complete_idle(gpointer data) {
             gtk_editable_set_text(GTK_EDITABLE(B.url), full);
             gtk_editable_select_region(GTK_EDITABLE(B.url), (int)g_utf8_strlen(typed, -1), -1);
             B.completing = FALSE;
-            webkit_network_session_prefetch_dns(B.ns, c);
+            webkit_network_session_prefetch_dns(net(), c);
             g_free(full);
             break;
         }
@@ -1546,6 +1547,19 @@ static gboolean on_permission(WebKitWebView *v, WebKitPermissionRequest *r, Tab 
     return TRUE;
 }
 
+/* Pointer on a link: look its site up now, so the click doesn't wait for DNS. */
+static void on_hover(WebKitWebView *v, WebKitHitTestResult *h, guint mods, Tab *t) {
+    (void)v; (void)mods;
+    static char *last;
+    if (t->priv || !webkit_hit_test_result_context_is_link(h)) return;
+    char *host = host_of(webkit_hit_test_result_get_link_uri(h));
+    if (host && g_strcmp0(host, last)) {
+        webkit_network_session_prefetch_dns(net(), host);
+        g_free(last);
+        last = host;
+    } else g_free(host);
+}
+
 /* A floating video fills its own window instead of the screen. */
 static gboolean on_fullscreen(WebKitWebView *v, Tab *t) { (void)v; return t->floating != NULL; }
 
@@ -1563,6 +1577,27 @@ static WebKitNetworkSession *priv_session(void) {
         g_signal_connect(B.ns_priv, "download-started", G_CALLBACK(on_download), NULL);
     }
     return B.ns_priv;
+}
+
+/* WebKit starts its network process (~23 MB) as soon as a session exists,
+ * so the session is made at the first thing that needs it: a page engine,
+ * a panel, or a key typed in the field (as Search does). A blank window is
+ * then one process. Cookies and the HTTP cache persist (revisits load from
+ * disk, logins survive); private windows and tabs keep nothing. */
+static void cookies_apply(void);
+static WebKitNetworkSession *net(void) {
+    if (B.ns) return B.ns;
+    if (keep_data()) {
+        char *c = g_build_filename(g_get_user_cache_dir(), "bolt", B.profile ? "profiles" : NULL, B.profile, NULL);
+        B.ns = webkit_network_session_new(B.datadir, c);
+        g_free(c);
+    } else B.ns = webkit_network_session_new_ephemeral();
+    cookies_apply();
+    /* No tracking-prevention database: third-party cookies are off and tracker
+     * domains are blocked outright, and it grows with every site visited. */
+    webkit_network_session_set_itp_enabled(B.ns, FALSE);
+    g_signal_connect(B.ns, "download-started", G_CALLBACK(on_download), NULL);
+    return B.ns;
 }
 
 /* See main(): GTK has read GDK_DEBUG; don't pass it on to page processes. */
@@ -1599,7 +1634,7 @@ static WebKitWebView *view_new(Tab *t, WebKitWebView *related) {
     else
         t->view = WEBKIT_WEB_VIEW(g_object_new(WEBKIT_TYPE_WEB_VIEW, "settings", B.settings,
             "user-content-manager", m, "website-policies", B.pol, "web-context", B.ctx,
-            "network-session", t->priv && !B.private_mode ? priv_session() : B.ns, NULL));
+            "network-session", t->priv && !B.private_mode ? priv_session() : net(), NULL));
     g_object_ref_sink(t->view);
     gtk_widget_set_vexpand(GTK_WIDGET(t->view), TRUE);
     gtk_widget_set_hexpand(GTK_WIDGET(t->view), TRUE);
@@ -1612,6 +1647,7 @@ static WebKitWebView *view_new(Tab *t, WebKitWebView *related) {
     g_signal_connect(t->view, "enter-fullscreen", G_CALLBACK(on_fullscreen), t);
     g_signal_connect(t->view, "web-process-terminated", G_CALLBACK(on_crash), t);
     g_signal_connect(t->view, "load-failed", G_CALLBACK(on_fail), t);
+    g_signal_connect(t->view, "mouse-target-changed", G_CALLBACK(on_hover), t);
     g_signal_connect(t->view, "permission-request", G_CALLBACK(on_permission), t);
     int zoom = cfg_int("zoom", 100);
     if (zoom != 100) webkit_web_view_set_zoom_level(t->view, zoom / 100.0);
@@ -1752,15 +1788,26 @@ static void space_label(void) {
  * list, only this space's tabs visible. */
 static void tabs_sync(void) {
     if (!B.tabbox) return;
+    /* Only buttons out of place move: with hundreds of tabs, taking them all
+     * out and putting them back cost ~50 ms a new tab; this is ~1 ms. */
     int np = 0, per_row = B.top ? 100 : B.narrow ? 1 : 4;
-    for (guint i = 0; i < B.tabs->len; i++) detach(((Tab *)B.tabs->pdata[i])->btn);
-    detach(B.newtab);
+    GtkWidget *prev = NULL;                     /* the last button placed in the list */
     for (guint i = 0; i < B.tabs->len; i++) {
         Tab *t = B.tabs->pdata[i];
         gboolean show = tab_shown(t);
-        if (t->pinned && show) { gtk_grid_attach(GTK_GRID(B.pins), t->btn, np % per_row, np / per_row, 1, 1); np++; }
-        else if (!t->pinned) gtk_box_append(GTK_BOX(B.tabbox), t->btn);
-        gtk_widget_set_visible(t->btn, show);
+        GtkWidget *bt = t->btn, *p = gtk_widget_get_parent(bt);
+        if (t->pinned && show) {
+            int c = np % per_row, r = np / per_row, oc = -1, orow = -1;
+            np++;
+            if (p == B.pins) gtk_grid_query_child(GTK_GRID(B.pins), bt, &oc, &orow, NULL, NULL);
+            if (oc != c || orow != r) { detach(bt); gtk_grid_attach(GTK_GRID(B.pins), bt, c, r, 1, 1); }
+        } else if (t->pinned) detach(bt);
+        else {
+            if (p != B.tabbox) { detach(bt); gtk_box_insert_child_after(GTK_BOX(B.tabbox), bt, prev); }
+            else if (gtk_widget_get_prev_sibling(bt) != prev) gtk_box_reorder_child_after(GTK_BOX(B.tabbox), bt, prev);
+            prev = bt;
+        }
+        gtk_widget_set_visible(bt, show);
         if (t->partner) gtk_widget_add_css_class(t->btn, "split");
         else gtk_widget_remove_css_class(t->btn, "split");
         if (t->pinned) gtk_widget_add_css_class(t->btn, "pin");
@@ -1768,7 +1815,9 @@ static void tabs_sync(void) {
         gtk_widget_set_halign(gtk_widget_get_parent(t->lbl), t->pinned || B.narrow ? GTK_ALIGN_CENTER : GTK_ALIGN_FILL);
         tab_dim(t);
     }
-    gtk_box_append(GTK_BOX(B.tabbox), B.newtab);    /* "+ New tab" ends the list */
+    if (gtk_widget_get_parent(B.newtab) != B.tabbox) gtk_box_insert_child_after(GTK_BOX(B.tabbox), B.newtab, prev);
+    else if (gtk_widget_get_prev_sibling(B.newtab) != prev)       /* "+ New tab" ends the list */
+        gtk_box_reorder_child_after(GTK_BOX(B.tabbox), B.newtab, prev);
     gtk_widget_set_visible(B.pins, np > 0);
     space_label();
 }
@@ -2159,8 +2208,10 @@ static gboolean system_dark(void) {
 /* Light, dark, or the system's. The frame and the pages follow. */
 static void apply_theme(void) {
     char *t = cfg_get("theme", "system");
-    gboolean dark = !strcmp(t, "dark") || (!strcmp(t, "system") && system_dark());
-    g_object_set(gtk_settings_get_default(), "gtk-application-prefer-dark-theme", dark, NULL);
+    gboolean dark = !strcmp(t, "dark") || (!strcmp(t, "system") && system_dark()), was;
+    GtkSettings *gs = gtk_settings_get_default();
+    g_object_get(gs, "gtk-application-prefer-dark-theme", &was, NULL);
+    if (dark != was) g_object_set(gs, "gtk-application-prefer-dark-theme", dark, NULL);   /* reloads the theme: ~13 ms */
     if (B.win) { if (dark) gtk_widget_add_css_class(GTK_WIDGET(B.win), "dark"); else gtk_widget_remove_css_class(GTK_WIDGET(B.win), "dark"); }
     g_free(t);
 }
@@ -2677,10 +2728,10 @@ static void sheet_open(const char *uri, gboolean peek) {
     if (peek)
         B.sheet_view = WEBKIT_WEB_VIEW(g_object_new(WEBKIT_TYPE_WEB_VIEW, "settings", B.settings,
             "user-content-manager", B.ucm, "website-policies", B.pol, "web-context", B.ctx,
-            "network-session", B.cur && B.cur->priv && !B.private_mode ? priv_session() : B.ns, NULL));
+            "network-session", B.cur && B.cur->priv && !B.private_mode ? priv_session() : net(), NULL));
     else
         B.sheet_view = WEBKIT_WEB_VIEW(g_object_new(WEBKIT_TYPE_WEB_VIEW, "user-content-manager", B.ucm_panel,
-            "web-context", B.ctx, "network-session", B.ns, NULL));
+            "web-context", B.ctx, "network-session", net(), NULL));
     g_object_ref_sink(B.sheet_view);
     gtk_widget_set_vexpand(GTK_WIDGET(B.sheet_view), TRUE);
     g_signal_connect(B.sheet_view, "notify::title", G_CALLBACK(on_sheet_title), NULL);
@@ -2769,7 +2820,7 @@ static void spell_apply(void) {
 }
 
 static void cookies_apply(void) {
-    webkit_cookie_manager_set_accept_policy(webkit_network_session_get_cookie_manager(B.ns),
+    webkit_cookie_manager_set_accept_policy(webkit_network_session_get_cookie_manager(net()),
         cfg_on("no_3p", TRUE) ? WEBKIT_COOKIE_POLICY_ACCEPT_NO_THIRD_PARTY : WEBKIT_COOKIE_POLICY_ACCEPT_ALWAYS);
 }
 
@@ -2887,7 +2938,7 @@ static void on_panel_msg(WebKitUserContentManager *m, JSCValue *v, gpointer d) {
     else if (!strcmp(c, "exportbm")) export_bookmarks();
     else if (!strcmp(c, "clear") && x) {
         gboolean ck = !strcmp(x, "cookies");
-        webkit_website_data_manager_clear(webkit_network_session_get_website_data_manager(B.ns),
+        webkit_website_data_manager_clear(webkit_network_session_get_website_data_manager(net()),
             ck ? WEBKIT_WEBSITE_DATA_COOKIES | WEBKIT_WEBSITE_DATA_LOCAL_STORAGE | WEBKIT_WEBSITE_DATA_INDEXEDDB_DATABASES |
                  WEBKIT_WEBSITE_DATA_SESSION_STORAGE | WEBKIT_WEBSITE_DATA_SERVICE_WORKER_REGISTRATIONS
                : WEBKIT_WEBSITE_DATA_DISK_CACHE | WEBKIT_WEBSITE_DATA_MEMORY_CACHE,
@@ -2983,6 +3034,7 @@ static void on_go(GtkEntry *e, gpointer d) {
 static void on_typing(GtkEditable *e, gpointer d) {
     (void)d;
     if (B.completing || !url_focused()) return;
+    net();                      /* a page is coming: have the network ready */
     const char *t = gtk_editable_get_text(e);
     if (B.switching) {
         g_free(B.filter_text);
@@ -3005,12 +3057,12 @@ static void on_typing(GtkEditable *e, gpointer d) {
     size_t n = strcspn(h, "/:? ");
     if (h[n] == ' ' || !memchr(h, '.', n)) {
         char *s = search_url("x"), *sh = host_of(s);
-        if (sh) webkit_network_session_prefetch_dns(B.ns, sh);
+        if (sh) webkit_network_session_prefetch_dns(net(), sh);
         g_free(s); g_free(sh);
         return;
     }
     char *host = g_strndup(h, n);
-    if (n > 3 && host[n - 1] != '.') webkit_network_session_prefetch_dns(B.ns, host);
+    if (n > 3 && host[n - 1] != '.') webkit_network_session_prefetch_dns(net(), host);
     g_free(host);
 }
 
@@ -3438,18 +3490,21 @@ static void activate(void) {
     webkit_web_context_register_uri_scheme(B.ctx, "bolt", on_bolt_scheme, NULL, NULL);
     if (cfg_on("spell", FALSE)) spell_apply();
 
-    /* Cookies and HTTP cache persist (revisits load from disk, logins survive).
-     * Private windows and tabs keep nothing. */
-    if (keep_data()) {
-        char *c = g_build_filename(g_get_user_cache_dir(), "bolt", B.profile ? "profiles" : NULL, B.profile, NULL);
-        B.ns = webkit_network_session_new(B.datadir, c);
-        g_free(c);
-    } else B.ns = webkit_network_session_new_ephemeral();
-    cookies_apply();
-    /* No tracking-prevention database: third-party cookies are off and tracker
-     * domains are blocked outright, and it grows with every site visited. */
-    webkit_network_session_set_itp_enabled(B.ns, FALSE);
-    g_signal_connect(B.ns, "download-started", G_CALLBACK(on_download), NULL);
+    /* Tabs: the last session, as placeholders (nothing loads until a tab is
+     * shown), then the address given on the command line. The page engine
+     * for the tab on screen starts now, so its processes boot while the
+     * window is built (~40 ms sooner than after it). */
+    int cur = keep_data() ? restore_session() : -1;
+    char *start = B.start_url ? to_uri(B.start_url) : NULL;
+    if (start && !g_str_has_prefix(start, "bolt:")) {
+        tab_new(start, NULL, FALSE, FALSE);
+        cur = (int)B.tabs->len - 1;
+    }
+    if (B.tabs->len == 0) { tab_new("", NULL, FALSE, FALSE); cur = 0; }
+    if (cur < 0 || cur >= (int)B.tabs->len) cur = (int)B.tabs->len - 1;
+    Tab *first = B.tabs->pdata[cur];
+    if (first->uri && *first->uri && !g_str_has_prefix(first->uri, "bolt:") && !first->partner) ensure_view(first);
+
 
     GtkCssProvider *css = gtk_css_provider_new();
     gtk_css_provider_load_from_string(css, CSS);
@@ -3590,18 +3645,9 @@ static void activate(void) {
     g_signal_connect(keys, "key-pressed", G_CALLBACK(on_key), NULL);
     gtk_widget_add_controller(GTK_WIDGET(B.win), keys);
 
-    /* Tabs: the last session, as placeholders (nothing loads until a tab is
-     * shown), then the address given on the command line. */
-    int cur = keep_data() ? restore_session() : -1;
-    char *start = B.start_url ? to_uri(B.start_url) : NULL;
-    if (start && !g_str_has_prefix(start, "bolt:")) {
-        tab_new(start, NULL, FALSE, FALSE);
-        cur = (int)B.tabs->len - 1;
-    }
-    if (B.tabs->len == 0) { tab_new("", NULL, FALSE, FALSE); cur = 0; }
-    if (cur < 0 || cur >= (int)B.tabs->len) cur = (int)B.tabs->len - 1;
+    if (B.folded) gtk_widget_set_visible(B.side, FALSE);
     layout();
-    tab_select(B.tabs->pdata[cur]);
+    tab_select(first);
     gtk_window_present(B.win);
     if (!B.cur->uri || !*B.cur->uri) focus_url();
     if (start) panel_uri(start);
