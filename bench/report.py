@@ -36,10 +36,10 @@ table = "\n".join(
 SEARCH = [  # (what, Search's published figure, bolt measured here)
  ("On disk", "14 MB", "358 KB"),
  ("Code", "~298,000 lines of Swift", "~3,800 lines of C"),
- ("At rest", "40.8 MB, 1 process", "47 MB total, 11 MB its own, 1 process"),
- ("50 tabs", "75 MB", "23 MB"),
- ("400 tabs", "114 MB", "32 MB"),
- ("Each extra tab", "~110 KB", "~26 KB"),
+ ("Blank window, at rest", "40.8 MB, 1 process", "10 MB, 1 process"),
+ ("Memory, 50 tabs", "75 MB", "55–56 MB"),
+ ("Memory, 400 tabs", "114 MB", "55–61 MB"),
+ ("Each extra tab", "~110 KB", "under 20 KB"),
  ("Switch space, 50 tabs", "470 ms", "2–16 ms"),
  ("Switch space, 400 tabs", "880–1,150 ms", "3–38 ms"),
  ("New tab, 400 tabs", "~160 ms", "11–17 ms"),
@@ -195,7 +195,7 @@ kbd{{font:500 13px "Schibsted Grotesk",sans-serif;border:1px solid var(--rule);b
 <div class="sheet"><div class="scroll"><table>
 <thead><tr><th></th><th>Search (macOS)</th><th>bolt (Linux)</th></tr></thead>
 <tbody>{search_rows}</tbody></table></div>
-<p class="sub">Search's figures are from its README and performance notes, on a Mac. bolt's are from this Linux container, no GPU, median of 3 runs. bolt's memory counts its own process; the WebKit page process adds about 36 MB the first time a page is shown. Different machines and systems, so read these as orders of magnitude, not a race.</p></div>
+<p class="sub">Search's figures are from its README and performance notes, on a Mac. bolt's are from this Linux container, no GPU, median of 3 runs. Memory is what each browser has written to (macOS footprint; on Linux, private dirty memory of all bolt's processes), with one page shown. Different machines and systems, so read these as orders of magnitude, not a race.</p></div>
 </section>
 
 <section class="band">

@@ -112,18 +112,19 @@ not a race on one computer.
 |---|---:|---:|
 | On disk | about 14 MB | **358 KB** |
 | Code | about 298,000 lines of Swift | about 3,800 lines of C |
-| Blank window, at rest | 40.8 MB in 1 process (66 MB in 3 in 1.0.21) | **11 MB of its own, 47 MB with all library code, 1 process** |
-| Browser's own memory, 50 tabs | 75 MB | **23 MB** |
-| Browser's own memory, 400 tabs | 114 MB | **32 MB** |
-| Memory per extra tab | about 110 KB | **about 26 KB** |
+| Blank window, at rest | 40.8 MB in 1 process (66 MB in 3 in 1.0.21) | **10 MB, 1 process** (47 MB counting shared library code) |
+| Memory, 50 tabs, one page shown | 75 MB | **55–56 MB**, all processes |
+| Memory, 400 tabs, one page shown | 114 MB | **55–61 MB**, all processes |
+| Memory per extra tab | about 110 KB | **under 20 KB** |
 | Switch space, 50 tabs | 470 ms | **2–16 ms** |
 | Switch space, 400 tabs | 880–1,150 ms | **3–38 ms** |
 | New tab, 400 tabs | about 160 ms (0.4 ms a tab) | **11–17 ms** |
 | Ad blocking | WebKit content blocker | WebKit content blocker, 43,000 domains built in |
 
 Memory: Search quotes macOS "footprint" (memory the app has written to);
-bolt's figure is the nearest Linux measure, its private dirty memory, with
-the total including shared library code alongside. Times are from the key
+bolt's figure is the nearest Linux measure: private dirty memory, summed over
+the browser and both WebKit processes, median of 3 runs. A blank window has
+no WebKit processes yet; they start with the first page. Times are from the key
 press until the window has redrawn. The tab sessions were built like
 Search's test: 3 spaces holding 50, 30 and 20 % of the tabs, 6 pins in
 each. `bench/run.py` doesn't run Search (it needs a Mac).
@@ -137,16 +138,16 @@ ad-server latency, and ad scripts that burn CPU and chain-load more trackers.
 
 | Browser | Ad-heavy page | Plain page (no ads) | Memory | CPU to load | Idle CPU (5 s) | Ad requests |
 |---|---:|---:|---:|---:|---:|---:|
-| **bolt** | **361 ms** | **360 ms** | **157 MB** | **390 ms** | **0 ms** | **0** |
-| bolt, adblock off | 2,907 ms | 369 ms | 179 MB | 2,110 ms | 10 ms | 100 |
-| Chromium 1243 | 2,202 ms | 443 ms | 432 MB | 3,290 ms | 220 ms | 96 |
-| surf 2.1 | 3,610 ms | 982 ms | 300 MB | 3,220 ms | 1,320 ms | 102 |
+| **bolt** | **330 ms** | **350 ms** | **159 MB** | **360 ms** | **10 ms** | **0** |
+| bolt, adblock off | 2,922 ms | 354 ms | 180 MB | 2,060 ms | 10 ms | 99 |
+| Chromium 1243 | 2,154 ms | 448 ms | 432 MB | 3,220 ms | 220 ms | 96 |
+| surf 2.1 | 3,522 ms | 996 ms | 300 MB | 3,140 ms | 1,370 ms | 102 |
 
 Memory, CPU and ad requests are for the ad-heavy page. CPU is user + system
 time across all the browser's processes. Raw data is in `bench/results.json` and `bench/results-plain.json`. See
 [bench/README.md](bench/README.md) for how to run it and what it does and does
 not show. In short: on clean pages bolt starts a little faster than Chromium
-(360 vs 443 ms) in about a third of the memory. The big win is on real-world,
+(350 vs 448 ms) in about a third of the memory. The big win is on real-world,
 ad-heavy pages, where the ad blocker removes most of the work.
 
 ## Install
