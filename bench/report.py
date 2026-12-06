@@ -83,7 +83,7 @@ kbd{{font:500 13px "Schibsted Grotesk",sans-serif;border:1px solid var(--rule);b
 <main>
 <section class="band">
 <h1>bolt loads an ad-heavy page {speed_c:.1f}× faster than Chromium</h1>
-<p class="lede">bolt is a small, fast browser for Linux, one 367 KB file: tabs down the side, one field for addresses and searches, a built-in ad blocker, and the features of the macOS browser Search (pinned tabs, spaces, split view, floating video, peek, passwords, reading mode). Below: what it looks like, and how it compares in a cold-start test, launch to fully loaded page, median of 7 runs.</p>
+<p class="lede">bolt is a small, fast browser for Linux, one 375 KB file in the style of the macOS browser Search: tabs down the side, one field for addresses and searches, a built-in ad blocker, and Search's features (pinned tabs, spaces, split view, floating video, peek, passwords, reading mode). Below: what it looks like, and how it compares in a cold-start test, launch to fully loaded page, median of 7 runs.</p>
 <div class="kpis">
 <div class="kpi me"><b>{b['load_ms']:,.0f} ms</b><span>bolt, ad-heavy page</span></div>
 <div class="kpi"><b>{c['load_ms']:,.0f} ms</b><span>Chromium, same page</span></div>

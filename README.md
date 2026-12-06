@@ -5,13 +5,16 @@ down the left (or across the top), the page in the rest of the window, one
 field for addresses and searches, everything on a key. No account, no
 telemetry, nothing running in the background. About 3,000 lines of C.
 
-**bolt is one 367 KB file**, ad block list included: 115 KB of program and
-250 KB of compressed list. Copy it anywhere and run it.
+**bolt is one 375 KB file**, ad block list included: about 120 KB of program
+and 250 KB of compressed list. Copy it anywhere and run it.
 
 The design follows [Search](https://github.com/driceroland/Search), a macOS
 browser by Office Commun (MIT licence), rebuilt on GTK and WebKitGTK for
 Linux. bolt has Search's features (see [the list below](#features-from-search))
-except the few that only exist on a Mac.
+except the few that only exist on a Mac, and Search's look: its greys, a
+white (or 11% grey) column with a hairline, quiet 28 px rows with a letter
+mark, pins as pale tiles, a faint "+ New tab", and no address bar until you
+want one (Ctrl+L, or click the tab you're on).
 
 ![bolt with ad blocking on](mockups/bolt-adblock-on.png)
 
@@ -25,20 +28,22 @@ except the few that only exist on a Mac.
   blocker compiles the block list (43,000 ad and tracker domains) into
   bytecode once, then checks each request in microseconds. A blocked request
   never touches the network, and blocked ad scripts never run.
-- **The block list is compiled once and cached.** Compiling takes about 2 s;
+- **The block list is compiled once and cached.** Compiling takes under 2 s;
   the installer does it for you, or else the first launch does (it says so).
   After that, loading the cached list costs about 12 ms, and it loads
   off-thread while the window is built.
+- **The page engine starts while the window is built.** The first tab's page
+  process is started straight away on an empty page, so it is up by the time
+  the block list is in and the real page can load. Launch to page loaded:
+  about 200 ms, down from 275 ms.
 - **Nothing runs in the background.** No history database, no sync service,
   no extensions. Third-party cookies are off, autoplay is off, popups are off.
 - **Features cost nothing until you use them.** Panels, peek, split view and
-  the floating video create their page engines only when opened. The new
-  features added no measurable startup time (same load time as the previous
-  build, run alternately, within noise).
+  the floating video create their page engines only when opened.
 - **Revisits come from disk.** The HTTP cache persists between runs.
-- **No GPU? No GL.** On a machine without a GPU render node, bolt skips
-  software OpenGL (llvmpipe), which would cost about 100 MB, and renders on the
-  CPU instead.
+- **No GPU? No GL.** On a machine without a GPU render node, bolt draws on
+  the CPU, and keeps its own window from loading OpenGL at all: no Mesa, no
+  LLVM. The window process went from 97 MB to 48 MB, and starts faster.
 - **WebGL is off** by default (`BOLT_WEBGL=1` to enable). It saves memory and
   closes a fingerprinting hole; very few sites need it.
 
@@ -51,12 +56,18 @@ except the few that only exist on a Mac.
 - **Memory budget.** The page and network processes start dropping caches at
   about a third of a 1 GB budget (checked every 5 s), instead of growing until
   the system swaps. Set the budget with `BOLT_MEM_MB`.
-- **Background tabs are throttled, then unloaded.** WebKit slows timers in
-  tabs you can't see; tabs unused for a while are unloaded entirely.
-- **No disk clutter.** Besides cookies and the HTTP cache (which WebKit
-  trims itself), bolt keeps only the compiled block list (~9.5 MB) and the small text files below. Old
-  copies are deleted when the list changes. `--private` keeps no cookies,
-  cache or site data.
+- **Tabs go to sleep.** As in Search, a tab you haven't looked at for 15
+  minutes is unloaded (not one playing sound, a floating video, or a site you
+  keep awake), and at most 5 stay loaded. Each loaded tab is a page process of
+  40–80 MB, so this is most of bolt's memory. Change both in settings.
+- **Small caches.** WebKit runs with its "document browser" cache model:
+  smaller memory caches, fewer pages kept for Back, and a disk cache of tens
+  of MB rather than up to a GB.
+- **No disk clutter.** bolt keeps the compiled block list (7.5 MB), cookies,
+  a capped HTTP cache and the small text files below. There is no
+  tracking-prevention database (third-party cookies are off and trackers are
+  blocked outright; that database grew with every site visited). Old copies
+  of the block list are deleted when it changes. `--private` keeps nothing.
 
 ## Where ads are blocked
 
@@ -132,15 +143,16 @@ second browser.
 
 **Tabs are nearly free.** Tabs from last time come back as names only: a tab
 gets a page engine the first time you open it, and a new blank tab has none.
-Tabs you haven't looked at for a while are unloaded (8 stay loaded by
-default) and reload when you go back to them.
+Tabs you haven't looked at for 15 minutes are unloaded (and at most 5 stay
+loaded) and reload when you go back to them.
 
 **One field.** Type an address to go there, or words to search. It completes
 site names from your own history as you type and sends nothing anywhere
 until you press Enter.
 
 **Settings are a page, not a file.** Ctrl+, opens them: theme, tab position,
-the wall behind a blank tab, search engine, ad blocking, memory, shortcuts,
+the wall behind a blank tab, search engine, ad blocking, memory, when tabs
+sleep, shortcuts,
 space names, sync folder and updates. They're saved in
 `~/.local/share/bolt/settings.ini`.
 
@@ -174,7 +186,7 @@ space names, sync folder and updates. They're saved in
 
 | Key | Action |
 |---|---|
-| Ctrl+L | Address field |
+| Ctrl+L, or click the tab you're on | Address field |
 | Ctrl+K | Switch tab: type part of its name, Enter |
 | Ctrl+T / Ctrl+W | New tab / close tab |
 | Ctrl+Shift+T | Reopen closed tab |
@@ -225,7 +237,7 @@ Environment variables override settings, for scripts:
 | `BOLT_RULES=path` | Use another block list: a hosts file, a list of domains, or WebKit content-blocker JSON |
 | `BOLT_NICE=n` | CPU niceness for all bolt processes (default 5, `0` = normal priority) |
 | `BOLT_MEM_MB=n` | Memory budget before caches are dropped (default 1024) |
-| `BOLT_LIVE_TABS=n` | Most tabs kept loaded at once (default 8) |
+| `BOLT_LIVE_TABS=n` | Most tabs kept loaded at once (default 5) |
 | `BOLT_WEBGL=1` | Enable WebGL |
 | `BOLT_CPU=1` | Force CPU rendering (automatic when there is no GPU) |
 
