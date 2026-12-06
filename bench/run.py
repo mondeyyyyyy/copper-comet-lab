@@ -240,8 +240,9 @@ def browsers(profile):
                 or next((os.path.join(r, "chrome") for r, _, fs in os.walk("/opt/pw-browsers")
                          if "chrome" in fs and "headless" not in r), None))
     b = {
-        "bolt": ([os.path.join(REPO, "bolt"), SITE], {}),
-        "bolt (adblock off)": ([os.path.join(REPO, "bolt"), SITE], {"BOLT_NOADBLOCK": "1"}),
+        # --private: a fresh, empty profile each run, like the others get.
+        "bolt": ([os.path.join(REPO, "bolt"), "--private", SITE], {}),
+        "bolt (adblock off)": ([os.path.join(REPO, "bolt"), "--private", "--no-adblock", SITE], {}),
     }
     if chromium:
         b["Chromium"] = ([chromium, f"--user-data-dir={profile}", "--no-first-run",

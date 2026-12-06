@@ -2,7 +2,7 @@
 
 A barebones, unbloated web browser with a built-in ad blocker. One window, one
 address bar, one web view. No tabs, no sidebar, no sync, no telemetry, no
-extensions, no history database. About 350 lines of C.
+extensions, no history database. About 400 lines of C.
 
 ![bolt with ad blocking on](mockups/bolt-adblock-on.png)
 
@@ -15,9 +15,9 @@ extensions, no history database. About 350 lines of C.
 - **The block list is compiled once and cached.** The first launch takes about
   2–3 s to compile it. After that, loading the cached list costs about 12 ms,
   and it loads off-thread while the window is built.
-- **Nothing runs in the background.** By default the session is ephemeral: no
-  disk cache, cookie jar or history to maintain. Third-party cookies are off,
-  autoplay is off, popups are off.
+- **Nothing runs in the background.** No history database, no sync, no
+  extensions. Third-party cookies are off, autoplay is off, popups are off.
+- **Revisits come from disk.** The HTTP cache persists between runs.
 - **No GPU? No GL.** On a machine without a GPU render node, bolt skips
   software OpenGL (llvmpipe), which would cost about 100 MB, and renders on the
   CPU instead.
@@ -35,8 +35,10 @@ extensions, no history database. About 350 lines of C.
   the system swaps. Set the budget with `BOLT_MEM_MB`.
 - **Background tabs don't exist.** There is one page at a time, so nothing
   runs out of sight.
-- **No disk clutter.** The compiled block list (~9.5 MB) is the only file
-  bolt keeps. Old copies are deleted when the list changes.
+- **No disk clutter.** Besides cookies and the HTTP cache (which WebKit
+  trims itself), bolt keeps only the compiled block list (~9.5 MB). Old
+  copies are deleted when the list changes. `--private` keeps no cookies,
+  cache or site data.
 
 ## Where ads are blocked
 
@@ -72,18 +74,38 @@ not show. In short: on clean pages bolt starts about as fast as Chromium. The
 big win is on real-world, ad-heavy pages, where the ad blocker removes most of
 the work.
 
-## Build
+## Install
 
-Needs GTK 4 and WebKitGTK 6.0 (Debian/Ubuntu: `apt install libwebkitgtk-6.0-dev`).
+One command, on any Linux with apt, dnf, pacman or zypper:
 
 ```sh
-make            # builds ./bolt (about 26 KB)
-./bolt duckduckgo.com
-make install    # to /usr/local (PREFIX=... to change)
-make rules      # refresh the block list; bolt recompiles it on next launch
+git clone https://github.com/mondeyyyyyy/copper-comet-lab bolt && cd bolt
+./install.sh            # add --default to make bolt your default browser
 ```
 
+It installs the build dependencies if they're missing (asking for sudo only
+then), builds bolt, and installs it for your user: `bolt` in `~/.local/bin`,
+the block list in `~/.local/share/bolt`, and an app-menu entry (with a
+"New private window" action). Remove it all with `./install.sh --uninstall`.
+
+To build without installing: `make && ./bolt`. bolt finds its block list
+next to the binary, so this works from any folder. `make rules` refreshes the
+block list; bolt recompiles it on next launch.
+
 ## Use
+
+```sh
+bolt                       # empty window, cursor in the address bar
+bolt example.com           # open a site
+bolt how to cook rice      # search DuckDuckGo
+bolt --private example.com # no cookies, cache or site data kept
+bolt --no-adblock          # ad blocking off
+```
+
+By default bolt keeps cookies and an HTTP cache, so you stay logged in and
+revisited sites load from disk (about 2.5× faster in a test with 20 cacheable
+files). It keeps no history. `--private` keeps no cookies, cache or site
+data.
 
 | Key | Action |
 |---|---|
@@ -96,17 +118,18 @@ make rules      # refresh the block list; bolt recompiles it on next launch
 | Ctrl+Q | Quit |
 
 Links that try to open a new window open in the same window. Scripts cannot
-open popups.
+open popups. While you type an address, bolt already looks up the site's IP
+address, so the DNS lookup is done by the time you press Enter.
 
-| Environment variable | Effect |
+Advanced settings, as environment variables:
+
+| Variable | Effect |
 |---|---|
-| `BOLT_PERSIST=1` | Keep cookies and cache between runs (default: forget everything on exit) |
-| `BOLT_NOADBLOCK=1` | Turn off ad blocking |
 | `BOLT_RULES=path` | Use another block list (WebKit content-blocker JSON) |
-| `BOLT_CPU=1` | Force CPU rendering (automatic when there is no GPU) |
 | `BOLT_NICE=n` | CPU niceness for all bolt processes (default 5, `0` = normal priority) |
 | `BOLT_MEM_MB=n` | Memory budget before caches are dropped (default 1024) |
 | `BOLT_WEBGL=1` | Enable WebGL |
+| `BOLT_CPU=1` | Force CPU rendering (automatic when there is no GPU) |
 
 ## Block list
 

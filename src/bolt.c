@@ -10,12 +10,9 @@
  *        Ctrl+R / F5  reload        Esc  stop               Ctrl+Q  quit
  *        Ctrl+= / Ctrl+-  zoom      Ctrl+0  reset zoom
  *
- * Usage: bolt [URL]          open URL (default: about:blank)
- *        bolt --bench URL    print ms from launch to page load, then exit
+ * Usage: see HELP below.
  *
- * Env:   BOLT_NOADBLOCK=1    disable ad blocking
- *        BOLT_RULES=path     use another content-blocker JSON list
- *        BOLT_PERSIST=1      keep cookies/cache between runs (default: none)
+ * Env:   BOLT_RULES=path     use another content-blocker JSON list
  *        BOLT_CPU=1          force CPU rendering (automatic when no GPU)
  *        BOLT_NICE=n         CPU niceness for all bolt processes (default 5; 0 = off)
  *        BOLT_MEM_MB=n       memory budget per process before caches are shed (default 1024)
@@ -34,7 +31,16 @@
 #ifndef BOLT_RULES_DIR
 #define BOLT_RULES_DIR "rules"
 #endif
-#define SEARCH_URL "https://duckduckgo.com/html/?q="
+#define SEARCH_HOST "duckduckgo.com"
+#define SEARCH_URL "https://" SEARCH_HOST "/html/?q="
+
+static const char HELP[] =
+    "usage: bolt [options] [URL or search]\n"
+    "  --private     keep nothing: no cookies, cache or logins after you close it\n"
+    "  --no-adblock  turn off ad blocking\n"
+    "  --bench       print ms from launch to page loaded, then exit\n"
+    "keys: Ctrl+L address bar, Alt+Left/Right back/forward, Ctrl+R reload,\n"
+    "      Esc stop, Ctrl+=/-/0 zoom, Ctrl+Q quit\n";
 
 typedef struct {
     char          *rules_path;
@@ -43,8 +49,9 @@ typedef struct {
     GtkEntry      *url;
     WebKitWebView *view;
     WebKitUserContentManager *ucm;
+    WebKitNetworkSession *ns;
     char          *start_url;
-    gboolean       bench;
+    gboolean       bench, private_mode, no_adblock;
     gboolean       cpu;             /* no GPU: render on CPU, skip GL entirely */
     gint64         t0;
 } Bolt;
@@ -139,13 +146,33 @@ static void on_filter_loaded(GObject *src, GAsyncResult *res, gpointer data) {
     else   compile_rules(store, data);
 }
 
-static void setup_adblock(Bolt *b) {
-    if (g_getenv("BOLT_NOADBLOCK")) { load_start(b); return; }
+/* First block list found: $BOLT_RULES, ~/.local/share/bolt, next to the
+ * binary (rules/ in a source checkout), then the install prefix. */
+static char *find_rules(void) {
     const char *env = g_getenv("BOLT_RULES");
-    b->rules_path = env ? g_strdup(env) : g_build_filename(BOLT_RULES_DIR, "blocklist.json", NULL);
+    if (env) return g_strdup(env);
+    char *exe = g_file_read_link("/proc/self/exe", NULL);
+    char *exedir = exe ? g_path_get_dirname(exe) : g_strdup(".");
+    char *c[] = {
+        g_build_filename(g_get_user_data_dir(), "bolt", "blocklist.json", NULL),
+        g_build_filename(exedir, "rules", "blocklist.json", NULL),
+        g_build_filename(BOLT_RULES_DIR, "blocklist.json", NULL),
+    };
+    char *found = NULL;
+    for (unsigned i = 0; i < G_N_ELEMENTS(c); i++) {
+        if (!found && g_file_test(c[i], G_FILE_TEST_IS_REGULAR)) found = c[i];
+        else g_free(c[i]);
+    }
+    g_free(exe); g_free(exedir);
+    return found;
+}
+
+static void setup_adblock(Bolt *b) {
+    if (b->no_adblock) { load_start(b); return; }
+    b->rules_path = find_rules();
     GStatBuf st;
-    if (g_stat(b->rules_path, &st) != 0) {
-        g_printerr("bolt: no rules at %s, adblock off\n", b->rules_path);
+    if (!b->rules_path || g_stat(b->rules_path, &st) != 0) {
+        g_printerr("bolt: no block list found, ad blocking is off\n");
         load_start(b);
         return;
     }
@@ -162,6 +189,23 @@ static void setup_adblock(Bolt *b) {
 
 static void on_activate_url(GtkEntry *e, Bolt *b) {
     go(b, gtk_editable_get_text(GTK_EDITABLE(e)));
+}
+
+/* Look the host up while it is still being typed, so DNS is done by Enter. */
+static void on_typing(GtkEditable *e, Bolt *b) {
+    if (!gtk_widget_has_focus(GTK_WIDGET(b->url))) return;
+    const char *t = gtk_editable_get_text(e);
+    while (*t == ' ') t++;
+    const char *h = strstr(t, "://");
+    h = h ? h + 3 : t;
+    size_t n = strcspn(h, "/:?# ");
+    if (h[n] == ' ' || !memchr(h, '.', n)) {         /* a search, not a host */
+        webkit_network_session_prefetch_dns(b->ns, SEARCH_HOST);
+        return;
+    }
+    char *host = g_strndup(h, n);
+    if (strlen(host) > 3 && host[n - 1] != '.') webkit_network_session_prefetch_dns(b->ns, host);
+    g_free(host);
 }
 
 static void on_uri_changed(WebKitWebView *v, GParamSpec *ps, Bolt *b) {
@@ -261,10 +305,10 @@ static void activate(GtkApplication *app, Bolt *b) {
         "memory-pressure-settings", mp, NULL));
     webkit_memory_pressure_settings_free(mp);
 
-    /* Ephemeral-by-default network session: no disk cache or history DB to
-     * maintain. Set BOLT_PERSIST=1 to keep cookies/cache between runs. */
+    /* Cookies and HTTP cache persist, so revisits load from disk and logins
+     * survive. There is no history database. --private keeps nothing. */
     WebKitNetworkSession *ns;
-    if (g_getenv("BOLT_PERSIST")) {
+    if (!b->private_mode) {
         char *d = g_build_filename(g_get_user_data_dir(), "bolt", NULL);
         char *c = g_build_filename(g_get_user_cache_dir(), "bolt", NULL);
         ns = webkit_network_session_new(d, c);
@@ -284,7 +328,8 @@ static void activate(GtkApplication *app, Bolt *b) {
         "network-session", ns,
         "web-context", ctx,
         NULL));
-    g_object_unref(s); g_object_unref(pol); g_object_unref(ns); g_object_unref(ctx);
+    b->ns = ns;   /* kept for DNS prefetch */
+    g_object_unref(s); g_object_unref(pol); g_object_unref(ctx);
 
     b->url = GTK_ENTRY(gtk_entry_new());
     gtk_entry_set_placeholder_text(b->url, "Search or enter address");
@@ -307,6 +352,7 @@ static void activate(GtkApplication *app, Bolt *b) {
     gtk_widget_add_controller(GTK_WIDGET(b->win), keys);
 
     g_signal_connect(b->url,  "activate", G_CALLBACK(on_activate_url), b);
+    g_signal_connect(b->url,  "changed", G_CALLBACK(on_typing), b);
     g_signal_connect(b->view, "notify::uri", G_CALLBACK(on_uri_changed), b);
     g_signal_connect(b->view, "notify::title", G_CALLBACK(on_title_changed), b);
     g_signal_connect(b->view, "notify::estimated-load-progress", G_CALLBACK(on_progress), b);
@@ -334,8 +380,13 @@ int main(int argc, char **argv) {
     static Bolt b;
     b.t0 = g_get_monotonic_time();
     for (int i = 1; i < argc; i++) {
-        if (!strcmp(argv[i], "--bench")) b.bench = TRUE;
-        else b.start_url = argv[i];
+        const char *a = argv[i];
+        if (!strcmp(a, "--bench")) b.bench = TRUE;
+        else if (!strcmp(a, "--private")) b.private_mode = TRUE;
+        else if (!strcmp(a, "--no-adblock")) b.no_adblock = TRUE;
+        else if (a[0] == '-' && a[1]) { fputs(HELP, strcmp(a, "-h") && strcmp(a, "--help") ? stderr : stdout);
+                                        return strcmp(a, "-h") && strcmp(a, "--help") ? 2 : 0; }
+        else b.start_url = b.start_url ? g_strjoin(" ", b.start_url, a, NULL) : g_strdup(a);
     }
     /* Be a good neighbour: lower CPU and disk priority, inherited by every
      * WebKit process spawned later. When the machine is idle this costs
