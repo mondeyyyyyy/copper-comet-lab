@@ -47,13 +47,13 @@ kbd{font:500 13px "Schibsted Grotesk",sans-serif;border:1px solid var(--rule);bo
 </style></head><body>
 <main>
 <section class="band">
-<h1>bolt loads an ad-heavy page 6.1× faster than Chromium</h1>
-<p class="lede">bolt is a small, fast browser for Linux, one 354 KB file in the style of the macOS browser Search: tabs down the side, one field for addresses and searches, a built-in ad blocker, and Search's features (pinned tabs, spaces, split view, floating video, peek, passwords, reading mode) and settings. Below: what it looks like, and how it compares in a cold-start test, launch to fully loaded page, median of 7 runs.</p>
+<h1>bolt loads an ad-heavy page 6.5× faster than Chromium</h1>
+<p class="lede">bolt is a small, fast browser for Linux, one 358 KB file in the style of the macOS browser Search: tabs down the side, one field for addresses and searches, a built-in ad blocker, and Search's features (pinned tabs, spaces, split view, floating video, peek, passwords, reading mode) and settings. Below: what it looks like, and how it compares in a cold-start test, launch to fully loaded page, median of 7 runs.</p>
 <div class="kpis">
-<div class="kpi me"><b>361 ms</b><span>bolt, ad-heavy page</span></div>
-<div class="kpi"><b>2,202 ms</b><span>Chromium, same page</span></div>
-<div class="kpi"><b>2.8× less</b><span>memory than Chromium (157 vs 432 MB)</span></div>
-<div class="kpi"><b>8× less</b><span>CPU time than Chromium to load it (390 vs 3,290 ms)</span></div>
+<div class="kpi me"><b>330 ms</b><span>bolt, ad-heavy page</span></div>
+<div class="kpi"><b>2,154 ms</b><span>Chromium, same page</span></div>
+<div class="kpi"><b>2.7× less</b><span>memory than Chromium (159 vs 432 MB)</span></div>
+<div class="kpi"><b>9× less</b><span>CPU time than Chromium to load it (360 vs 3,220 ms)</span></div>
 <div class="kpi"><b>0 of ~96</b><span>ad requests let through</span></div>
 </div>
 
@@ -61,17 +61,17 @@ kbd{font:500 13px "Schibsted Grotesk",sans-serif;border:1px solid var(--rule);bo
 <h2>Time to fully loaded: ad-heavy news page</h2>
 <div class="sub">Launch to window.onload, milliseconds, lower is better. 16 real ad and tracker hosts, ~100 ad requests with 80–300 ms latency.</div>
 <div class="row"><div class="who"><b>bolt</b><small>this browser</small></div>
-<div class="track"><div class="bar me" style="width:10.0%" title="bolt: 361 ms"></div></div>
-<div class="val">361<small> ms</small></div></div>
+<div class="track"><div class="bar me" style="width:9.4%" title="bolt: 330 ms"></div></div>
+<div class="val">330<small> ms</small></div></div>
 <div class="row"><div class="who"><b>Chromium</b><small>engine of Chrome, Edge, Brave</small></div>
-<div class="track"><div class="bar" style="width:61.0%" title="Chromium: 2,202 ms"></div></div>
-<div class="val">2,202<small> ms</small></div></div>
+<div class="track"><div class="bar" style="width:61.2%" title="Chromium: 2,154 ms"></div></div>
+<div class="val">2,154<small> ms</small></div></div>
 <div class="row"><div class="who"><b>surf</b><small>minimal WebKit browser</small></div>
-<div class="track"><div class="bar" style="width:100.0%" title="surf: 3,610 ms"></div></div>
-<div class="val">3,610<small> ms</small></div></div>
+<div class="track"><div class="bar" style="width:100.0%" title="surf: 3,522 ms"></div></div>
+<div class="val">3,522<small> ms</small></div></div>
 <div class="row"><div class="who"><b>bolt (adblock off)</b><small>same build, blocker disabled</small></div>
-<div class="track"><div class="bar" style="width:80.5%" title="bolt (adblock off): 2,907 ms"></div></div>
-<div class="val">2,907<small> ms</small></div></div>
+<div class="track"><div class="bar" style="width:82.9%" title="bolt (adblock off): 2,922 ms"></div></div>
+<div class="val">2,922<small> ms</small></div></div>
 </div>
 </section>
 
@@ -134,70 +134,87 @@ kbd{font:500 13px "Schibsted Grotesk",sans-serif;border:1px solid var(--rule);bo
 
 <section class="band">
 <h2>Without ads, startup is close to Chromium's</h2>
-<p>The lead above comes mostly from the blocker: ad scripts never download or run. On a clean page bolt is still the fastest here, but only by about 83 ms, and it uses less than half the memory.</p>
+<p>The lead above comes mostly from the blocker: ad scripts never download or run. On a clean page bolt is still the fastest here, but only by about 98 ms, and it uses less than half the memory.</p>
 <div class="two">
 <div class="sheet"><h2>Plain page, no ads</h2><div class="sub">Launch to onload, ms</div><div class="row"><div class="who"><b>bolt</b><small>this browser</small></div>
-<div class="track"><div class="bar me" style="width:36.6%" title="bolt: 360 ms"></div></div>
-<div class="val">360<small> ms</small></div></div>
+<div class="track"><div class="bar me" style="width:35.1%" title="bolt: 350 ms"></div></div>
+<div class="val">350<small> ms</small></div></div>
 <div class="row"><div class="who"><b>Chromium</b><small>engine of Chrome, Edge, Brave</small></div>
-<div class="track"><div class="bar" style="width:45.1%" title="Chromium: 443 ms"></div></div>
-<div class="val">443<small> ms</small></div></div>
+<div class="track"><div class="bar" style="width:45.0%" title="Chromium: 448 ms"></div></div>
+<div class="val">448<small> ms</small></div></div>
 <div class="row"><div class="who"><b>surf</b><small>minimal WebKit browser</small></div>
-<div class="track"><div class="bar" style="width:100.0%" title="surf: 982 ms"></div></div>
-<div class="val">982<small> ms</small></div></div>
+<div class="track"><div class="bar" style="width:100.0%" title="surf: 996 ms"></div></div>
+<div class="val">996<small> ms</small></div></div>
 <div class="row"><div class="who"><b>bolt (adblock off)</b><small>same build, blocker disabled</small></div>
-<div class="track"><div class="bar" style="width:37.6%" title="bolt (adblock off): 369 ms"></div></div>
-<div class="val">369<small> ms</small></div></div></div>
+<div class="track"><div class="bar" style="width:35.5%" title="bolt (adblock off): 354 ms"></div></div>
+<div class="val">354<small> ms</small></div></div></div>
 <div class="sheet"><h2>Memory, ad-heavy page</h2><div class="sub">Total PSS of all processes, MB</div><div class="row"><div class="who"><b>bolt</b><small>this browser</small></div>
-<div class="track"><div class="bar me" style="width:36.3%" title="bolt: 157 MB"></div></div>
-<div class="val">157<small> MB</small></div></div>
+<div class="track"><div class="bar me" style="width:36.7%" title="bolt: 159 MB"></div></div>
+<div class="val">159<small> MB</small></div></div>
 <div class="row"><div class="who"><b>Chromium</b><small>engine of Chrome, Edge, Brave</small></div>
 <div class="track"><div class="bar" style="width:100.0%" title="Chromium: 432 MB"></div></div>
 <div class="val">432<small> MB</small></div></div>
 <div class="row"><div class="who"><b>surf</b><small>minimal WebKit browser</small></div>
-<div class="track"><div class="bar" style="width:69.5%" title="surf: 300 MB"></div></div>
+<div class="track"><div class="bar" style="width:69.3%" title="surf: 300 MB"></div></div>
 <div class="val">300<small> MB</small></div></div>
 <div class="row"><div class="who"><b>bolt (adblock off)</b><small>same build, blocker disabled</small></div>
-<div class="track"><div class="bar" style="width:41.5%" title="bolt (adblock off): 179 MB"></div></div>
-<div class="val">179<small> MB</small></div></div></div>
+<div class="track"><div class="bar" style="width:41.6%" title="bolt (adblock off): 180 MB"></div></div>
+<div class="val">180<small> MB</small></div></div></div>
 </div>
 <h2 style="margin-top:40px">Easy on the rest of your computer</h2>
 <p>CPU time is what slows down everything else you have open. bolt runs at lower CPU and disk priority, so when your machine is busy your other programs go first, and blocked ads mean far less work in the first place.</p>
 <div class="two">
 <div class="sheet"><h2>CPU time to load the ad-heavy page</h2><div class="sub">All processes, user + system, ms</div><div class="row"><div class="who"><b>bolt</b><small>this browser</small></div>
-<div class="track"><div class="bar me" style="width:11.9%" title="bolt: 390 ms"></div></div>
-<div class="val">390<small> ms</small></div></div>
+<div class="track"><div class="bar me" style="width:11.2%" title="bolt: 360 ms"></div></div>
+<div class="val">360<small> ms</small></div></div>
 <div class="row"><div class="who"><b>Chromium</b><small>engine of Chrome, Edge, Brave</small></div>
-<div class="track"><div class="bar" style="width:100.0%" title="Chromium: 3,290 ms"></div></div>
-<div class="val">3,290<small> ms</small></div></div>
-<div class="row"><div class="who"><b>surf</b><small>minimal WebKit browser</small></div>
-<div class="track"><div class="bar" style="width:97.9%" title="surf: 3,220 ms"></div></div>
+<div class="track"><div class="bar" style="width:100.0%" title="Chromium: 3,220 ms"></div></div>
 <div class="val">3,220<small> ms</small></div></div>
+<div class="row"><div class="who"><b>surf</b><small>minimal WebKit browser</small></div>
+<div class="track"><div class="bar" style="width:97.5%" title="surf: 3,140 ms"></div></div>
+<div class="val">3,140<small> ms</small></div></div>
 <div class="row"><div class="who"><b>bolt (adblock off)</b><small>same build, blocker disabled</small></div>
-<div class="track"><div class="bar" style="width:64.1%" title="bolt (adblock off): 2,110 ms"></div></div>
-<div class="val">2,110<small> ms</small></div></div></div>
+<div class="track"><div class="bar" style="width:64.0%" title="bolt (adblock off): 2,060 ms"></div></div>
+<div class="val">2,060<small> ms</small></div></div></div>
 <div class="sheet"><h2>CPU while sitting open</h2><div class="sub">5 s after load, page idle, ms</div><div class="row"><div class="who"><b>bolt</b><small>this browser</small></div>
-<div class="track"><div class="bar me" style="width:0.0%" title="bolt: 0 ms"></div></div>
-<div class="val">0<small> ms</small></div></div>
+<div class="track"><div class="bar me" style="width:0.7%" title="bolt: 10 ms"></div></div>
+<div class="val">10<small> ms</small></div></div>
 <div class="row"><div class="who"><b>Chromium</b><small>engine of Chrome, Edge, Brave</small></div>
-<div class="track"><div class="bar" style="width:16.7%" title="Chromium: 220 ms"></div></div>
+<div class="track"><div class="bar" style="width:16.1%" title="Chromium: 220 ms"></div></div>
 <div class="val">220<small> ms</small></div></div>
 <div class="row"><div class="who"><b>surf</b><small>minimal WebKit browser</small></div>
-<div class="track"><div class="bar" style="width:100.0%" title="surf: 1,320 ms"></div></div>
-<div class="val">1,320<small> ms</small></div></div>
+<div class="track"><div class="bar" style="width:100.0%" title="surf: 1,370 ms"></div></div>
+<div class="val">1,370<small> ms</small></div></div>
 <div class="row"><div class="who"><b>bolt (adblock off)</b><small>same build, blocker disabled</small></div>
-<div class="track"><div class="bar" style="width:0.8%" title="bolt (adblock off): 10 ms"></div></div>
+<div class="track"><div class="bar" style="width:0.7%" title="bolt (adblock off): 10 ms"></div></div>
 <div class="val">10<small> ms</small></div></div></div>
 </div>
 <div class="sheet">
 <h2>All results</h2>
 <div class="scroll"><table>
 <thead><tr><th>Browser</th><th>Ad page, loaded</th><th>Ad page, DOM ready</th><th>Plain page, loaded</th><th>Memory</th><th>CPU to load</th><th>Idle CPU / 5 s</th><th>Ad requests</th><th>Processes</th></tr></thead>
-<tbody><tr><td>bolt</td><td>361 ms</td><td>305 ms</td><td>360 ms</td><td>157 MB</td><td>390 ms</td><td>0 ms</td><td>0</td><td>5</td></tr>
-<tr><td>Chromium</td><td>2,202 ms</td><td>1,930 ms</td><td>443 ms</td><td>432 MB</td><td>3,290 ms</td><td>220 ms</td><td>96</td><td>18</td></tr>
-<tr><td>surf</td><td>3,610 ms</td><td>2,090 ms</td><td>982 ms</td><td>300 MB</td><td>3,220 ms</td><td>1,320 ms</td><td>102</td><td>3</td></tr>
-<tr><td>bolt (adblock off)</td><td>2,907 ms</td><td>532 ms</td><td>369 ms</td><td>179 MB</td><td>2,110 ms</td><td>10 ms</td><td>100</td><td>5</td></tr></tbody></table></div>
+<tbody><tr><td>bolt</td><td>330 ms</td><td>267 ms</td><td>350 ms</td><td>159 MB</td><td>360 ms</td><td>10 ms</td><td>0</td><td>5</td></tr>
+<tr><td>Chromium</td><td>2,154 ms</td><td>1,888 ms</td><td>448 ms</td><td>432 MB</td><td>3,220 ms</td><td>220 ms</td><td>96</td><td>18</td></tr>
+<tr><td>surf</td><td>3,522 ms</td><td>2,069 ms</td><td>996 ms</td><td>300 MB</td><td>3,140 ms</td><td>1,370 ms</td><td>102</td><td>3</td></tr>
+<tr><td>bolt (adblock off)</td><td>2,922 ms</td><td>1,458 ms</td><td>354 ms</td><td>180 MB</td><td>2,060 ms</td><td>10 ms</td><td>99</td><td>5</td></tr></tbody></table></div>
 </div>
+</section>
+
+<section class="band">
+<h2>bolt and Search, measured</h2>
+<p>Search publishes its own numbers for size, memory and tab handling. bolt was measured the same way here: tabs restored from a session file, memory counted when they have settled. Search's tab figures count sleeping tabs; bolt's tabs also sleep until opened.</p>
+<div class="sheet"><div class="scroll"><table>
+<thead><tr><th></th><th>Search (macOS)</th><th>bolt (Linux)</th></tr></thead>
+<tbody><tr><td>On disk</td><td>14 MB</td><td><b>358 KB</b></td></tr>
+<tr><td>Code</td><td>~298,000 lines of Swift</td><td><b>~3,800 lines of C</b></td></tr>
+<tr><td>Blank window, at rest</td><td>40.8 MB, 1 process</td><td><b>10 MB, 1 process</b></td></tr>
+<tr><td>Memory, 50 tabs</td><td>75 MB</td><td><b>55–56 MB</b></td></tr>
+<tr><td>Memory, 400 tabs</td><td>114 MB</td><td><b>55–61 MB</b></td></tr>
+<tr><td>Each extra tab</td><td>~110 KB</td><td><b>under 20 KB</b></td></tr>
+<tr><td>Switch space, 50 tabs</td><td>470 ms</td><td><b>2–16 ms</b></td></tr>
+<tr><td>Switch space, 400 tabs</td><td>880–1,150 ms</td><td><b>3–38 ms</b></td></tr>
+<tr><td>New tab, 400 tabs</td><td>~160 ms</td><td><b>11–17 ms</b></td></tr></tbody></table></div>
+<p class="sub">Search's figures are from its README and performance notes, on a Mac. bolt's are from this Linux container, no GPU, median of 3 runs. Memory is what each browser has written to (macOS footprint; on Linux, private dirty memory of all bolt's processes), with one page shown. Different machines and systems, so read these as orders of magnitude, not a race.</p></div>
 </section>
 
 <section class="band">
