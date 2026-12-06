@@ -228,6 +228,10 @@ static void activate(GtkApplication *app, Bolt *b) {
     b->ucm = webkit_user_content_manager_new();
     setup_adblock(b);
 
+    /* Classic scrollbars: overlay ones fade in and out on every page load,
+     * which repaints the whole window for seconds (~0.8 s CPU without a GPU). */
+    g_object_set(gtk_settings_get_default(), "gtk-overlay-scrolling", FALSE, NULL);
+
     /* Lean engine settings: nothing that runs in the background for its own sake. */
     WebKitSettings *s = webkit_settings_new_with_settings(
         "enable-developer-extras", FALSE,

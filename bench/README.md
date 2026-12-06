@@ -48,4 +48,4 @@ WebKitGTK 2.52.6, Chromium build 1243 (the Playwright build), surf 2.1.
   sites vary a lot. On a page with no ads, bolt's startup is about the same as
   Chromium's: most of bolt's lead comes from blocking ads.
 - bolt's block list was already compiled. The very first launch after
-  installing (or after `make rules`) spends 2–5 s compiling it.
+  installing (or after `make rules`) spends 2–3 s compiling it.

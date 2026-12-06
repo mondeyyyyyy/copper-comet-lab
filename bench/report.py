@@ -149,7 +149,7 @@ kbd{{font:500 13px "Schibsted Grotesk",sans-serif;border:1px solid var(--rule);b
 <li>Run in a cloud Linux container: virtual display, no GPU. WebKitGTK 2.52.6, Chromium build 1243, surf 2.1. A desktop with a GPU will give different numbers for all of them.</li>
 <li><b>Firefox, Chrome, Brave, Edge and Safari were not tested</b>: they could not be installed there. Chromium is the engine under Chrome, Edge and Brave, but those add their own startup work, and Brave has its own ad blocker. GNOME Web crashed in the container and was left out.</li>
 <li>The ad-heavy page is synthetic, served locally so runs repeat. Real sites vary widely.</li>
-<li>bolt's block list was already compiled. The first launch after install compiles 43,000 rules once, which took 2–5 s.</li>
+<li>bolt's block list was already compiled. The first launch after install compiles 43,000 rules once, which took 2–3 s.</li>
 </ul>
 <p class="sub">Source, raw data and the benchmark script are in the repository: <code>bench/run.py</code>, <code>bench/results.json</code>.</p>
 </section>

@@ -58,14 +58,15 @@ run. Median of 7 runs. The test page is a local copy of a typical ad-heavy news
 article: 16 real ad and tracker hostnames, ~100 ad requests with 80–300 ms of
 ad-server latency, and ad scripts that burn CPU and chain-load more trackers.
 
-| Browser | Ad-heavy page | Plain page (no ads) | Memory (ad page) | Ad requests |
-|---|---:|---:|---:|---:|
-| **bolt** | **391 ms** | **385 ms** | **190 MB** | **0** |
-| bolt, adblock off | 3,269 ms | 375 ms | 188 MB | 98 |
-| Chromium 1243 | 2,164 ms | 427 ms | 436 MB | 96 |
-| surf 2.1 | 3,642 ms | 934 ms | 308 MB | 97 |
+| Browser | Ad-heavy page | Plain page (no ads) | Memory | CPU to load | Idle CPU (5 s) | Ad requests |
+|---|---:|---:|---:|---:|---:|---:|
+| **bolt** | **398 ms** | **386 ms** | **219 MB** | **400 ms** | **0 ms** | **0** |
+| bolt, adblock off | 3,163 ms | 376 ms | 221 MB | 2,010 ms | 0 ms | 98 |
+| Chromium 1243 | 2,161 ms | 429 ms | 447 MB | 3,300 ms | 200 ms | 96 |
+| surf 2.1 | 3,556 ms | 978 ms | 333 MB | 3,070 ms | 1,340 ms | 105 |
 
-Raw data is in `bench/results.json` and `bench/results-plain.json`. See
+Memory, CPU and ad requests are for the ad-heavy page. CPU is user + system
+time across all the browser's processes. Raw data is in `bench/results.json` and `bench/results-plain.json`. See
 [bench/README.md](bench/README.md) for how to run it and what it does and does
 not show. In short: on clean pages bolt starts about as fast as Chromium. The
 big win is on real-world, ad-heavy pages, where the ad blocker removes most of
@@ -76,7 +77,7 @@ the work.
 Needs GTK 4 and WebKitGTK 6.0 (Debian/Ubuntu: `apt install libwebkitgtk-6.0-dev`).
 
 ```sh
-make            # builds ./bolt (about 27 KB)
+make            # builds ./bolt (about 26 KB)
 ./bolt duckduckgo.com
 make install    # to /usr/local (PREFIX=... to change)
 make rules      # refresh the block list; bolt recompiles it on next launch
