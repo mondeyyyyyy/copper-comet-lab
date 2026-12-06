@@ -11,7 +11,7 @@ NOTE = {"bolt": "this browser", "Chromium": "engine of Chrome, Edge, Brave",
 
 
 def bars(data, key, unit, fmt=lambda v: f"{v:,.0f}"):
-    top = max(data[n][key] for n in ORDER)
+    top = max(data[n][key] for n in ORDER) or 1
     rows = []
     for n in ORDER:
         v = data[n][key]
@@ -30,6 +30,7 @@ mem_ratio = c["mem_mb"] / b["mem_mb"]
 table = "\n".join(
     f"<tr><td>{n}</td><td>{ad[n]['load_ms']:,.0f} ms</td><td>{ad[n]['dcl_ms']:,.0f} ms</td>"
     f"<td>{plain[n]['load_ms']:,.0f} ms</td><td>{ad[n]['mem_mb']:,.0f} MB</td>"
+    f"<td>{ad[n]['cpu_ms']:,.0f} ms</td><td>{ad[n]['idle_cpu_ms']:,.0f} ms</td>"
     f"<td>{ad[n]['ad_requests']:.0f}</td><td>{ad[n]['procs']:.0f}</td></tr>" for n in ORDER)
 
 html = f"""<!DOCTYPE html>
@@ -87,6 +88,7 @@ kbd{{font:500 13px "Schibsted Grotesk",sans-serif;border:1px solid var(--rule);b
 <div class="kpi me"><b>{b['load_ms']:,.0f} ms</b><span>bolt, ad-heavy page</span></div>
 <div class="kpi"><b>{c['load_ms']:,.0f} ms</b><span>Chromium, same page</span></div>
 <div class="kpi"><b>{mem_ratio:.1f}× less</b><span>memory than Chromium ({b['mem_mb']:,.0f} vs {c['mem_mb']:,.0f} MB)</span></div>
+<div class="kpi"><b>{c['cpu_ms']/b['cpu_ms']:.0f}× less</b><span>CPU time than Chromium to load it ({b['cpu_ms']:,.0f} vs {c['cpu_ms']:,.0f} ms)</span></div>
 <div class="kpi"><b>0 of ~{c['ad_requests']:.0f}</b><span>ad requests let through</span></div>
 </div>
 
@@ -126,10 +128,16 @@ kbd{{font:500 13px "Schibsted Grotesk",sans-serif;border:1px solid var(--rule);b
 <div class="sheet"><h2>Plain page, no ads</h2><div class="sub">Launch to onload, ms</div>{bars(plain, "load_ms", "ms")}</div>
 <div class="sheet"><h2>Memory, ad-heavy page</h2><div class="sub">Total PSS of all processes, MB</div>{bars(ad, "mem_mb", "MB")}</div>
 </div>
+<h2 style="margin-top:40px">Easy on the rest of your computer</h2>
+<p>CPU time is what slows down everything else you have open. bolt runs at lower CPU and disk priority, so when your machine is busy your other programs go first, and blocked ads mean far less work in the first place.</p>
+<div class="two">
+<div class="sheet"><h2>CPU time to load the ad-heavy page</h2><div class="sub">All processes, user + system, ms</div>{bars(ad, "cpu_ms", "ms")}</div>
+<div class="sheet"><h2>CPU while sitting open</h2><div class="sub">5 s after load, page idle, ms</div>{bars(ad, "idle_cpu_ms", "ms")}</div>
+</div>
 <div class="sheet">
 <h2>All results</h2>
 <div class="scroll"><table>
-<thead><tr><th>Browser</th><th>Ad page, loaded</th><th>Ad page, DOM ready</th><th>Plain page, loaded</th><th>Memory</th><th>Ad requests</th><th>Processes</th></tr></thead>
+<thead><tr><th>Browser</th><th>Ad page, loaded</th><th>Ad page, DOM ready</th><th>Plain page, loaded</th><th>Memory</th><th>CPU to load</th><th>Idle CPU / 5 s</th><th>Ad requests</th><th>Processes</th></tr></thead>
 <tbody>{table}</tbody></table></div>
 </div>
 </section>

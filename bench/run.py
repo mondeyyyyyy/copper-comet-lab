@@ -13,7 +13,7 @@ For each browser and run:
   load = page's window.onload beacon reaches the server (all subresources done)
   mem  = total PSS of every process the browser spawned, 1.5 s after load
   cpu  = CPU time (user+system) all its processes used up to that point
-  idle = CPU time used in the next 5 s, page loaded, nothing happening
+  idle = CPU time its live processes used in the next 5 s, page loaded, nothing happening
   ads  = requests that reached the fake ad network
 
 Needs: an X display ($DISPLAY, e.g. Xvfb), the /etc/hosts entries listed in
@@ -207,6 +207,19 @@ def cpu_ms(pids):
     return total * 1000 / TICK
 
 
+def self_cpu(pids):
+    """{pid: own user+system ticks}, excluding reaped children."""
+    out = {}
+    for p in pids:
+        try:
+            with open(f"/proc/{p}/stat") as f:
+                v = f.read().rsplit(")", 1)[1].split()
+            out[p] = int(v[11]) + int(v[12])
+        except OSError:
+            pass
+    return out
+
+
 def kill_tree(proc, pids):
     for p in pids | {proc.pid}:
         try:
@@ -255,9 +268,13 @@ def run_once(cmd, extra_env):
     pids = descendants(proc.pid)
     mem = pss_mb(pids)
     cpu_load = cpu_ms(pids)
+    before = self_cpu(pids)
     time.sleep(5)                       # sitting open, page loaded
     pids |= descendants(proc.pid)
-    cpu_idle = cpu_ms(pids) - cpu_load
+    after = self_cpu(pids)
+    # Only CPU the processes themselves used in these 5 s. (Counting reaped
+    # children here would charge a helper's whole lifetime to "idle".)
+    cpu_idle = sum(t - before.get(p, 0) for p, t in after.items()) * 1000 / TICK
     res = {"dcl_ms": (state["dcl"] - t0) * 1000 if state["dcl"] else None,
            "load_ms": (state["load"] - t0) * 1000 if ok else None,
            "mem_mb": mem, "cpu_ms": cpu_load, "idle_cpu_ms": cpu_idle, "ad_requests": state["ads"], "procs": len(pids)}
