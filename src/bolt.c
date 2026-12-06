@@ -1,0 +1,309 @@
+/*
+ * bolt — a barebones, unbloated web browser.
+ *
+ * One window, one URL bar, one web view. Ads and trackers are blocked by
+ * WebKit's native content-blocker engine: the rule list is compiled once to
+ * bytecode and cached, so blocking costs microseconds per request and blocked
+ * requests never touch the network.
+ *
+ * Keys:  Ctrl+L  focus URL bar      Alt+Left / Alt+Right  back / forward
+ *        Ctrl+R / F5  reload        Esc  stop               Ctrl+Q  quit
+ *        Ctrl+= / Ctrl+-  zoom      Ctrl+0  reset zoom
+ *
+ * Usage: bolt [URL]          open URL (default: about:blank)
+ *        bolt --bench URL    print ms from launch to page load, then exit
+ *
+ * Env:   BOLT_NOADBLOCK=1    disable ad blocking
+ *        BOLT_RULES=path     use another content-blocker JSON list
+ *        BOLT_PERSIST=1      keep cookies/cache between runs (default: none)
+ *        BOLT_CPU=1          force CPU rendering (automatic when no GPU)
+ */
+#include <gtk/gtk.h>
+#include <webkit/webkit.h>
+#include <glib/gstdio.h>
+#include <string.h>
+
+#ifndef BOLT_RULES_DIR
+#define BOLT_RULES_DIR "rules"
+#endif
+#define SEARCH_URL "https://duckduckgo.com/html/?q="
+
+typedef struct {
+    char          *rules_path;
+    char           filter_id[64];   /* "bolt-<mtime>-<size>": changes when rules do */
+    GtkWindow     *win;
+    GtkEntry      *url;
+    WebKitWebView *view;
+    WebKitUserContentManager *ucm;
+    char          *start_url;
+    gboolean       bench;
+    gboolean       cpu;             /* no GPU: render on CPU, skip GL entirely */
+    gint64         t0;
+} Bolt;
+
+/* ---------- URL handling ---------- */
+
+static char *to_uri(const char *in) {
+    while (*in == ' ') in++;
+    if (!*in) return g_strdup("about:blank");
+    if (strstr(in, "://") || g_str_has_prefix(in, "about:") ||
+        g_str_has_prefix(in, "file:") || g_str_has_prefix(in, "data:"))
+        return g_strdup(in);
+    if (in[0] == '/') return g_strconcat("file://", in, NULL);
+    /* Looks like a host (has a dot or is localhost, no spaces)? Go there. */
+    if (!strchr(in, ' ') && (strchr(in, '.') || g_str_has_prefix(in, "localhost")))
+        return g_strconcat("https://", in, NULL);
+    char *q = g_uri_escape_string(in, NULL, FALSE);
+    char *r = g_strconcat(SEARCH_URL, q, NULL);
+    g_free(q);
+    return r;
+}
+
+static void go(Bolt *b, const char *text) {
+    char *uri = to_uri(text);
+    webkit_web_view_load_uri(b->view, uri);
+    g_free(uri);
+    gtk_widget_grab_focus(GTK_WIDGET(b->view));
+}
+
+/* ---------- Ad blocking ---------- */
+
+static gboolean load_start_idle(gpointer data) {
+    Bolt *b = data;
+    if (b->start_url) go(b, b->start_url);
+    return G_SOURCE_REMOVE;
+}
+
+/* Always via the main loop: the view may not exist yet when this is called. */
+static void load_start(Bolt *b) {
+    g_idle_add_full(G_PRIORITY_HIGH, load_start_idle, b, NULL);
+}
+
+static void filter_ready(WebKitUserContentFilter *f, Bolt *b) {
+    if (f) {
+        webkit_user_content_manager_add_filter(b->ucm, f);
+        webkit_user_content_filter_unref(f);
+    }
+    load_start(b);
+}
+
+static void on_filter_saved(GObject *src, GAsyncResult *res, gpointer data) {
+    GError *err = NULL;
+    WebKitUserContentFilter *f = webkit_user_content_filter_store_save_finish(
+        WEBKIT_USER_CONTENT_FILTER_STORE(src), res, &err);
+    if (err) { g_printerr("bolt: adblock disabled: %s\n", err->message); g_error_free(err); }
+    filter_ready(f, data);
+}
+
+/* Cache miss: compile rules JSON to bytecode (once per rules change). */
+static void compile_rules(WebKitUserContentFilterStore *store, Bolt *b) {
+    char *json = NULL; gsize len = 0;
+    if (!g_file_get_contents(b->rules_path, &json, &len, NULL)) {
+        filter_ready(NULL, b);
+        return;
+    }
+    GBytes *bytes = g_bytes_new_take(json, len);
+    webkit_user_content_filter_store_save(store, b->filter_id, bytes, NULL, on_filter_saved, b);
+    g_bytes_unref(bytes);
+}
+
+static void on_filter_loaded(GObject *src, GAsyncResult *res, gpointer data) {
+    WebKitUserContentFilterStore *store = WEBKIT_USER_CONTENT_FILTER_STORE(src);
+    WebKitUserContentFilter *f = webkit_user_content_filter_store_load_finish(store, res, NULL);
+    if (f) filter_ready(f, data);         /* cache hit: precompiled bytecode */
+    else   compile_rules(store, data);
+}
+
+static void setup_adblock(Bolt *b) {
+    if (g_getenv("BOLT_NOADBLOCK")) { load_start(b); return; }
+    const char *env = g_getenv("BOLT_RULES");
+    b->rules_path = env ? g_strdup(env) : g_build_filename(BOLT_RULES_DIR, "blocklist.json", NULL);
+    GStatBuf st;
+    if (g_stat(b->rules_path, &st) != 0) {
+        g_printerr("bolt: no rules at %s, adblock off\n", b->rules_path);
+        load_start(b);
+        return;
+    }
+    g_snprintf(b->filter_id, sizeof b->filter_id, "bolt-%lld-%lld",
+               (long long)st.st_mtime, (long long)st.st_size);
+    char *dir = g_build_filename(g_get_user_cache_dir(), "bolt", "filters", NULL);
+    WebKitUserContentFilterStore *store = webkit_user_content_filter_store_new(dir);
+    g_free(dir);
+    webkit_user_content_filter_store_load(store, b->filter_id, NULL, on_filter_loaded, b);
+    g_object_unref(store);  /* async op holds its own ref */
+}
+
+/* ---------- Signals ---------- */
+
+static void on_activate_url(GtkEntry *e, Bolt *b) {
+    go(b, gtk_editable_get_text(GTK_EDITABLE(e)));
+}
+
+static void on_uri_changed(WebKitWebView *v, GParamSpec *ps, Bolt *b) {
+    (void)ps;
+    if (gtk_widget_has_focus(GTK_WIDGET(b->url))) return;
+    const char *u = webkit_web_view_get_uri(v);
+    gtk_editable_set_text(GTK_EDITABLE(b->url), u ? u : "");
+}
+
+static void on_title_changed(WebKitWebView *v, GParamSpec *ps, Bolt *b) {
+    (void)ps;
+    const char *t = webkit_web_view_get_title(v);
+    gtk_window_set_title(b->win, t && *t ? t : "bolt");
+}
+
+static void on_progress(WebKitWebView *v, GParamSpec *ps, Bolt *b) {
+    (void)ps;
+    double p = webkit_web_view_get_estimated_load_progress(v);
+    gtk_entry_set_progress_fraction(b->url, p >= 1.0 ? 0.0 : p);
+}
+
+static void on_load_changed(WebKitWebView *v, WebKitLoadEvent ev, Bolt *b) {
+    (void)v;
+    if (ev == WEBKIT_LOAD_FINISHED && b->bench) {
+        g_print("%.1f\n", (g_get_monotonic_time() - b->t0) / 1000.0);
+        exit(0);
+    }
+}
+
+/* New-window requests (target=_blank, window.open) open in the same view:
+ * no tabs, no popups. */
+static GtkWidget *on_create(WebKitWebView *v, WebKitNavigationAction *a, Bolt *b) {
+    (void)v; (void)b;
+    WebKitURIRequest *r = webkit_navigation_action_get_request(a);
+    if (webkit_navigation_action_is_user_gesture(a))
+        webkit_web_view_load_request(b->view, r);
+    return NULL;
+}
+
+static gboolean on_key(GtkEventControllerKey *c, guint key, guint code,
+                       GdkModifierType mods, Bolt *b) {
+    (void)c; (void)code;
+    gboolean ctrl = mods & GDK_CONTROL_MASK, alt = mods & GDK_ALT_MASK;
+    if (ctrl && key == GDK_KEY_l) { gtk_widget_grab_focus(GTK_WIDGET(b->url));
+                                    gtk_editable_select_region(GTK_EDITABLE(b->url), 0, -1); return TRUE; }
+    if ((ctrl && key == GDK_KEY_r) || key == GDK_KEY_F5) { webkit_web_view_reload(b->view); return TRUE; }
+    if (alt && key == GDK_KEY_Left)  { webkit_web_view_go_back(b->view); return TRUE; }
+    if (alt && key == GDK_KEY_Right) { webkit_web_view_go_forward(b->view); return TRUE; }
+    if (key == GDK_KEY_Escape) { webkit_web_view_stop_loading(b->view); return TRUE; }
+    if (ctrl && key == GDK_KEY_q) { gtk_window_destroy(b->win); return TRUE; }
+    if (ctrl && (key == GDK_KEY_equal || key == GDK_KEY_plus)) {
+        webkit_web_view_set_zoom_level(b->view, webkit_web_view_get_zoom_level(b->view) + 0.1); return TRUE; }
+    if (ctrl && key == GDK_KEY_minus) {
+        webkit_web_view_set_zoom_level(b->view, webkit_web_view_get_zoom_level(b->view) - 0.1); return TRUE; }
+    if (ctrl && key == GDK_KEY_0) { webkit_web_view_set_zoom_level(b->view, 1.0); return TRUE; }
+    return FALSE;
+}
+
+/* ---------- Window ---------- */
+
+static void activate(GtkApplication *app, Bolt *b) {
+    /* Start loading the compiled block list first: it is read off-thread
+     * while the window below is built. The start URL loads once it is in. */
+    b->ucm = webkit_user_content_manager_new();
+    setup_adblock(b);
+
+    /* Lean engine settings: nothing that runs in the background for its own sake. */
+    WebKitSettings *s = webkit_settings_new_with_settings(
+        "enable-developer-extras", FALSE,
+        "enable-write-console-messages-to-stdout", FALSE,
+        "enable-smooth-scrolling", FALSE,
+        "enable-back-forward-navigation-gestures", FALSE,
+        "enable-page-cache", TRUE,            /* instant back/forward */
+        "enable-webaudio", TRUE,
+        "javascript-can-open-windows-automatically", FALSE,
+        "media-playback-requires-user-gesture", TRUE,
+        NULL);
+    if (b->cpu)
+        webkit_settings_set_hardware_acceleration_policy(s, WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER);
+
+    WebKitWebsitePolicies *pol = webkit_website_policies_new_with_policies(
+        "autoplay", WEBKIT_AUTOPLAY_DENY, NULL);
+
+    /* Ephemeral-by-default network session: no disk cache or history DB to
+     * maintain. Set BOLT_PERSIST=1 to keep cookies/cache between runs. */
+    WebKitNetworkSession *ns;
+    if (g_getenv("BOLT_PERSIST")) {
+        char *d = g_build_filename(g_get_user_data_dir(), "bolt", NULL);
+        char *c = g_build_filename(g_get_user_cache_dir(), "bolt", NULL);
+        ns = webkit_network_session_new(d, c);
+        g_free(d); g_free(c);
+    } else {
+        ns = webkit_network_session_new_ephemeral();
+    }
+    webkit_cookie_manager_set_accept_policy(
+        webkit_network_session_get_cookie_manager(ns),
+        WEBKIT_COOKIE_POLICY_ACCEPT_NO_THIRD_PARTY);
+    webkit_network_session_set_itp_enabled(ns, TRUE);
+
+    b->view = WEBKIT_WEB_VIEW(g_object_new(WEBKIT_TYPE_WEB_VIEW,
+        "settings", s,
+        "user-content-manager", b->ucm,
+        "website-policies", pol,
+        "network-session", ns,
+        NULL));
+    g_object_unref(s); g_object_unref(pol); g_object_unref(ns);
+
+    b->url = GTK_ENTRY(gtk_entry_new());
+    gtk_entry_set_placeholder_text(b->url, "Search or enter address");
+    gtk_entry_set_input_purpose(b->url, GTK_INPUT_PURPOSE_URL);
+    gtk_widget_set_hexpand(GTK_WIDGET(b->url), TRUE);
+
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_box_append(GTK_BOX(box), GTK_WIDGET(b->url));
+    gtk_widget_set_vexpand(GTK_WIDGET(b->view), TRUE);
+    gtk_box_append(GTK_BOX(box), GTK_WIDGET(b->view));
+
+    b->win = GTK_WINDOW(gtk_application_window_new(app));
+    gtk_window_set_title(b->win, "bolt");
+    gtk_window_set_default_size(b->win, 1200, 800);
+    gtk_window_set_child(b->win, box);
+
+    GtkEventController *keys = gtk_event_controller_key_new();
+    gtk_event_controller_set_propagation_phase(keys, GTK_PHASE_CAPTURE);
+    g_signal_connect(keys, "key-pressed", G_CALLBACK(on_key), b);
+    gtk_widget_add_controller(GTK_WIDGET(b->win), keys);
+
+    g_signal_connect(b->url,  "activate", G_CALLBACK(on_activate_url), b);
+    g_signal_connect(b->view, "notify::uri", G_CALLBACK(on_uri_changed), b);
+    g_signal_connect(b->view, "notify::title", G_CALLBACK(on_title_changed), b);
+    g_signal_connect(b->view, "notify::estimated-load-progress", G_CALLBACK(on_progress), b);
+    g_signal_connect(b->view, "load-changed", G_CALLBACK(on_load_changed), b);
+    g_signal_connect(b->view, "create", G_CALLBACK(on_create), b);
+
+    gtk_window_present(b->win);
+    if (!b->start_url) gtk_widget_grab_focus(GTK_WIDGET(b->url));
+}
+
+/* No GPU render node means GL would run in software (llvmpipe): ~100 MB of
+ * LLVM/Mesa per process for nothing. Use the plain CPU paths instead.
+ * Explicit user settings of these variables always win. */
+static gboolean no_gpu(void) {
+    GDir *d = g_dir_open("/dev/dri", 0, NULL);
+    gboolean found = FALSE;
+    const char *n;
+    while (d && (n = g_dir_read_name(d)))
+        if (g_str_has_prefix(n, "renderD")) found = TRUE;
+    if (d) g_dir_close(d);
+    return !found || g_getenv("BOLT_CPU");
+}
+
+int main(int argc, char **argv) {
+    static Bolt b;
+    b.t0 = g_get_monotonic_time();
+    for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--bench")) b.bench = TRUE;
+        else b.start_url = argv[i];
+    }
+    if (no_gpu()) {
+        b.cpu = TRUE;
+        g_setenv("GSK_RENDERER", "cairo", FALSE);
+        g_setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1", FALSE);
+    }
+    GtkApplication *app = gtk_application_new(NULL, G_APPLICATION_NON_UNIQUE);
+    g_signal_connect(app, "activate", G_CALLBACK(activate), &b);
+    char *args[] = { argv[0], NULL };
+    int rc = g_application_run(G_APPLICATION(app), 1, args);
+    g_object_unref(app);
+    return rc;
+}
