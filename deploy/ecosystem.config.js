@@ -20,5 +20,23 @@ module.exports = {
         BRIDGE_PORT: 3001,
       },
     },
+    {
+      name: "delta-discord",
+      script: "node_modules/.bin/tsx",
+      args: "bot.ts",
+      cwd: "/opt/delta/services/discord-bot",
+      env: {
+        NODE_ENV: "production",
+      },
+    },
+    {
+      name: "delta-support",
+      script: "node_modules/.bin/tsx",
+      args: "bot.ts",
+      cwd: "/opt/delta/services/support-bot",
+      env: {
+        NODE_ENV: "production",
+      },
+    },
   ],
 };
