@@ -88,6 +88,7 @@ Each platform has tunables that customers can configure. Settings cascade: globa
 
 ### Connected Accounts
 
+- **One account per platform per customer** — prevents reselling
 - Store platform credentials (encrypted AES-256-GCM)
 - Alias and favourite support
 - Bookmarklet sign-in option (no stored credentials)
@@ -95,13 +96,13 @@ Each platform has tunables that customers can configure. Settings cascade: globa
 
 ### Groups
 
-- Group up to 10 accounts together (max 25 groups per customer)
-- Sign in to all accounts in a group at once
-- Named groups
+- No customer-facing groups — not needed with one account per platform
+- Groups are admin-only (for batch operations across multiple customers)
 
 ### Schedules
 
-- Weekly recurring per account
+- **One schedule per platform per customer** — prevents reselling
+- Weekly recurring, tied to that platform's connected account
 - Day of week + hour + minute (or random time)
 - Optional task filter (match by name)
 - Optional independent learning instead of tasks
@@ -185,14 +186,15 @@ Style profile per student:
 
 ## Tiers
 
+**Anti-reselling rule:** Every customer gets at most 1 account per platform and 1 schedule per platform. No exceptions across any tier.
+
 | | Free | Basic (~£5/mo) | Pro (~£10/mo) |
 |---|---|---|---|
-| Platform accounts | 1 | 3 | 10 |
-| Platform tasks/week | 2 | Unlimited | Unlimited |
-| Platform scheduling | No | No | Yes |
-| Platform groups | No | No | Yes |
+| Platform accounts | 1 per platform (up to 3 platforms) | 1 per platform (up to 8 platforms) | 1 per platform (all 17) |
+| Platform tasks/week | 2 total | Unlimited | Unlimited |
+| Platform scheduling | No | No | 1 per platform |
 | Platform priority queue | No | No | Yes |
-| Classroom connection | No | 1 account | 3 accounts |
+| Classroom connection | No | 1 Google account | 1 Google account |
 | Classroom drafts/week | 0 | 5 | Unlimited |
 | Style learning | No | Pasted only | Pasted + past submissions |
 | Settings customization | Defaults only | Per-platform | Full (per-account, per-schedule) |
@@ -214,8 +216,7 @@ No payment processor. Tiers managed via:
 
 ### Customer Dashboard
 - **Overview**: tier, expiry, usage stats, recent activity
-- **Platform Accounts**: add/remove, alias, favourite, per-account settings
-- **Groups**: create/manage account groups
+- **Platform Accounts**: add/remove (1 per platform), alias, favourite, per-account settings
 - **Jobs**: active jobs with live status, history with results, hours saved
 - **On-Demand**: sign in → see tasks → pick and run
 - **Schedules**: create/manage weekly schedules (Pro), per-schedule settings
