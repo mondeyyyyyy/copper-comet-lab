@@ -95,6 +95,7 @@ export function getSession() {
   return getServerSession(authOptions);
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export async function requireAuth(request?: Request) {
   const session = await getSession();
   if (!session?.user?.id) {
