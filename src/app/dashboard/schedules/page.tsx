@@ -108,7 +108,7 @@ export default function SchedulesPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Schedules</h1>
+          <h1 className="text-2xl font-bold tracking-tight">📅 Schedules</h1>
           <p className="text-sm text-muted-foreground">
             Automate your homework on a weekly schedule
           </p>
@@ -143,7 +143,7 @@ export default function SchedulesPage() {
                 <option value="">Select...</option>
                 {availablePlatforms.map((p) => (
                   <option key={p!.key} value={p!.key}>
-                    {p!.label}
+                    {p!.emoji} {p!.label}
                   </option>
                 ))}
               </select>
@@ -189,9 +189,9 @@ export default function SchedulesPage() {
       ) : (
         <div className="space-y-2">
           {schedules.map((schedule) => {
-            const platformLabel =
-              PLATFORMS.find((p) => p.key === schedule.platform)?.label ??
-              schedule.platform;
+            const platformInfo = PLATFORMS.find((p) => p.key === schedule.platform);
+            const platformLabel = platformInfo?.label ?? schedule.platform;
+            const platformEmoji = platformInfo?.emoji ?? "📦";
             return (
               <div
                 key={schedule.id}
@@ -199,16 +199,9 @@ export default function SchedulesPage() {
               >
                 <div>
                   <div className="flex items-center gap-2">
+                    <span>{schedule.enabled ? "🟢" : "🔴"}</span>
+                    <span>{platformEmoji}</span>
                     <span className="font-medium">{platformLabel}</span>
-                    <span
-                      className={`rounded px-2 py-0.5 text-xs ${
-                        schedule.enabled
-                          ? "bg-green-500/10 text-green-500"
-                          : "bg-gray-500/10 text-gray-400"
-                      }`}
-                    >
-                      {schedule.enabled ? "Active" : "Paused"}
-                    </span>
                   </div>
                   <p className="text-sm text-muted-foreground">
                     Every {DAYS[schedule.dayOfWeek]} at {schedule.timeOfDay}

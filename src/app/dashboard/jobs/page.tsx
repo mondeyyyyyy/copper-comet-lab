@@ -18,13 +18,13 @@ interface Job {
   account: { platform: string; nickname: string | null };
 }
 
-const statusColors: Record<string, string> = {
-  QUEUED: "bg-gray-500/10 text-gray-500",
-  RUNNING: "bg-blue-500/10 text-blue-500",
-  PAUSED: "bg-yellow-500/10 text-yellow-500",
-  COMPLETED: "bg-green-500/10 text-green-500",
-  FAILED: "bg-red-500/10 text-red-500",
-  CANCELLED: "bg-gray-500/10 text-gray-400",
+const statusConfig: Record<string, { color: string; emoji: string }> = {
+  QUEUED: { color: "bg-zinc-500/10 text-zinc-400", emoji: "⏳" },
+  RUNNING: { color: "bg-blue-500/10 text-blue-400", emoji: "🔄" },
+  PAUSED: { color: "bg-yellow-500/10 text-yellow-400", emoji: "⏸️" },
+  COMPLETED: { color: "bg-green-500/10 text-green-400", emoji: "✅" },
+  FAILED: { color: "bg-red-500/10 text-red-400", emoji: "❌" },
+  CANCELLED: { color: "bg-zinc-500/10 text-zinc-500", emoji: "🚫" },
 };
 
 export default function JobsPage() {
@@ -64,7 +64,7 @@ export default function JobsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Jobs</h1>
+          <h1 className="text-2xl font-bold tracking-tight">📋 Jobs</h1>
           <p className="text-sm text-muted-foreground">
             Track your homework automation jobs
           </p>
@@ -97,9 +97,10 @@ export default function JobsPage() {
       ) : (
         <div className="space-y-2">
           {jobs.map((job) => {
-            const platformLabel =
-              PLATFORMS.find((p) => p.key === job.platform)?.label ??
-              job.platform;
+            const platformInfo = PLATFORMS.find((p) => p.key === job.platform);
+            const platformLabel = platformInfo?.label ?? job.platform;
+            const platformEmoji = platformInfo?.emoji ?? "📦";
+            const cfg = statusConfig[job.status] ?? { color: "", emoji: "❓" };
             return (
               <div
                 key={job.id}
@@ -107,6 +108,7 @@ export default function JobsPage() {
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
+                    <span>{platformEmoji}</span>
                     <span className="font-medium">{platformLabel}</span>
                     {job.rush && (
                       <span className="rounded bg-orange-500/10 px-1.5 py-0.5 text-xs text-orange-500">
@@ -114,11 +116,9 @@ export default function JobsPage() {
                       </span>
                     )}
                     <span
-                      className={`rounded px-2 py-0.5 text-xs font-medium ${
-                        statusColors[job.status] ?? ""
-                      }`}
+                      className={`rounded px-2 py-0.5 text-xs font-medium ${cfg.color}`}
                     >
-                      {job.status}
+                      {cfg.emoji} {job.status}
                     </span>
                   </div>
                   {job.progress?.message && (

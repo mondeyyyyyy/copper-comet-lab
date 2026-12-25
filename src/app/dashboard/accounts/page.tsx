@@ -83,7 +83,7 @@ export default function AccountsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Accounts</h1>
+          <h1 className="text-2xl font-bold tracking-tight">🔗 Accounts</h1>
           <p className="text-sm text-muted-foreground">
             Connect your school platform accounts
           </p>
@@ -117,7 +117,7 @@ export default function AccountsPage() {
               <option value="">Select platform...</option>
               {availablePlatforms.map((p) => (
                 <option key={p.key} value={p.key}>
-                  {p.label}
+                  {p.emoji} {p.label}
                 </option>
               ))}
             </select>
@@ -185,7 +185,7 @@ export default function AccountsPage() {
               >
                 <div>
                   <p className="font-medium">
-                    {platformInfo?.label ?? account.platform}
+                    {platformInfo?.emoji ?? "📦"} {platformInfo?.label ?? account.platform}
                   </p>
                   <p className="text-sm text-muted-foreground">
                     {account.nickname || account.username}

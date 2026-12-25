@@ -11,6 +11,10 @@ declare module "next-auth" {
       name?: string | null;
       tier: string;
       tierExpiresAt: string | null;
+      holidayMode: boolean;
+      examMode: boolean;
+      classroomEnabled: boolean;
+      credits: number;
     };
   }
 }
@@ -21,6 +25,10 @@ declare module "next-auth/jwt" {
     email: string;
     tier: string;
     tierExpiresAt: string | null;
+    holidayMode: boolean;
+    examMode: boolean;
+    classroomEnabled: boolean;
+    credits: number;
   }
 }
 
@@ -66,6 +74,10 @@ export const authOptions: NextAuthOptions = {
           token.email = dbUser.email;
           token.tier = dbUser.tier;
           token.tierExpiresAt = dbUser.tierExpiresAt?.toISOString() ?? null;
+          token.holidayMode = dbUser.holidayMode;
+          token.examMode = dbUser.examMode;
+          token.classroomEnabled = dbUser.classroomEnabled;
+          token.credits = dbUser.credits;
         }
       } else if (token.userId) {
         const dbUser = await db.user.findUnique({
@@ -74,6 +86,10 @@ export const authOptions: NextAuthOptions = {
         if (dbUser) {
           token.tier = dbUser.tier;
           token.tierExpiresAt = dbUser.tierExpiresAt?.toISOString() ?? null;
+          token.holidayMode = dbUser.holidayMode;
+          token.examMode = dbUser.examMode;
+          token.classroomEnabled = dbUser.classroomEnabled;
+          token.credits = dbUser.credits;
         }
       }
       return token;
@@ -85,6 +101,10 @@ export const authOptions: NextAuthOptions = {
         name: session.user?.name,
         tier: token.tier,
         tierExpiresAt: token.tierExpiresAt,
+        holidayMode: token.holidayMode,
+        examMode: token.examMode,
+        classroomEnabled: token.classroomEnabled,
+        credits: token.credits,
       };
       return session;
     },
