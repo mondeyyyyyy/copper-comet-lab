@@ -136,6 +136,36 @@ Capacity alerts in admin panel will notify before hitting limits.
 
 ---
 
+## Job Staggering Strategy
+
+The 50 jobs/day limit is the primary constraint. Smart staggering keeps service running smoothly as users grow.
+
+### How It Works
+
+1. **Schedules spread across the week** — Each user's schedule runs on their chosen day/time. With 7 days and varied times, jobs naturally distribute
+2. **On-demand queue with daily budget** — The system tracks jobs used today. At 40/50, non-Pro users are queued for tomorrow. At 48/50, only Rush mode jobs go through
+3. **Pro users always go first** — They pay more, they get priority in the queue
+4. **Free users are flexible** — Their jobs can be held until a quieter day without breaking SLA (they have no SLA)
+
+### Math at Scale
+
+| Total users | Active daily | Est. daily jobs | Within 50 limit? |
+|-------------|-------------|-----------------|-------------------|
+| 50 | ~15 | 8-12 | Yes, easily |
+| 100 | ~30 | 15-25 | Yes |
+| 200 | ~60 | 30-45 | Tight, staggering kicks in |
+| 300 | ~90 | 45-65 | Need SenAI upgrade or second account |
+
+### When Jobs Exceed 50/Day
+
+Options in order of preference:
+1. **Upgrade SenAI plan** — Ask for higher daily limit (revenue should cover it by this point)
+2. **Second SenAI account** — Load-balance across two accounts. Backend rotates between them
+3. **Schedule optimization** — Encourage users to pick off-peak days. Show "busy" indicators on popular timeslots
+4. **Waitlist overflow** — When capacity is genuinely full, new signups go on waitlist
+
+---
+
 ## Cash Flow Notes
 
 - **No upfront investment needed** — Hosting and SenAI already paid for
