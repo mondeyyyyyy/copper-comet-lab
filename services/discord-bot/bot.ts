@@ -38,25 +38,177 @@ const client = new Client({
 
 // ── Platform definitions ──
 
-const PLATFORMS: Record<string, { name: string; emoji: string; tasks: string[] }> = {
-  maths: { name: "Sparx Maths", emoji: "🔢", tasks: ["Compulsory", "XP Boost", "Target", "Independent Learning"] },
-  reader: { name: "Sparx Reader", emoji: "📖", tasks: ["Compulsory", "Stretch"] },
-  science: { name: "Sparx Science", emoji: "🔬", tasks: ["Compulsory", "Independent Learning"] },
-  learning: { name: "Sparx Learning", emoji: "📚", tasks: ["All Assignments", "Overdue Only"] },
-  bedrock: { name: "Bedrock Learning", emoji: "🪨", tasks: ["All", "Overdue Only"] },
-  mathswatch: { name: "MathsWatch", emoji: "📐", tasks: ["All", "Overdue Only", "This Week"] },
-  tassomai: { name: "Tassomai", emoji: "🧪", tasks: ["Daily Goal", "Full Session"] },
-  century: { name: "Century Tech", emoji: "💡", tasks: ["Assignments", "Recommended"] },
-  educake: { name: "Educake", emoji: "🎂", tasks: ["All Quizzes", "Overdue"] },
-  carousel: { name: "Carousel Learning", emoji: "🎠", tasks: ["All", "Priority"] },
-  languagenut: { name: "Languagenut", emoji: "🌍", tasks: ["All Assignments"] },
-  drfrost: { name: "Dr Frost Maths", emoji: "❄️", tasks: ["All", "Overdue"] },
-  sentencebuilders: { name: "Sentence Builders", emoji: "✍️", tasks: ["All Homework"] },
-  activehub: { name: "ActiveHub", emoji: "🏃", tasks: ["All Activities"] },
-  kayscience: { name: "Kay Science", emoji: "⚗️", tasks: ["All Quizzes"] },
-  uplearn: { name: "Up Learn", emoji: "📈", tasks: ["Continue Course"] },
-  smartrevise: { name: "Smart Revise", emoji: "🧠", tasks: ["Daily Questions", "Full Test"] },
+interface PlatformDef {
+  name: string;
+  emoji: string;
+  badge: string;
+  tasks: { key: string; label: string; emoji: string; description: string; hasForm?: boolean }[];
+  hasBookwork?: boolean;
+  hasSchool?: boolean;
+  loginTypes?: string[];
+}
+
+const PLATFORMS: Record<string, PlatformDef> = {
+  maths: {
+    name: "Sparx Maths", emoji: "🔢", badge: "M",
+    hasBookwork: true, hasSchool: true,
+    loginTypes: ["Normal", "Google", "Microsoft"],
+    tasks: [
+      { key: "homework", label: "Homework", emoji: "📁", description: "set by your teacher" },
+      { key: "fixup", label: "Fix Up", emoji: "✏️", description: "marks you dropped in a paper" },
+      { key: "revision", label: "Revision", emoji: "🕐", description: "topics in your next paper" },
+      { key: "independent", label: "Independent Learning", emoji: "💡", description: "any topic and as many as you like", hasForm: true },
+      { key: "practice", label: "Personal Practice", emoji: "🎯", description: "sessions of 10 questions for XP", hasForm: true },
+    ],
+  },
+  science: {
+    name: "Sparx Science", emoji: "🔬", badge: "S",
+    hasBookwork: true, hasSchool: true,
+    loginTypes: ["Normal", "Google", "Microsoft"],
+    tasks: [
+      { key: "homework", label: "Homework", emoji: "📁", description: "set by your teacher" },
+      { key: "independent", label: "Independent Learning", emoji: "💡", description: "any topic", hasForm: true },
+    ],
+  },
+  reader: {
+    name: "Sparx Reader", emoji: "📖", badge: "R",
+    hasSchool: true,
+    loginTypes: ["Normal", "Google", "Microsoft"],
+    tasks: [
+      { key: "homework", label: "Homework", emoji: "📁", description: "set by your teacher" },
+      { key: "stretch", label: "Stretch", emoji: "📈", description: "extra reading" },
+    ],
+  },
+  learning: {
+    name: "Sparx Learning", emoji: "📚", badge: "✳️",
+    hasSchool: true,
+    loginTypes: ["Normal", "Google", "Microsoft"],
+    tasks: [
+      { key: "all", label: "All Assignments", emoji: "📁", description: "everything assigned" },
+      { key: "overdue", label: "Overdue Only", emoji: "⚠️", description: "past the due date" },
+    ],
+  },
+  bedrock: {
+    name: "Bedrock Learning", emoji: "🪨", badge: "B",
+    loginTypes: ["Normal", "Google"],
+    tasks: [
+      { key: "all", label: "All", emoji: "📁", description: "all assignments" },
+      { key: "overdue", label: "Overdue Only", emoji: "⚠️", description: "past due date" },
+    ],
+  },
+  tassomai: {
+    name: "Tassomai", emoji: "🧪", badge: "T",
+    loginTypes: ["Normal"],
+    tasks: [
+      { key: "daily", label: "Daily Goal", emoji: "🎯", description: "complete today's goal" },
+      { key: "full", label: "Full Session", emoji: "📁", description: "run a full session" },
+    ],
+  },
+  languagenut: {
+    name: "Languagenut", emoji: "🌍", badge: "L",
+    loginTypes: ["Normal"],
+    tasks: [
+      { key: "all", label: "All Assignments", emoji: "📁", description: "everything assigned" },
+    ],
+  },
+  educake: {
+    name: "Educake", emoji: "🎂", badge: "E",
+    loginTypes: ["Normal", "Google"],
+    tasks: [
+      { key: "all", label: "All Quizzes", emoji: "📁", description: "all assigned quizzes" },
+      { key: "overdue", label: "Overdue", emoji: "⚠️", description: "past due date" },
+    ],
+  },
+  mathswatch: {
+    name: "MathsWatch", emoji: "📐", badge: "MW",
+    loginTypes: ["Normal"],
+    tasks: [
+      { key: "all", label: "All", emoji: "📁", description: "all assignments" },
+      { key: "overdue", label: "Overdue Only", emoji: "⚠️", description: "past due date" },
+      { key: "thisweek", label: "This Week", emoji: "📅", description: "due this week" },
+    ],
+  },
+  century: {
+    name: "Century Tech", emoji: "💡", badge: "C",
+    loginTypes: ["Normal", "Google", "Microsoft"],
+    tasks: [
+      { key: "assignments", label: "Assignments", emoji: "📁", description: "teacher-set work" },
+      { key: "recommended", label: "Recommended", emoji: "⭐", description: "AI recommendations" },
+    ],
+  },
+  carousel: {
+    name: "Carousel Learning", emoji: "🎠", badge: "CL",
+    loginTypes: ["Normal", "Google"],
+    tasks: [
+      { key: "all", label: "All", emoji: "📁", description: "all assignments" },
+      { key: "priority", label: "Priority", emoji: "🔴", description: "highest priority first" },
+    ],
+  },
+  drfrost: {
+    name: "Dr Frost Maths", emoji: "❄️", badge: "DF",
+    loginTypes: ["Normal", "Google"],
+    tasks: [
+      { key: "all", label: "All", emoji: "📁", description: "all assignments" },
+      { key: "overdue", label: "Overdue", emoji: "⚠️", description: "past due date" },
+    ],
+  },
+  sentencebuilders: {
+    name: "Sentence Builders", emoji: "✍️", badge: "SB",
+    loginTypes: ["Normal"],
+    tasks: [
+      { key: "all", label: "All Homework", emoji: "📁", description: "all assigned homework" },
+    ],
+  },
+  activehub: {
+    name: "ActiveHub", emoji: "🏃", badge: "AH",
+    loginTypes: ["Normal", "Google"],
+    tasks: [
+      { key: "all", label: "All Activities", emoji: "📁", description: "all activities" },
+    ],
+  },
+  kayscience: {
+    name: "Kay Science", emoji: "⚗️", badge: "KS",
+    loginTypes: ["Normal"],
+    tasks: [
+      { key: "all", label: "All Quizzes", emoji: "📁", description: "all quizzes" },
+    ],
+  },
+  uplearn: {
+    name: "Up Learn", emoji: "📈", badge: "UL",
+    loginTypes: ["Normal"],
+    tasks: [
+      { key: "course", label: "Continue Course", emoji: "📁", description: "resume your course" },
+    ],
+  },
+  smartrevise: {
+    name: "Smart Revise", emoji: "🧠", badge: "SR",
+    loginTypes: ["Normal"],
+    tasks: [
+      { key: "daily", label: "Daily Questions", emoji: "📅", description: "today's questions" },
+      { key: "full", label: "Full Test", emoji: "📝", description: "complete test" },
+    ],
+  },
 };
+
+// ── Fun facts (shown during connection progress) ──
+
+const FUN_FACTS = [
+  "The average student spends 5 hours a week on homework.",
+  "Sparx Maths was founded in 2011.",
+  "The first computer bug was an actual moth.",
+  "A group of flamingos is called a flamboyance.",
+  "Honey never spoils. Archaeologists found 3000-year-old honey in Egyptian tombs.",
+  "The shortest war in history lasted 38 minutes.",
+  "Octopuses have three hearts.",
+  "Bananas are berries, but strawberries aren't.",
+  "A jiffy is an actual unit of time: 1/100th of a second.",
+  "The Eiffel Tower can grow up to 6 inches in summer due to heat expansion.",
+  "There are more possible chess games than atoms in the observable universe.",
+  "Cleopatra lived closer to the Moon landing than to the building of the Great Pyramid.",
+  "Water can boil and freeze at the same time.",
+  "Scotland's national animal is the unicorn.",
+  "A day on Venus is longer than a year on Venus.",
+];
 
 // ── In-memory stores ──
 
@@ -81,6 +233,56 @@ function statusEmoji(status: string) {
 function progressBar(pct: number, len = 10) {
   const filled = Math.round((pct / 100) * len);
   return "█".repeat(filled) + "░".repeat(len - filled) + ` ${pct}%`;
+}
+
+function formatTaskSettings(settings: Record<string, unknown> | null, platform?: string): string {
+  if (!settings) return "🕐 default\n📊 no mistakes";
+  const ts = (settings as { taskSettings?: Record<string, unknown> }).taskSettings ?? settings;
+  const lines: string[] = [];
+
+  const time = (ts as Record<string, unknown>).time as string | undefined;
+  const customTime = (ts as Record<string, unknown>).customTimeSeconds as number | undefined;
+  if (time === "custom" && customTime) {
+    const mins = Math.floor(customTime / 60);
+    const secs = customTime % 60;
+    lines.push(`🕐 ${mins > 0 ? `${mins}m` : ""}${secs > 0 ? `${secs}s` : ""} (custom)`);
+  } else if (time) {
+    const labels: Record<string, string> = {
+      "22s-35s": "22s to 35s a question", instant: "Instant (0s)", quick: "Quick (10s-35s)",
+      normal: "Normal (30s-1m40s)", slow: "Slow (1m-3m20s)",
+      "10min": "about 10 minutes", "15min": "about 15 minutes", "20min": "about 20 minutes",
+      "25min": "about 25 minutes", "30min": "about 30 minutes", "35min": "about 35 minutes",
+      "40min": "about 40 minutes", "45min": "about 45 minutes", "50min": "about 50 minutes",
+      "1h": "about 1 hour", "1h15": "about 1h 15m", "1h30": "about 1h 30m",
+      "2h": "about 2 hours", "3h": "about 3 hours",
+    };
+    lines.push(`🕐 ${labels[time] ?? time}`);
+  } else {
+    lines.push("🕐 22s to 35s a question");
+  }
+
+  const mistakes = (ts as Record<string, unknown>).mistakes as number | undefined;
+  const mistakesPercent = (ts as Record<string, unknown>).mistakesAsPercent as boolean | undefined;
+  if (mistakes === undefined || mistakes === 0) {
+    lines.push("📊 no mistakes");
+  } else if (mistakesPercent) {
+    lines.push(`📊 about ${mistakes}% wrong`);
+  } else {
+    lines.push(`📊 ${mistakes} question${mistakes !== 1 ? "s" : ""} wrong`);
+  }
+
+  const p = platform ? PLATFORMS[platform] : undefined;
+  if (p?.hasBookwork) {
+    const bw = (ts as Record<string, unknown>).bookwork as string | undefined;
+    const bwLabels: Record<string, string> = { high: "every bookwork check right", medium: "about half right", low: "every bookwork check wrong" };
+    lines.push(`📊 ${bwLabels[bw ?? "low"] ?? bw}`);
+  }
+
+  return lines.join("\n");
+}
+
+function randomFact(): string {
+  return FUN_FACTS[Math.floor(Math.random() * FUN_FACTS.length)];
 }
 
 // ══════════════════════════════════════════════════════════
@@ -625,27 +827,43 @@ async function handleSetup(i: ChatInputCommandInteraction) {
     parent: category.id,
   });
 
-  // Send the queue panel embed
+  // Send the main panel embed — mirrors SenAI's layout
+  const bannerUrl = process.env.BANNER_IMAGE_URL ?? "https://getdelta.uk/banner.png";
   const queueEmbed = new EmbedBuilder()
-    .setTitle("🔄 Delta Learning Platform")
-    .setDescription("**Done before you wake up.**\n\nConnect your learning platform account and let Delta handle the rest.\n\n> Press **New Login** to add a platform account\n> Press **Join Queue** to start tasks on a saved account\n> Press **My Jobs** to see your active & recent jobs")
-    .setColor(BRAND.color)
-    .setFooter({ text: "Delta • Your homework, handled." });
+    .setImage(bannerUrl)
+    .setColor(BRAND.color);
+
+  const infoEmbed = new EmbedBuilder()
+    .setTitle("△ Delta Learning Platform")
+    .setDescription(
+      "**Join Queue** does your homework now\n" +
+      "**My Hub** has your accounts and slots and runs your schedules\n" +
+      "**Revise** has flashcards and past papers\n" +
+      "\n─────────── ◉ ───────────"
+    )
+    .setColor(BRAND.color);
 
   const queueRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder().setCustomId("queue_new_login").setLabel("New Login").setStyle(ButtonStyle.Primary).setEmoji("🔑"),
-    new ButtonBuilder().setCustomId("queue_join").setLabel("Join Queue").setStyle(ButtonStyle.Success).setEmoji("▶️"),
-    new ButtonBuilder().setCustomId("queue_my_jobs").setLabel("My Jobs").setStyle(ButtonStyle.Secondary).setEmoji("📋"),
-    new ButtonBuilder().setCustomId("queue_my_schedules").setLabel("Schedules").setStyle(ButtonStyle.Secondary).setEmoji("📅"),
+    new ButtonBuilder().setCustomId("panel_join_queue").setLabel("Join Queue").setStyle(ButtonStyle.Primary).setEmoji("→"),
+    new ButtonBuilder().setCustomId("panel_my_hub").setLabel("My Hub").setStyle(ButtonStyle.Secondary).setEmoji("✏️"),
   );
 
   const queueRow2 = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder().setCustomId("queue_run_all").setLabel("Run All").setStyle(ButtonStyle.Danger).setEmoji("🚀"),
-    new ButtonBuilder().setCustomId("queue_settings").setLabel("Settings").setStyle(ButtonStyle.Secondary).setEmoji("⚙️"),
-    new ButtonBuilder().setCustomId("queue_history").setLabel("History").setStyle(ButtonStyle.Secondary).setEmoji("📜"),
+    new ButtonBuilder().setCustomId("panel_revise").setLabel("Revise").setStyle(ButtonStyle.Secondary).setEmoji("🎓"),
+    new ButtonBuilder().setCustomId("panel_more").setLabel("...").setStyle(ButtonStyle.Secondary),
   );
 
-  await queueChannel.send({ embeds: [queueEmbed], components: [queueRow, queueRow2] });
+  await queueChannel.send({ embeds: [queueEmbed, infoEmbed], components: [queueRow, queueRow2] });
+
+  // Follow-up message like SenAI
+  const reviewChannel = guild.channels.cache.find((c) => "name" in c && (c as { name: string }).name.includes("reviews"));
+  const followupEmbed = new EmbedBuilder()
+    .setDescription(`Done reading? Check out ${reviewChannel ? `<#${reviewChannel.id}>` : "#⭐﹕reviews"}.`)
+    .setColor(BRAND.color);
+  const followupRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId("panel_goto_reviews").setLabel("→").setStyle(ButtonStyle.Secondary),
+  );
+  await queueChannel.send({ embeds: [followupEmbed], components: [followupRow] });
 
   // Send status panel
   const statusEmbed = new EmbedBuilder()
@@ -662,23 +880,87 @@ async function handleSetup(i: ChatInputCommandInteraction) {
 
 // ── Queue button handlers ──
 
-async function handleQueueNewLogin(i: ButtonInteraction) {
+async function handleJoinQueue(i: ButtonInteraction) {
+  const user = await getUserByDiscord(i.user.id);
+  if (!user) return i.reply({ content: "Link your Delta account first with `/link`", ephemeral: true });
+  if (user.tier === "EXPIRED") return i.reply({ content: "❌ Your subscription has expired. Redeem a code with `/redeem`", ephemeral: true });
+  if (user.holidayMode) return i.reply({ content: "🏖️ Holiday mode is on. Turn it off in My Hub > Settings.", ephemeral: true });
+
+  const accounts = await prisma.connectedAccount.findMany({
+    where: { userId: user.id },
+    orderBy: { lastUsedAt: "desc" },
+  });
+
+  const jobCounts = await prisma.job.groupBy({
+    by: ["accountId"],
+    where: { userId: user.id },
+    _count: { id: true },
+  });
+  const countMap = new Map(jobCounts.map((j) => [j.accountId, j._count.id]));
+
+  const embed = new EmbedBuilder()
+    .setTitle("→] Join Queue")
+    .setDescription("Pick an account")
+    .setColor(BRAND.color);
+
+  const rows: ActionRowBuilder<ButtonBuilder | StringSelectMenuBuilder>[] = [];
+
+  // Row 1: New Login (green) + Bookmarklet Login + ...
+  rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId("jq_new_login").setLabel("New Login").setStyle(ButtonStyle.Success).setEmoji("⊕"),
+    new ButtonBuilder().setCustomId("jq_bookmarklet").setLabel("Bookmarklet Login").setStyle(ButtonStyle.Secondary).setEmoji("📂"),
+    new ButtonBuilder().setCustomId("jq_more").setLabel("...").setStyle(ButtonStyle.Secondary),
+  ));
+
+  // Row 2: Recent accounts dropdown (if any exist)
+  if (accounts.length > 0) {
+    const recentOptions = accounts.slice(0, 25).map((a) => {
+      const p = PLATFORMS[a.platform];
+      const uses = countMap.get(a.id) ?? 0;
+      const lastUsed = a.lastUsedAt ? `${Math.floor((Date.now() - a.lastUsedAt.getTime()) / 86400000)} days ago` : "never";
+      return new StringSelectMenuOptionBuilder()
+        .setLabel(`${a.nickname ?? a.encryptedUsername.slice(0, 8)} — ${p?.name ?? a.platform} ${lastUsed}`)
+        .setValue(a.id)
+        .setDescription(`Used ${uses} time${uses !== 1 ? "s" : ""}`)
+        .setEmoji(p?.emoji ?? "📦");
+    });
+
+    rows.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+      new StringSelectMenuBuilder()
+        .setCustomId("jq_select_account")
+        .setPlaceholder("Select an account")
+        .addOptions(recentOptions),
+    ));
+  }
+
+  // Row 3: Page indicator
+  rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId("jq_page_prev").setLabel("<").setStyle(ButtonStyle.Secondary).setDisabled(true),
+    new ButtonBuilder().setCustomId("jq_search").setLabel("🔍").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("jq_page_indicator").setLabel(`1 of ${Math.max(1, Math.ceil(accounts.length / 25))}`).setStyle(ButtonStyle.Secondary).setDisabled(true),
+    new ButtonBuilder().setCustomId("jq_page_next").setLabel(">").setStyle(ButtonStyle.Secondary).setDisabled(accounts.length <= 25),
+  ));
+
+  await i.reply({ embeds: [embed], components: rows, ephemeral: true });
+}
+
+async function handleNewLogin(i: ButtonInteraction) {
   const user = await getUserByDiscord(i.user.id);
   if (!user) return i.reply({ content: "Link your Delta account first with `/link`", ephemeral: true });
   if (user.tier === "EXPIRED") return i.reply({ content: "❌ Your subscription has expired. Redeem a code with `/redeem`", ephemeral: true });
 
   const platformOptions = Object.entries(PLATFORMS).map(([key, p]) =>
-    new StringSelectMenuOptionBuilder().setLabel(p.name).setValue(key).setEmoji(p.emoji),
+    new StringSelectMenuOptionBuilder().setLabel(`${p.name}`).setValue(key).setDescription("🟢 Working").setEmoji(p.emoji),
   );
 
   const row = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
     new StringSelectMenuBuilder()
-      .setCustomId("queue_select_platform")
+      .setCustomId("jq_select_platform")
       .setPlaceholder("Select a platform...")
       .addOptions(platformOptions.slice(0, 25)),
   );
 
-  await i.reply({ content: "**Select a platform to sign in to:**", components: [row], ephemeral: true });
+  await i.reply({ content: "**Select a platform:**", components: [row], ephemeral: true });
 }
 
 async function handleQueuePlatformSelect(i: StringSelectMenuInteraction) {
@@ -755,14 +1037,15 @@ async function handleLoginModal(i: ModalSubmitInteraction) {
     .setFooter({ text: "Your credentials are encrypted. Delta never stores them in plain text." });
 
   // Show task picker
-  const taskOptions = (p?.tasks ?? ["All"]).map((t) =>
-    new StringSelectMenuOptionBuilder().setLabel(t).setValue(`${account.id}::${t}`),
+  const tasks = p?.tasks ?? [{ key: "all", label: "All", emoji: "📁", description: "all tasks" }];
+  const taskOptions = tasks.map((t) =>
+    new StringSelectMenuOptionBuilder().setLabel(t.label).setValue(`${account.id}::${t.key}`).setDescription(t.description).setEmoji(t.emoji),
   );
 
   const taskRow = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId("queue_pick_task")
-      .setPlaceholder("Pick a task to run now (optional)")
+      .setPlaceholder("Select a list")
       .addOptions(taskOptions),
   );
 
@@ -773,32 +1056,323 @@ async function handleLoginModal(i: ModalSubmitInteraction) {
   await i.editReply({ embeds: [embed], components: [taskRow, skipRow] });
 }
 
-async function handleQueueJoin(i: ButtonInteraction) {
+// ── My Hub handler ──
+
+async function handleMyHub(i: ButtonInteraction) {
   const user = await getUserByDiscord(i.user.id);
-  if (!user) return i.reply({ content: "Link your account first with `/link`", ephemeral: true });
-  if (user.tier === "EXPIRED") return i.reply({ content: "❌ Subscription expired.", ephemeral: true });
-  if (user.holidayMode) return i.reply({ content: "🏖️ Holiday mode is on. Turn it off in settings.", ephemeral: true });
-  if (user.examMode) return i.reply({ content: "📝 Exam mode is on.", ephemeral: true });
+  if (!user) return i.reply({ content: "Link your Delta account first with `/link`", ephemeral: true });
 
-  const accounts = await prisma.connectedAccount.findMany({ where: { userId: user.id } });
-  if (!accounts.length) return i.reply({ content: "No connected accounts. Press **New Login** first.", ephemeral: true });
+  const [jobCount, accountCount, scheduleCount, hoursSaved, groupCount] = await Promise.all([
+    prisma.job.count({ where: { userId: user.id, status: "COMPLETED" } }),
+    prisma.connectedAccount.count({ where: { userId: user.id } }),
+    prisma.schedule.count({ where: { userId: user.id } }),
+    prisma.job.aggregate({ where: { userId: user.id, status: "COMPLETED" }, _sum: { hoursSaved: true } }),
+    prisma.group.count({ where: { userId: user.id } }),
+  ]);
+  const todaySlots = await prisma.job.count({ where: { userId: user.id, createdAt: { gte: new Date(new Date().setHours(0, 0, 0, 0)) } } });
 
-  const options = accounts.map((a) => {
-    const p = PLATFORMS[a.platform];
+  const tierLabel = user.tier === "PRO" ? "Delta Pro" : user.tier === "BASIC" ? "Delta Basic" : user.tier === "TRIAL" ? "Delta Trial" : "Expired";
+
+  // Profile banner embed
+  const profileEmbed = new EmbedBuilder()
+    .setAuthor({ name: i.user.username, iconURL: i.user.displayAvatarURL() })
+    .setDescription(`**${tierLabel}**\n${jobCount} tasks done • ${Math.round(hoursSaved._sum.hoursSaved ?? 0)} hours saved`)
+    .setColor(BRAND.color)
+    .setThumbnail(i.user.displayAvatarURL({ size: 128 }));
+
+  // Slots embed
+  const slotsEmbed = new EmbedBuilder()
+    .setDescription(`ℹ️ **Your Slots**\n${todaySlots > 0 ? `${todaySlots} used today` : "None used today"}`)
+    .setColor(BRAND.color);
+
+  const row1 = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId("hub_view_slots").setLabel("View Slots").setStyle(ButtonStyle.Secondary).setEmoji("ℹ️"),
+  );
+
+  const row2 = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId("hub_accounts").setLabel(`Accounts (${accountCount})`).setStyle(ButtonStyle.Secondary).setEmoji("👤"),
+    new ButtonBuilder().setCustomId("hub_schedules").setLabel(`Schedules (${scheduleCount} of 46)`).setStyle(ButtonStyle.Secondary).setEmoji("🕐"),
+    new ButtonBuilder().setCustomId("hub_groups").setLabel(`Groups (${groupCount})`).setStyle(ButtonStyle.Secondary).setEmoji("📁"),
+  );
+
+  const row3 = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId("hub_settings").setLabel("Settings").setStyle(ButtonStyle.Secondary).setEmoji("⚙️"),
+    new ButtonBuilder().setCustomId("hub_history").setLabel("History").setStyle(ButtonStyle.Secondary).setEmoji("🕐"),
+    new ButtonBuilder().setCustomId("hub_more").setLabel("...").setStyle(ButtonStyle.Secondary),
+  );
+
+  await i.reply({ embeds: [profileEmbed, slotsEmbed], components: [row1, row2, row3], ephemeral: true });
+}
+
+// ── Hub Accounts handler ──
+
+async function handleHubAccounts(i: ButtonInteraction) {
+  const user = await getUserByDiscord(i.user.id);
+  if (!user) return i.reply({ content: "Link your account first.", ephemeral: true });
+
+  const accounts = await prisma.connectedAccount.findMany({ where: { userId: user.id }, orderBy: { platform: "asc" } });
+
+  if (!accounts.length) {
+    return i.reply({ content: "No accounts. Use **Join Queue > New Login** to add one.", ephemeral: true });
+  }
+
+  // Group by platform
+  const byPlatform = new Map<string, typeof accounts>();
+  for (const a of accounts) {
+    const list = byPlatform.get(a.platform) ?? [];
+    list.push(a);
+    byPlatform.set(a.platform, list);
+  }
+
+  const embed = new EmbedBuilder()
+    .setTitle(`👤 Accounts (${accounts.length})`)
+    .setColor(BRAND.color);
+
+  // Platform selector
+  const platformOptions = [...byPlatform.entries()].map(([key, accs]) => {
+    const p = PLATFORMS[key];
     return new StringSelectMenuOptionBuilder()
-      .setLabel(`${p?.name ?? a.platform}${a.nickname ? ` (${a.nickname})` : ""}`)
-      .setValue(a.id)
+      .setLabel(`${p?.name ?? key} — ${accs.length} account${accs.length !== 1 ? "s" : ""}`)
+      .setValue(key)
       .setEmoji(p?.emoji ?? "📦");
   });
 
-  const row = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
-    new StringSelectMenuBuilder()
-      .setCustomId("queue_select_account")
-      .setPlaceholder("Select an account to run...")
-      .addOptions(options.slice(0, 25)),
+  // Add "Add Account" option at the top
+  platformOptions.unshift(
+    new StringSelectMenuOptionBuilder().setLabel("Add Account").setValue("__add__").setEmoji("⊕").setDescription("Connect a new platform account"),
   );
 
-  await i.reply({ content: "**Select an account to start tasks on:**", components: [row], ephemeral: true });
+  const row = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId("hub_select_platform")
+      .setPlaceholder("Select a platform")
+      .addOptions(platformOptions.slice(0, 25)),
+  );
+
+  await i.reply({ embeds: [embed], components: [row], ephemeral: true });
+}
+
+// ── Hub Account Detail (after selecting platform) ──
+
+async function handleHubPlatformSelect(i: StringSelectMenuInteraction) {
+  const platform = i.values[0];
+  if (platform === "__add__") {
+    // Redirect to new login
+    return handleNewLogin(i as unknown as ButtonInteraction);
+  }
+
+  const user = await getUserByDiscord(i.user.id);
+  if (!user) return i.reply({ content: "Link your account first.", ephemeral: true });
+
+  const accounts = await prisma.connectedAccount.findMany({ where: { userId: user.id, platform } });
+  const p = PLATFORMS[platform];
+
+  if (!accounts.length) return i.update({ content: `No accounts for ${p?.name ?? platform}.`, embeds: [], components: [] });
+
+  const account = accounts[0];
+  const settings = account.settingsOverrides as Record<string, unknown> | null;
+  const isCustom = settings && Object.keys(settings).length > 0;
+
+  const embed = new EmbedBuilder()
+    .setTitle(`${p?.badge ?? p?.emoji} ${p?.name}`)
+    .setColor(BRAND.color)
+    .setDescription(
+      `**${account.nickname ?? "Account"}**\n\n` +
+      `**Settings${isCustom ? " (custom)" : ""}**\n` +
+      formatTaskSettings(settings, platform)
+    );
+
+  const row1 = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId(`acc_edit_settings_${account.id}`).setLabel("Edit").setStyle(ButtonStyle.Secondary),
+  );
+
+  const row2 = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId(`acc_edit_nickname_${account.id}`).setLabel("Edit Nickname").setStyle(ButtonStyle.Secondary).setEmoji("✏️"),
+    new ButtonBuilder().setCustomId(`acc_delete_${account.id}`).setLabel("Delete").setStyle(ButtonStyle.Danger).setEmoji("🗑️"),
+    new ButtonBuilder().setCustomId(`acc_more_${account.id}`).setLabel("...").setStyle(ButtonStyle.Secondary),
+  );
+
+  await i.update({ content: "", embeds: [embed], components: [row1, row2] });
+}
+
+// ── Account Settings Modal ──
+
+async function handleAccountSettingsEdit(i: ButtonInteraction, accountId: string) {
+  const modal = new ModalBuilder()
+    .setCustomId(`settings_modal_${accountId}`)
+    .setTitle("Account Settings");
+
+  const timeInput = new TextInputBuilder()
+    .setCustomId("settings_time")
+    .setLabel("Time (preset or custom seconds)")
+    .setStyle(TextInputStyle.Short)
+    .setPlaceholder("22s-35s, instant, quick, normal, slow, 10min, 30min, 1h, or 120 for custom")
+    .setRequired(false);
+
+  const mistakesInput = new TextInputBuilder()
+    .setCustomId("settings_mistakes")
+    .setLabel("Mistakes (0-12 or 2%-25%)")
+    .setStyle(TextInputStyle.Short)
+    .setPlaceholder("0 for none, 3 for 3 wrong, 10% for percentage")
+    .setRequired(false);
+
+  const mistakeTypeInput = new TextInputBuilder()
+    .setCustomId("settings_mistake_type")
+    .setLabel("Each mistake is (wrong/unanswered/then-correct)")
+    .setStyle(TextInputStyle.Short)
+    .setPlaceholder("wrong, unanswered, or then-correct")
+    .setRequired(false);
+
+  const bookworkInput = new TextInputBuilder()
+    .setCustomId("settings_bookwork")
+    .setLabel("Bookwork check (high/medium/low)")
+    .setStyle(TextInputStyle.Short)
+    .setPlaceholder("high, medium, or low")
+    .setRequired(false);
+
+  const resetInput = new TextInputBuilder()
+    .setCustomId("settings_reset")
+    .setLabel("Reset to defaults? (yes/no)")
+    .setStyle(TextInputStyle.Short)
+    .setPlaceholder("yes to reset, leave blank to keep")
+    .setRequired(false);
+
+  modal.addComponents(
+    new ActionRowBuilder<TextInputBuilder>().addComponents(timeInput),
+    new ActionRowBuilder<TextInputBuilder>().addComponents(mistakesInput),
+    new ActionRowBuilder<TextInputBuilder>().addComponents(mistakeTypeInput),
+    new ActionRowBuilder<TextInputBuilder>().addComponents(bookworkInput),
+    new ActionRowBuilder<TextInputBuilder>().addComponents(resetInput),
+  );
+
+  await i.showModal(modal);
+}
+
+async function handleSettingsModal(i: ModalSubmitInteraction, accountId: string) {
+  await i.deferReply({ ephemeral: true });
+
+  const user = await getUserByDiscord(i.user.id);
+  if (!user) return i.editReply("Link your account first.");
+
+  const account = await prisma.connectedAccount.findFirst({ where: { id: accountId, userId: user.id } });
+  if (!account) return i.editReply("Account not found.");
+
+  const resetVal = i.fields.getTextInputValue("settings_reset").toLowerCase().trim();
+  if (resetVal === "yes" || resetVal === "y") {
+    await prisma.connectedAccount.update({ where: { id: accountId }, data: { settingsOverrides: null } });
+    return i.editReply("✅ Settings reset to defaults.");
+  }
+
+  const timeVal = i.fields.getTextInputValue("settings_time").trim().toLowerCase();
+  const mistakesVal = i.fields.getTextInputValue("settings_mistakes").trim();
+  const mistakeTypeVal = i.fields.getTextInputValue("settings_mistake_type").trim().toLowerCase();
+  const bookworkVal = i.fields.getTextInputValue("settings_bookwork").trim().toLowerCase();
+
+  const existing = (account.settingsOverrides as Record<string, unknown>) ?? {};
+  const taskSettings: Record<string, unknown> = { ...(existing.taskSettings as Record<string, unknown> ?? {}) };
+
+  // Parse time
+  const validPresets = ["22s-35s", "instant", "quick", "normal", "slow", "10min", "15min", "20min", "25min", "30min", "35min", "40min", "45min", "50min", "1h", "1h15", "1h30", "2h", "3h"];
+  if (timeVal) {
+    if (validPresets.includes(timeVal)) {
+      taskSettings.time = timeVal;
+      delete taskSettings.customTimeSeconds;
+    } else {
+      const customSeconds = parseInt(timeVal);
+      if (!isNaN(customSeconds) && customSeconds >= 0 && customSeconds <= 10800) {
+        taskSettings.time = "custom";
+        taskSettings.customTimeSeconds = customSeconds;
+      }
+    }
+  }
+
+  // Parse mistakes
+  if (mistakesVal) {
+    if (mistakesVal.endsWith("%")) {
+      const pct = parseInt(mistakesVal);
+      if (!isNaN(pct) && pct >= 0 && pct <= 100) {
+        taskSettings.mistakes = pct;
+        taskSettings.mistakesAsPercent = true;
+      }
+    } else {
+      const count = parseInt(mistakesVal);
+      if (!isNaN(count) && count >= 0 && count <= 50) {
+        taskSettings.mistakes = count;
+        taskSettings.mistakesAsPercent = false;
+      }
+    }
+  }
+
+  // Parse mistake type
+  const typeMap: Record<string, string> = { wrong: "answered_wrong", unanswered: "left_unanswered", "then-correct": "wrong_then_correct" };
+  if (mistakeTypeVal && typeMap[mistakeTypeVal]) {
+    taskSettings.mistakeType = typeMap[mistakeTypeVal];
+  }
+
+  // Parse bookwork
+  if (bookworkVal && ["high", "medium", "low"].includes(bookworkVal)) {
+    taskSettings.bookwork = bookworkVal;
+  }
+
+  await prisma.connectedAccount.update({
+    where: { id: accountId },
+    data: { settingsOverrides: { ...existing, taskSettings } },
+  });
+
+  const p = PLATFORMS[account.platform];
+  await i.editReply(`✅ Settings updated for **${p?.name ?? account.platform}**:\n${formatTaskSettings({ taskSettings }, account.platform)}`);
+}
+
+// ── Hub Schedules handler ──
+
+async function handleHubSchedules(i: ButtonInteraction) {
+  const user = await getUserByDiscord(i.user.id);
+  if (!user) return i.reply({ content: "Link your account first.", ephemeral: true });
+
+  const schedules = await prisma.schedule.findMany({
+    where: { userId: user.id },
+    include: { account: true },
+  });
+
+  if (!schedules.length) return i.reply({ content: "No schedules. Connect an account and set one up from the task detail view.", ephemeral: true });
+
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const totalSlots = 46;
+
+  const embed = new EmbedBuilder()
+    .setTitle(`🕐 Schedules (${schedules.length} of ${totalSlots})`)
+    .setColor(BRAND.color);
+
+  // Show each schedule as a card-like block
+  const desc = schedules.map((s) => {
+    const p = PLATFORMS[s.platform];
+    const acc = s.account;
+    const statusLabel = s.enabled ? "" : " (paused)";
+    const settings = s.settingsOverrides as Record<string, unknown> | null;
+    const isCustom = settings && Object.keys(settings).length > 0;
+
+    return (
+      `**${p?.badge ?? p?.emoji} ${acc?.nickname ?? "Account"}**\n` +
+      `**Schedule${statusLabel}**\n` +
+      `${s.task ?? "Homework due"}\n` +
+      `every ${days[s.dayOfWeek]} at ${s.timeOfDay}\n` +
+      `**Settings${isCustom ? " (custom)" : ""}**\n` +
+      formatTaskSettings(settings, s.platform)
+    );
+  }).join("\n\n─────────\n\n");
+
+  embed.setDescription(desc);
+
+  // Show controls for first schedule
+  const first = schedules[0];
+  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId(`sched_toggle_${first.id}`).setLabel(first.enabled ? "⏸️ Pause" : "▶️ Unpause").setStyle(first.enabled ? ButtonStyle.Secondary : ButtonStyle.Success),
+    new ButtonBuilder().setCustomId(`sched_edit_${first.id}`).setLabel("Edit").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(`sched_delete_${first.id}`).setLabel("Delete").setStyle(ButtonStyle.Danger).setEmoji("🗑️"),
+    new ButtonBuilder().setCustomId(`sched_more_${first.id}`).setLabel("...").setStyle(ButtonStyle.Secondary),
+  );
+
+  await i.reply({ embeds: [embed], components: [row], ephemeral: true });
 }
 
 async function handleQueueAccountSelect(i: StringSelectMenuInteraction) {
@@ -807,18 +1381,19 @@ async function handleQueueAccountSelect(i: StringSelectMenuInteraction) {
   if (!account) return i.reply({ content: "Account not found.", ephemeral: true });
 
   const p = PLATFORMS[account.platform];
-  const taskOptions = (p?.tasks ?? ["All"]).map((t) =>
-    new StringSelectMenuOptionBuilder().setLabel(t).setValue(`${accountId}::${t}`),
+  const tasks = p?.tasks ?? [{ key: "all", label: "All", emoji: "📁", description: "all tasks" }];
+  const taskOptions = tasks.map((t) =>
+    new StringSelectMenuOptionBuilder().setLabel(t.label).setValue(`${accountId}::${t.key}`).setDescription(t.description).setEmoji(t.emoji),
   );
 
   const row = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId("queue_pick_task")
-      .setPlaceholder("Pick a task...")
+      .setPlaceholder("Select a list")
       .addOptions(taskOptions),
   );
 
-  await i.update({ content: `**${p?.emoji} ${p?.name}** — Pick a task:`, components: [row] });
+  await i.update({ content: `**${p?.badge ?? p?.emoji} ${p?.name}** — Select a list:`, components: [row] });
 }
 
 async function handleQueuePickTask(i: StringSelectMenuInteraction) {
