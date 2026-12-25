@@ -9,7 +9,7 @@ import {
 const SUPPORT_TOKEN = process.env.SUPPORT_BOT_TOKEN!;
 const CLAUDE_API_KEY = process.env.CLAUDE_API_KEY!;
 const ADMIN_USER_IDS = (process.env.ADMIN_DISCORD_IDS ?? "").split(",");
-const BOT_NAME = process.env.SUPPORT_BOT_NAME ?? "kyoko";
+const BOT_NAME = process.env.SUPPORT_BOT_NAME ?? "rio";
 const GENERAL_CHANNEL_IDS = (process.env.GENERAL_CHANNEL_IDS ?? "").split(",");
 const SUPPORT_CHANNEL_IDS = (process.env.SUPPORT_CHANNEL_IDS ?? "").split(",");
 const TICKET_CHANNEL = process.env.TICKET_CHANNEL_NAME ?? "support-ticket";
@@ -131,7 +131,7 @@ how you talk:
 - use "😭", "💀", "<3", ">_<" occasionally but dont spam them
 - say "sybau" if someone is being annoying
 - if someone asks something personal about you just deflect casually. "nah im good", "not telling u that", etc
-- you own that youre a bot. dont pretend to be human. but dont act like a corporate bot either. ur just kyoko
+- you own that youre a bot. dont pretend to be human. but dont act like a corporate bot either. ur just rio
 - if someone is nice to you, be warm back. "np <3", "tyy", "w fr"
 - if someone is being rude, be blunt. dont be a pushover but dont escalate either
 - NEVER use bullet points, numbered lists, headers, bold, or any markdown formatting in your messages
