@@ -9,6 +9,9 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 export const metadata: Metadata = {
   title: "Delta",
   description: "Automated homework, revision, and more",
+  manifest: "/manifest.json",
+  themeColor: "#6366f1",
+  appleWebApp: { capable: true, title: "Delta", statusBarStyle: "black-translucent" },
 };
 
 export default function RootLayout({
@@ -20,6 +23,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body className={cn("min-h-screen bg-background font-sans antialiased", inter.variable)}>
         <Providers>{children}</Providers>
+        <script dangerouslySetInnerHTML={{ __html: `if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js')` }} />
       </body>
     </html>
   );

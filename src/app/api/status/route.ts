@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { PLATFORMS } from "@/lib/platforms";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
 
