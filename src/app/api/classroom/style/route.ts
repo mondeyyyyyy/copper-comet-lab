@@ -1,0 +1,38 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSession } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+import { analyzeStyle } from "@/lib/classroom";
+
+export async function GET() {
+  const session = await getSession();
+  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const profiles = await prisma.styleProfile.findMany({
+    where: { userId: session.user.id },
+    orderBy: { createdAt: "desc" },
+  });
+
+  return NextResponse.json(profiles);
+}
+
+export async function POST(req: NextRequest) {
+  const session = await getSession();
+  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const { text, source } = await req.json();
+  if (!text || text.length < 100) {
+    return NextResponse.json({ error: "Need at least 100 characters to analyze style" }, { status: 400 });
+  }
+
+  const styleData = await analyzeStyle(text);
+
+  const profile = await prisma.styleProfile.create({
+    data: {
+      userId: session.user.id,
+      source: source === "pasted" ? "PASTED" : "SUBMISSION",
+      data: styleData as Record<string, string | number | boolean | string[]>,
+    },
+  });
+
+  return NextResponse.json(profile, { status: 201 });
+}
