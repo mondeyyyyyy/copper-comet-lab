@@ -104,7 +104,7 @@ const commands = [
   new SlashCommandBuilder().setName("referral").setDescription("Get your referral code"),
   new SlashCommandBuilder().setName("history").setDescription("View your job history").addIntegerOption((o) => o.setName("days").setDescription("How many days back (default 7)").setRequired(false)),
   new SlashCommandBuilder().setName("setup").setDescription("Set up the Delta channels in this server (admin only)"),
-  new SlashCommandBuilder().setName("admin").setDescription("Admin commands").addSubcommand((s) => s.setName("stats").setDescription("Platform stats")).addSubcommand((s) => s.setName("capacity").setDescription("SenAI capacity")).addSubcommand((s) => s.setName("codes").setDescription("Generate access codes").addStringOption((o) => o.setName("tier").setDescription("BASIC or PRO").setRequired(true)).addIntegerOption((o) => o.setName("days").setDescription("Duration in days").setRequired(true)).addIntegerOption((o) => o.setName("count").setDescription("Number of codes").setRequired(false))),
+  new SlashCommandBuilder().setName("admin").setDescription("Admin commands").addSubcommand((s) => s.setName("stats").setDescription("Platform stats")).addSubcommand((s) => s.setName("capacity").setDescription("Platform capacity")).addSubcommand((s) => s.setName("codes").setDescription("Generate access codes").addStringOption((o) => o.setName("tier").setDescription("BASIC or PRO").setRequired(true)).addIntegerOption((o) => o.setName("days").setDescription("Duration in days").setRequired(true)).addIntegerOption((o) => o.setName("count").setDescription("Number of codes").setRequired(false))),
 ];
 
 // ── Slash Command Handlers ──
@@ -540,7 +540,7 @@ async function handleAdmin(i: ChatInputCommandInteraction) {
     const pct = ((todayJobs / dailyLimit) * 100).toFixed(0);
 
     const embed = new EmbedBuilder()
-      .setTitle("📊 SenAI Capacity")
+      .setTitle("📊 Platform Capacity")
       .setColor(todayJobs >= 45 ? 0xff0000 : todayJobs >= 35 ? 0xffaa00 : 0x00ff00)
       .addFields(
         { name: "Today's Jobs", value: `${todayJobs} / ${dailyLimit}`, inline: true },
@@ -568,7 +568,7 @@ async function handleAdmin(i: ChatInputCommandInteraction) {
 }
 
 // ══════════════════════════════════════════════════════════
-// CHANNEL-BASED QUEUE SYSTEM (SenAI-style)
+// CHANNEL-BASED QUEUE SYSTEM
 // ══════════════════════════════════════════════════════════
 
 async function handleSetup(i: ChatInputCommandInteraction) {
@@ -1306,7 +1306,7 @@ export async function sendCapacityAlert(channelId: string, usage: { jobs: number
   const embed = new EmbedBuilder()
     .setTitle("⚠️ Capacity Alert")
     .setColor(0xff0000)
-    .setDescription(`SenAI daily jobs: **${usage.jobs}/${usage.limit}** (${progressBar(Math.round((usage.jobs / usage.limit) * 100))})\nConsider buying more capacity.`)
+    .setDescription(`Daily jobs: **${usage.jobs}/${usage.limit}** (${progressBar(Math.round((usage.jobs / usage.limit) * 100))})\nConsider buying more capacity.`)
     .setTimestamp();
 
   await (channel as { send: (opts: unknown) => Promise<void> }).send({ embeds: [embed] });

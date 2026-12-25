@@ -70,6 +70,6 @@ app.post("/reconnect", async (_req, res) => {
 
 const PORT = parseInt(process.env.BRIDGE_PORT ?? "3001", 10);
 app.listen(PORT, "127.0.0.1", () => {
-  console.log(`SenAI bridge listening on 127.0.0.1:${PORT}`);
+  console.log(`Platform bridge listening on 127.0.0.1:${PORT}`);
   ensureClient().then(() => console.log("MCP client connected")).catch(console.error);
 });
