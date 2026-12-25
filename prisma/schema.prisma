@@ -163,6 +163,9 @@ model AccessCode {
   type         CodeType  @default(STANDARD)
   durationDays Int
   creditAmount Int?
+  maxUses      Int       @default(1)
+  uses         Int       @default(0)
+  createdBy    String
   redeemedAt   DateTime?
   redeemedById String?
   createdAt    DateTime  @default(now())
