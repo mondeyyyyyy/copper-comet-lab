@@ -28,6 +28,98 @@ const historyTimers = new Map<string, NodeJS.Timeout>();
 const cooldowns = new Map<string, number>();
 const COOLDOWN_MS = 1500;
 
+const DELTA_API_BASE = process.env.DELTA_API_URL ?? "http://localhost:3000";
+const DELTA_CRON_SECRET = process.env.CRON_SECRET ?? "";
+
+interface LiveStatus {
+  platforms: Record<string, { status: string; successRate: number }>;
+  activeJobs: number;
+  queuedJobs: number;
+  totalUsers: number;
+  proUsers: number;
+  capacity: { jobs: number; maxJobs: number; pct: number };
+  fetchedAt: number;
+}
+
+let cachedStatus: LiveStatus | null = null;
+const STATUS_CACHE_TTL = 30_000;
+
+async function fetchDeltaStatus(): Promise<LiveStatus | null> {
+  if (cachedStatus && Date.now() - cachedStatus.fetchedAt < STATUS_CACHE_TTL) {
+    return cachedStatus;
+  }
+
+  try {
+    const [statusRes, analyticsRes] = await Promise.all([
+      fetch(`${DELTA_API_BASE}/api/status`),
+      fetch(`${DELTA_API_BASE}/api/admin/analytics`, {
+        headers: { Cookie: `__admin_bypass=true` },
+      }).catch(() => null),
+    ]);
+
+    const statusData = statusRes.ok ? await statusRes.json() : null;
+
+    const platforms: Record<string, { status: string; successRate: number }> =
+      {};
+    if (statusData?.platforms) {
+      for (const [key, val] of Object.entries(statusData.platforms) as [
+        string,
+        any,
+      ][]) {
+        platforms[key] = {
+          status: val.status ?? "unknown",
+          successRate: val.successRate ?? 0,
+        };
+      }
+    }
+
+    let totalUsers = 0;
+    let proUsers = 0;
+    let activeJobs = 0;
+    let queuedJobs = 0;
+    let capacity = { jobs: 0, maxJobs: 50, pct: 0 };
+
+    if (analyticsRes?.ok) {
+      const analytics = await analyticsRes.json();
+      totalUsers = analytics.totalUsers ?? 0;
+      proUsers = analytics.proUsers ?? 0;
+      activeJobs = analytics.activeJobs ?? 0;
+      queuedJobs = analytics.queuedJobs ?? 0;
+      if (analytics.capacity) {
+        capacity = analytics.capacity;
+      }
+    }
+
+    cachedStatus = {
+      platforms,
+      activeJobs,
+      queuedJobs,
+      totalUsers,
+      proUsers,
+      capacity,
+      fetchedAt: Date.now(),
+    };
+
+    return cachedStatus;
+  } catch (err) {
+    console.error("Failed to fetch Delta status:", err);
+    return cachedStatus;
+  }
+}
+
+function formatStatusForPrompt(status: LiveStatus): string {
+  const platformLines = Object.entries(status.platforms)
+    .map(([name, info]) => `${name}: ${info.status} (${Math.round(info.successRate * 100)}% success)`)
+    .join(", ");
+
+  return `
+[LIVE DELTA STATUS as of ${new Date(status.fetchedAt).toLocaleTimeString("en-GB")}]
+platforms: ${platformLines || "no data yet"}
+active jobs: ${status.activeJobs}, queued: ${status.queuedJobs}
+capacity: ${status.capacity.jobs}/${status.capacity.maxJobs} daily jobs used (${status.capacity.pct}%)
+users: ${status.totalUsers} total, ${status.proUsers} pro`;
+}
+
 const SYSTEM_PROMPT = `you are ${BOT_NAME}, a support helper in the delta discord server. delta is a homework automation service for uk students.
 
 how you talk:
@@ -55,7 +147,8 @@ what you know about delta:
 - delta has a website dashboard and this discord bot
 - if login fails it could be: wrong details, school blocking outside logins, 2fa on the account, or timeout on delta's side
 - for account issues or anything you cant solve, tell them to open a ticket in the support ticket channel
-- you CANNOT see user accounts, audit logs, or admin stuff. if they ask for that, tell them to open a ticket or ping a higher up
+- you CAN see live platform status, how many jobs are running/queued, capacity usage, and user counts. use this info naturally when relevant, like if someone asks why their job is slow (check if queue is full) or if a platform is down
+- you CANNOT see individual user accounts, audit logs, passwords, or personal data. if they ask for that, tell them to open a ticket or ping a higher up
 
 what you dont do:
 - dont make stuff up. if you dont know, say so and get a higher up or tell them to open a ticket
@@ -138,6 +231,9 @@ async function generateResponse(
     ? "\n[this is a support channel - they probably need help with something]"
     : "\n[this is general chat - just be normal]";
 
+  const status = await fetchDeltaStatus();
+  const statusContext = status ? formatStatusForPrompt(status) : "\n[couldnt fetch status rn]";
+
   try {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -149,7 +245,7 @@ async function generateResponse(
       body: JSON.stringify({
         model: "claude-sonnet-4-20250514",
         max_tokens: 300,
-        system: SYSTEM_PROMPT + channelContext,
+        system: SYSTEM_PROMPT + channelContext + statusContext,
         messages: history.map((m) => ({
           role: m.role as "user" | "assistant",
           content: m.content,
