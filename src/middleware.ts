@@ -5,7 +5,8 @@ export default withAuth(
   function middleware(req) {
     const { pathname } = req.nextUrl;
 
-    if (pathname === "/" || pathname === "/login" || pathname === "/register") {
+    const publicPages = ["/", "/login", "/register", "/redeem", "/expired", "/status"];
+    if (publicPages.includes(pathname) || pathname.startsWith("/papers")) {
       return NextResponse.next();
     }
 
@@ -41,12 +42,16 @@ export default withAuth(
           pathname === "/" ||
           pathname === "/login" ||
           pathname === "/register" ||
+          pathname === "/redeem" ||
+          pathname === "/expired" ||
+          pathname.startsWith("/status") ||
+          pathname.startsWith("/papers") ||
           pathname.startsWith("/api/auth") ||
           pathname.startsWith("/api/status") ||
           pathname.startsWith("/api/waitlist") ||
           pathname.startsWith("/api/cron") ||
           pathname.startsWith("/api/calendar/ical") ||
-          pathname.startsWith("/status")
+          pathname.startsWith("/api/changelog")
         ) {
           return true;
         }
@@ -57,5 +62,5 @@ export default withAuth(
 );
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/auth|api/status|api/waitlist|api/cron|api/calendar/ical).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.json|sw.js|api/auth|api/status|api/waitlist|api/cron|api/calendar/ical|api/changelog).*)"],
 };

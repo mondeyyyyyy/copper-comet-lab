@@ -3,8 +3,9 @@ import { prisma } from "@/lib/db";
 import { eventBus } from "@/lib/events";
 
 export async function POST(req: NextRequest) {
-  const secret = req.headers.get("x-cron-secret");
-  if (secret !== process.env.CRON_SECRET) {
+  const cronSecret = process.env.CRON_SECRET;
+  const authHeader = req.headers.get("authorization") || req.headers.get("x-cron-secret");
+  if (cronSecret && authHeader !== `Bearer ${cronSecret}` && authHeader !== cronSecret) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
