@@ -846,14 +846,11 @@ async function handleSetup(i: ChatInputCommandInteraction) {
   const queueRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder().setCustomId("panel_join_queue").setLabel("Join Queue").setStyle(ButtonStyle.Primary).setEmoji("→"),
     new ButtonBuilder().setCustomId("panel_my_hub").setLabel("My Hub").setStyle(ButtonStyle.Secondary).setEmoji("✏️"),
-  );
-
-  const queueRow2 = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder().setCustomId("panel_revise").setLabel("Revise").setStyle(ButtonStyle.Secondary).setEmoji("🎓"),
-    new ButtonBuilder().setCustomId("panel_more").setLabel("...").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("panel_more").setLabel("···").setStyle(ButtonStyle.Secondary),
   );
 
-  await queueChannel.send({ embeds: [queueEmbed, infoEmbed], components: [queueRow, queueRow2] });
+  await queueChannel.send({ embeds: [queueEmbed, infoEmbed], components: [queueRow] });
 
   // Follow-up message like SenAI
   const reviewChannel = guild.channels.cache.find((c) => "name" in c && (c as { name: string }).name.includes("reviews"));
@@ -891,53 +888,66 @@ async function handleJoinQueue(i: ButtonInteraction) {
     orderBy: { lastUsedAt: "desc" },
   });
 
-  const jobCounts = await prisma.job.groupBy({
-    by: ["accountId"],
-    where: { userId: user.id },
-    _count: { id: true },
-  });
-  const countMap = new Map(jobCounts.map((j) => [j.accountId, j._count.id]));
-
   const embed = new EmbedBuilder()
     .setTitle("→] Join Queue")
-    .setDescription("Pick an account")
+    .setDescription("> Pick one account or more")
     .setColor(BRAND.color);
 
   const rows: ActionRowBuilder<ButtonBuilder | StringSelectMenuBuilder>[] = [];
 
-  // Row 1: New Login (green) + Bookmarklet Login + ...
+  // Row 1: New Login (primary blue) + Bookmarklet Login + ...
   rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder().setCustomId("jq_new_login").setLabel("New Login").setStyle(ButtonStyle.Success).setEmoji("⊕"),
+    new ButtonBuilder().setCustomId("jq_new_login").setLabel("New Login").setStyle(ButtonStyle.Primary).setEmoji("⊕"),
     new ButtonBuilder().setCustomId("jq_bookmarklet").setLabel("Bookmarklet Login").setStyle(ButtonStyle.Secondary).setEmoji("📂"),
-    new ButtonBuilder().setCustomId("jq_more").setLabel("...").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("jq_more").setLabel("···").setStyle(ButtonStyle.Secondary),
   ));
 
-  // Row 2: Recent accounts dropdown (if any exist)
   if (accounts.length > 0) {
-    const recentOptions = accounts.slice(0, 25).map((a) => {
+    // Row 2: Recent accounts dropdown (last 3 used)
+    const recentAccounts = accounts.filter((a) => a.lastUsedAt).slice(0, 25);
+    if (recentAccounts.length > 0) {
+      const recentOptions = recentAccounts.map((a) => {
+        const p = PLATFORMS[a.platform];
+        return new StringSelectMenuOptionBuilder()
+          .setLabel(`${a.nickname ?? p?.name ?? a.platform}`)
+          .setValue(a.id)
+          .setDescription(`${p?.name ?? a.platform}`)
+          .setEmoji(p?.emoji ?? "📦");
+      });
+
+      rows.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId("jq_recent")
+          .setPlaceholder("🕐 Recent")
+          .addOptions(recentOptions),
+      ));
+    }
+
+    // Row 3: Full account selector (multi-select)
+    const allOptions = accounts.slice(0, 25).map((a) => {
       const p = PLATFORMS[a.platform];
-      const uses = countMap.get(a.id) ?? 0;
-      const lastUsed = a.lastUsedAt ? `${Math.floor((Date.now() - a.lastUsedAt.getTime()) / 86400000)} days ago` : "never";
       return new StringSelectMenuOptionBuilder()
-        .setLabel(`${a.nickname ?? a.encryptedUsername.slice(0, 8)} — ${p?.name ?? a.platform} ${lastUsed}`)
+        .setLabel(`${a.nickname ?? p?.name ?? a.platform}`)
         .setValue(a.id)
-        .setDescription(`Used ${uses} time${uses !== 1 ? "s" : ""}`)
+        .setDescription(`${p?.name ?? a.platform}`)
         .setEmoji(p?.emoji ?? "📦");
     });
 
     rows.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
       new StringSelectMenuBuilder()
         .setCustomId("jq_select_account")
-        .setPlaceholder("Select an account")
-        .addOptions(recentOptions),
+        .setPlaceholder("Select accounts")
+        .setMinValues(1)
+        .setMaxValues(Math.min(allOptions.length, 25))
+        .addOptions(allOptions),
     ));
   }
 
-  // Row 3: Page indicator
+  // Row 4: Page indicator
+  const totalPages = Math.max(1, Math.ceil(accounts.length / 25));
   rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder().setCustomId("jq_page_prev").setLabel("<").setStyle(ButtonStyle.Secondary).setDisabled(true),
-    new ButtonBuilder().setCustomId("jq_search").setLabel("🔍").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("jq_page_indicator").setLabel(`1 of ${Math.max(1, Math.ceil(accounts.length / 25))}`).setStyle(ButtonStyle.Secondary).setDisabled(true),
+    new ButtonBuilder().setCustomId("jq_search").setLabel(`🔍 1 of ${totalPages}`).setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId("jq_page_next").setLabel(">").setStyle(ButtonStyle.Secondary).setDisabled(accounts.length <= 25),
   ));
 
@@ -1157,7 +1167,6 @@ async function handleHubAccounts(i: ButtonInteraction) {
 async function handleHubPlatformSelect(i: StringSelectMenuInteraction) {
   const platform = i.values[0];
   if (platform === "__add__") {
-    // Redirect to new login
     return handleNewLogin(i as unknown as ButtonInteraction);
   }
 
@@ -1169,149 +1178,262 @@ async function handleHubPlatformSelect(i: StringSelectMenuInteraction) {
 
   if (!accounts.length) return i.update({ content: `No accounts for ${p?.name ?? platform}.`, embeds: [], components: [] });
 
+  // Show the account with platform dropdown + account dropdown (matching SenAI layout)
   const account = accounts[0];
+  await showAccountDetail(i, user, account, platform);
+}
+
+async function showAccountDetail(i: StringSelectMenuInteraction | ButtonInteraction, user: { id: string }, account: { id: string; platform: string; nickname: string | null; settingsOverrides: unknown }, platform: string) {
+  const p = PLATFORMS[platform];
   const settings = account.settingsOverrides as Record<string, unknown> | null;
   const isCustom = settings && Object.keys(settings).length > 0;
 
-  const embed = new EmbedBuilder()
-    .setTitle(`${p?.badge ?? p?.emoji} ${p?.name}`)
-    .setColor(BRAND.color)
-    .setDescription(
-      `**${account.nickname ?? "Account"}**\n\n` +
-      `**Settings${isCustom ? " (custom)" : ""}**\n` +
-      formatTaskSettings(settings, platform)
-    );
+  // Get all platforms the user has accounts on (for the platform dropdown)
+  const allAccounts = await prisma.connectedAccount.findMany({ where: { userId: user.id }, orderBy: { platform: "asc" } });
+  const platformsWithAccounts = [...new Set(allAccounts.map((a) => a.platform))];
+  const accountsOnPlatform = allAccounts.filter((a) => a.platform === platform);
 
-  const row1 = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder().setCustomId(`acc_edit_settings_${account.id}`).setLabel("Edit").setStyle(ButtonStyle.Secondary),
+  const embed = new EmbedBuilder()
+    .setTitle(`👤 Accounts (${allAccounts.length})`)
+    .setColor(BRAND.color);
+
+  const rows: ActionRowBuilder<StringSelectMenuBuilder | ButtonBuilder>[] = [];
+
+  // Row 1: Platform dropdown
+  const platformOptions = platformsWithAccounts.map((key) => {
+    const pd = PLATFORMS[key];
+    const opt = new StringSelectMenuOptionBuilder()
+      .setLabel(pd?.name ?? key)
+      .setValue(key)
+      .setEmoji(pd?.badge ? { name: pd.badge } : pd?.emoji ?? "📦");
+    if (key === platform) opt.setDefault(true);
+    return opt;
+  });
+  platformOptions.push(
+    new StringSelectMenuOptionBuilder().setLabel("Add Account").setValue("__add__").setEmoji("⊕").setDescription("Connect a new platform account"),
   );
 
-  const row2 = new ActionRowBuilder<ButtonBuilder>().addComponents(
+  rows.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId("hub_select_platform")
+      .setPlaceholder(`${p?.badge ?? p?.emoji} ${p?.name}`)
+      .addOptions(platformOptions),
+  ));
+
+  // Row 2: Account dropdown (if multiple accounts on this platform)
+  if (accountsOnPlatform.length > 0) {
+    const accountOptions = accountsOnPlatform.map((a) => {
+      const opt = new StringSelectMenuOptionBuilder()
+        .setLabel(a.nickname ?? "Account")
+        .setValue(`${platform}::${a.id}`)
+        .setEmoji(p?.badge ? { name: p.badge } : p?.emoji ?? "📦");
+      if (a.id === account.id) opt.setDefault(true);
+      return opt;
+    });
+
+    rows.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+      new StringSelectMenuBuilder()
+        .setCustomId("hub_select_account")
+        .setPlaceholder(`${p?.badge ?? p?.emoji} ${account.nickname ?? "Account"}`)
+        .addOptions(accountOptions),
+    ));
+  }
+
+  // Settings display
+  embed.setDescription(
+    `**Settings${isCustom ? " (custom)" : ""}**\n` +
+    formatTaskSettings(settings, platform)
+  );
+
+  // Row 3: Edit button for settings
+  rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId(`acc_edit_settings_${account.id}`).setLabel("Edit").setStyle(ButtonStyle.Secondary).setEmoji("✏️"),
+  ));
+
+  // Row 4: Edit Nickname + Delete + ...
+  rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder().setCustomId(`acc_edit_nickname_${account.id}`).setLabel("Edit Nickname").setStyle(ButtonStyle.Secondary).setEmoji("✏️"),
     new ButtonBuilder().setCustomId(`acc_delete_${account.id}`).setLabel("Delete").setStyle(ButtonStyle.Danger).setEmoji("🗑️"),
-    new ButtonBuilder().setCustomId(`acc_more_${account.id}`).setLabel("...").setStyle(ButtonStyle.Secondary),
-  );
+    new ButtonBuilder().setCustomId(`acc_more_${account.id}`).setLabel("···").setStyle(ButtonStyle.Secondary),
+  ));
 
-  await i.update({ content: "", embeds: [embed], components: [row1, row2] });
+  if ("update" in i && typeof i.update === "function") {
+    await i.update({ content: "", embeds: [embed], components: rows });
+  } else {
+    await i.reply({ embeds: [embed], components: rows, ephemeral: true });
+  }
 }
 
 // ── Account Settings Modal ──
 
 async function handleAccountSettingsEdit(i: ButtonInteraction, accountId: string) {
-  const modal = new ModalBuilder()
-    .setCustomId(`settings_modal_${accountId}`)
-    .setTitle("Account Settings");
-
-  const timeInput = new TextInputBuilder()
-    .setCustomId("settings_time")
-    .setLabel("Time (preset or custom seconds)")
-    .setStyle(TextInputStyle.Short)
-    .setPlaceholder("22s-35s, instant, quick, normal, slow, 10min, 30min, 1h, or 120 for custom")
-    .setRequired(false);
-
-  const mistakesInput = new TextInputBuilder()
-    .setCustomId("settings_mistakes")
-    .setLabel("Mistakes (0-12 or 2%-25%)")
-    .setStyle(TextInputStyle.Short)
-    .setPlaceholder("0 for none, 3 for 3 wrong, 10% for percentage")
-    .setRequired(false);
-
-  const mistakeTypeInput = new TextInputBuilder()
-    .setCustomId("settings_mistake_type")
-    .setLabel("Each mistake is (wrong/unanswered/then-correct)")
-    .setStyle(TextInputStyle.Short)
-    .setPlaceholder("wrong, unanswered, or then-correct")
-    .setRequired(false);
-
-  const bookworkInput = new TextInputBuilder()
-    .setCustomId("settings_bookwork")
-    .setLabel("Bookwork check (high/medium/low)")
-    .setStyle(TextInputStyle.Short)
-    .setPlaceholder("high, medium, or low")
-    .setRequired(false);
-
-  const resetInput = new TextInputBuilder()
-    .setCustomId("settings_reset")
-    .setLabel("Reset to defaults? (yes/no)")
-    .setStyle(TextInputStyle.Short)
-    .setPlaceholder("yes to reset, leave blank to keep")
-    .setRequired(false);
-
-  modal.addComponents(
-    new ActionRowBuilder<TextInputBuilder>().addComponents(timeInput),
-    new ActionRowBuilder<TextInputBuilder>().addComponents(mistakesInput),
-    new ActionRowBuilder<TextInputBuilder>().addComponents(mistakeTypeInput),
-    new ActionRowBuilder<TextInputBuilder>().addComponents(bookworkInput),
-    new ActionRowBuilder<TextInputBuilder>().addComponents(resetInput),
-  );
-
-  await i.showModal(modal);
-}
-
-async function handleSettingsModal(i: ModalSubmitInteraction, accountId: string) {
-  await i.deferReply({ ephemeral: true });
-
   const user = await getUserByDiscord(i.user.id);
-  if (!user) return i.editReply("Link your account first.");
+  if (!user) return i.reply({ content: "Link your account first.", ephemeral: true });
 
   const account = await prisma.connectedAccount.findFirst({ where: { id: accountId, userId: user.id } });
-  if (!account) return i.editReply("Account not found.");
+  if (!account) return i.reply({ content: "Account not found.", ephemeral: true });
 
-  const resetVal = i.fields.getTextInputValue("settings_reset").toLowerCase().trim();
-  if (resetVal === "yes" || resetVal === "y") {
-    await prisma.connectedAccount.update({ where: { id: accountId }, data: { settingsOverrides: null } });
-    return i.editReply("✅ Settings reset to defaults.");
+  const p = PLATFORMS[account.platform];
+  const settings = (account.settingsOverrides as Record<string, unknown>) ?? {};
+  const ts = (settings.taskSettings as Record<string, unknown>) ?? {};
+  const currentTime = (ts.time as string) ?? "22s-35s";
+  const currentMistakes = (ts.mistakes as number) ?? 0;
+  const currentBookwork = (ts.bookwork as string) ?? "low";
+
+  const embed = new EmbedBuilder()
+    .setTitle(`⚙️ ${p?.name ?? account.platform} Settings`)
+    .setColor(BRAND.color)
+    .setDescription(
+      `**Current settings:**\n${formatTaskSettings(settings, account.platform)}\n\n` +
+      "Use the dropdowns below to change settings."
+    );
+
+  const rows: ActionRowBuilder<StringSelectMenuBuilder | ButtonBuilder>[] = [];
+
+  // Time per question dropdown
+  const timeOptions = [
+    { label: "22s to 35s (default)", value: "22s-35s", description: "Realistic time per question" },
+    { label: "⚠ Instant (0s) — RISKY", value: "instant", description: "No wait — may trigger detection" },
+    { label: "⚠ Quick (10s-35s) — RISKY", value: "quick", description: "Fast — may trigger detection" },
+    { label: "Normal (30s-1m40s)", value: "normal", description: "Average student pace" },
+    { label: "Slow (1m-3m20s)", value: "slow", description: "Taking your time" },
+    { label: "10 minutes", value: "10min", description: "Total ~10 min" },
+    { label: "15 minutes", value: "15min", description: "Total ~15 min" },
+    { label: "20 minutes", value: "20min", description: "Total ~20 min" },
+    { label: "30 minutes", value: "30min", description: "Total ~30 min" },
+    { label: "45 minutes", value: "45min", description: "Total ~45 min" },
+    { label: "1 hour", value: "1h", description: "Total ~1 hour" },
+    { label: "Custom time...", value: "custom", description: "Enter your own time in seconds" },
+  ].map((o) => {
+    const opt = new StringSelectMenuOptionBuilder().setLabel(o.label).setValue(`${accountId}::time::${o.value}`).setDescription(o.description);
+    if (o.value === currentTime) opt.setDefault(true);
+    return opt;
+  });
+
+  rows.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId("settings_dropdown")
+      .setPlaceholder(`🕐 Time: ${currentTime}`)
+      .addOptions(timeOptions),
+  ));
+
+  // Mistakes dropdown
+  const mistakeOptions = [
+    { label: "No mistakes", value: "0", description: "100% correct answers" },
+    { label: "1 wrong", value: "1", description: "1 incorrect answer" },
+    { label: "2 wrong", value: "2", description: "2 incorrect answers" },
+    { label: "3 wrong", value: "3", description: "3 incorrect answers" },
+    { label: "5 wrong", value: "5", description: "5 incorrect answers" },
+    { label: "About 5%", value: "5%", description: "~5% of answers wrong" },
+    { label: "About 10%", value: "10%", description: "~10% of answers wrong" },
+    { label: "About 15%", value: "15%", description: "~15% of answers wrong" },
+    { label: "About 20%", value: "20%", description: "~20% of answers wrong" },
+    { label: "About 25%", value: "25%", description: "~25% of answers wrong" },
+  ].map((o) => {
+    const opt = new StringSelectMenuOptionBuilder().setLabel(o.label).setValue(`${accountId}::mistakes::${o.value}`).setDescription(o.description);
+    if (o.value === String(currentMistakes)) opt.setDefault(true);
+    return opt;
+  });
+
+  rows.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId("settings_mistakes_dropdown")
+      .setPlaceholder(`📊 Mistakes: ${currentMistakes === 0 ? "none" : currentMistakes}`)
+      .addOptions(mistakeOptions),
+  ));
+
+  // Each mistake is dropdown
+  const currentMistakeType = (ts.mistakeType as string) ?? "left_unanswered";
+  const mistakeTypeOptions = [
+    { label: "Left unanswered", value: "left_unanswered", description: "Question skipped entirely", emoji: "⊖" },
+    { label: "Answered wrong", value: "answered_wrong", description: "Wrong answer submitted", emoji: "✕" },
+    { label: "Wrong then correct", value: "wrong_then_correct", description: "Wrong first, then corrected", emoji: "↻" },
+  ].map((o) => {
+    const opt = new StringSelectMenuOptionBuilder().setLabel(o.label).setValue(`${accountId}::mistakeType::${o.value}`).setDescription(o.description).setEmoji(o.emoji);
+    if (o.value === currentMistakeType) opt.setDefault(true);
+    return opt;
+  });
+
+  rows.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId("settings_mistake_type_dropdown")
+      .setPlaceholder(`⊖ Each mistake is: ${currentMistakeType.replace(/_/g, " ")}`)
+      .addOptions(mistakeTypeOptions),
+  ));
+
+  // Bookwork dropdown (only for platforms that have it)
+  if (p?.hasBookwork) {
+    const bookworkOptions = [
+      { label: "Every check right", value: "high", description: "Always get bookwork checks correct" },
+      { label: "About half right", value: "medium", description: "Get roughly half correct" },
+      { label: "Every check wrong", value: "low", description: "Always get bookwork checks wrong" },
+    ].map((o) => {
+      const opt = new StringSelectMenuOptionBuilder().setLabel(o.label).setValue(`${accountId}::bookwork::${o.value}`).setDescription(o.description);
+      if (o.value === currentBookwork) opt.setDefault(true);
+      return opt;
+    });
+
+    rows.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+      new StringSelectMenuBuilder()
+        .setCustomId("settings_bookwork_dropdown")
+        .setPlaceholder(`📊 Bookwork: ${currentBookwork}`)
+        .addOptions(bookworkOptions),
+    ));
   }
 
-  const timeVal = i.fields.getTextInputValue("settings_time").trim().toLowerCase();
-  const mistakesVal = i.fields.getTextInputValue("settings_mistakes").trim();
-  const mistakeTypeVal = i.fields.getTextInputValue("settings_mistake_type").trim().toLowerCase();
-  const bookworkVal = i.fields.getTextInputValue("settings_bookwork").trim().toLowerCase();
+  // Reset button
+  rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId(`acc_reset_settings_${accountId}`).setLabel("Reset to defaults").setStyle(ButtonStyle.Danger),
+    new ButtonBuilder().setCustomId(`acc_back_${accountId}`).setLabel("Back").setStyle(ButtonStyle.Secondary),
+  ));
+
+  await i.reply({ embeds: [embed], components: rows, ephemeral: true });
+}
+
+async function handleSettingsDropdown(i: StringSelectMenuInteraction) {
+  const [accountId, settingType, value] = i.values[0].split("::");
+
+  const user = await getUserByDiscord(i.user.id);
+  if (!user) return i.reply({ content: "Link your account first.", ephemeral: true });
+
+  const account = await prisma.connectedAccount.findFirst({ where: { id: accountId, userId: user.id } });
+  if (!account) return i.reply({ content: "Account not found.", ephemeral: true });
+
+  // Custom time — open a modal to enter seconds
+  if (settingType === "time" && value === "custom") {
+    const modal = new ModalBuilder()
+      .setCustomId(`custom_time_modal_${accountId}`)
+      .setTitle("Custom Time");
+
+    const timeInput = new TextInputBuilder()
+      .setCustomId("custom_seconds")
+      .setLabel("Time in seconds (e.g. 120 for 2 minutes)")
+      .setStyle(TextInputStyle.Short)
+      .setPlaceholder("Enter seconds (0-10800)")
+      .setRequired(true);
+
+    modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(timeInput));
+    return i.showModal(modal);
+  }
 
   const existing = (account.settingsOverrides as Record<string, unknown>) ?? {};
   const taskSettings: Record<string, unknown> = { ...(existing.taskSettings as Record<string, unknown> ?? {}) };
 
-  // Parse time
-  const validPresets = ["22s-35s", "instant", "quick", "normal", "slow", "10min", "15min", "20min", "25min", "30min", "35min", "40min", "45min", "50min", "1h", "1h15", "1h30", "2h", "3h"];
-  if (timeVal) {
-    if (validPresets.includes(timeVal)) {
-      taskSettings.time = timeVal;
-      delete taskSettings.customTimeSeconds;
+  if (settingType === "time") {
+    taskSettings.time = value;
+    delete taskSettings.customTimeSeconds;
+  } else if (settingType === "mistakes") {
+    if (value.endsWith("%")) {
+      taskSettings.mistakes = parseInt(value);
+      taskSettings.mistakesAsPercent = true;
     } else {
-      const customSeconds = parseInt(timeVal);
-      if (!isNaN(customSeconds) && customSeconds >= 0 && customSeconds <= 10800) {
-        taskSettings.time = "custom";
-        taskSettings.customTimeSeconds = customSeconds;
-      }
+      taskSettings.mistakes = parseInt(value);
+      taskSettings.mistakesAsPercent = false;
     }
-  }
-
-  // Parse mistakes
-  if (mistakesVal) {
-    if (mistakesVal.endsWith("%")) {
-      const pct = parseInt(mistakesVal);
-      if (!isNaN(pct) && pct >= 0 && pct <= 100) {
-        taskSettings.mistakes = pct;
-        taskSettings.mistakesAsPercent = true;
-      }
-    } else {
-      const count = parseInt(mistakesVal);
-      if (!isNaN(count) && count >= 0 && count <= 50) {
-        taskSettings.mistakes = count;
-        taskSettings.mistakesAsPercent = false;
-      }
-    }
-  }
-
-  // Parse mistake type
-  const typeMap: Record<string, string> = { wrong: "answered_wrong", unanswered: "left_unanswered", "then-correct": "wrong_then_correct" };
-  if (mistakeTypeVal && typeMap[mistakeTypeVal]) {
-    taskSettings.mistakeType = typeMap[mistakeTypeVal];
-  }
-
-  // Parse bookwork
-  if (bookworkVal && ["high", "medium", "low"].includes(bookworkVal)) {
-    taskSettings.bookwork = bookworkVal;
+  } else if (settingType === "mistakeType") {
+    taskSettings.mistakeType = value;
+  } else if (settingType === "bookwork") {
+    taskSettings.bookwork = value;
   }
 
   await prisma.connectedAccount.update({
@@ -1320,7 +1442,59 @@ async function handleSettingsModal(i: ModalSubmitInteraction, accountId: string)
   });
 
   const p = PLATFORMS[account.platform];
-  await i.editReply(`✅ Settings updated for **${p?.name ?? account.platform}**:\n${formatTaskSettings({ taskSettings }, account.platform)}`);
+  await i.reply({ content: `✅ **${p?.name}** ${settingType} updated to **${value}**`, ephemeral: true });
+}
+
+async function handleCustomTimeModal(i: ModalSubmitInteraction, accountId: string) {
+  await i.deferReply({ ephemeral: true });
+
+  const user = await getUserByDiscord(i.user.id);
+  if (!user) return i.editReply("Link your account first.");
+
+  const account = await prisma.connectedAccount.findFirst({ where: { id: accountId, userId: user.id } });
+  if (!account) return i.editReply("Account not found.");
+
+  const secondsStr = i.fields.getTextInputValue("custom_seconds").trim();
+  const seconds = parseInt(secondsStr);
+  if (isNaN(seconds) || seconds < 0 || seconds > 10800) return i.editReply("Invalid time. Enter 0-10800 seconds.");
+
+  const existing = (account.settingsOverrides as Record<string, unknown>) ?? {};
+  const taskSettings: Record<string, unknown> = { ...(existing.taskSettings as Record<string, unknown> ?? {}) };
+  taskSettings.time = "custom";
+  taskSettings.customTimeSeconds = seconds;
+
+  await prisma.connectedAccount.update({
+    where: { id: accountId },
+    data: { settingsOverrides: { ...existing, taskSettings } },
+  });
+
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  const label = `${mins > 0 ? `${mins}m` : ""}${secs > 0 ? `${secs}s` : mins === 0 ? "0s" : ""}`;
+  const p = PLATFORMS[account.platform];
+  await i.editReply(`✅ **${p?.name}** time set to **${label}** (custom)`);
+}
+
+async function handleHubAccountSelect(i: StringSelectMenuInteraction) {
+  const [platform, accountId] = i.values[0].split("::");
+
+  const user = await getUserByDiscord(i.user.id);
+  if (!user) return i.reply({ content: "Link your account first.", ephemeral: true });
+
+  const account = await prisma.connectedAccount.findFirst({ where: { id: accountId, userId: user.id } });
+  if (!account) return i.reply({ content: "Account not found.", ephemeral: true });
+
+  await showAccountDetail(i, user, account, platform);
+}
+
+async function handleResetSettings(i: ButtonInteraction, accountId: string) {
+  const user = await getUserByDiscord(i.user.id);
+  if (!user) return i.reply({ content: "Link your account first.", ephemeral: true });
+
+  await prisma.connectedAccount.update({ where: { id: accountId }, data: { settingsOverrides: null } });
+  const account = await prisma.connectedAccount.findUnique({ where: { id: accountId } });
+  const p = account ? PLATFORMS[account.platform] : null;
+  await i.reply({ content: `✅ **${p?.name ?? "Account"}** settings reset to defaults.`, ephemeral: true });
 }
 
 // ── Hub Schedules handler ──
@@ -1954,6 +2128,58 @@ client.on("interactionCreate", async (interaction) => {
       else if (id === "queue_history") await handleQueueHistory(interaction);
       else if (id === "queue_skip_task") await interaction.update({ content: "✅ Account saved!", embeds: [], components: [] });
       else if (id.startsWith("job_cancel_")) await handleJobCancel(interaction, id.replace("job_cancel_", ""));
+      // Main panel buttons
+      else if (id === "panel_join_queue") await handleJoinQueue(interaction);
+      else if (id === "panel_my_hub") await handleMyHub(interaction);
+      else if (id === "panel_revise") await interaction.reply({ content: "📚 Revise — coming soon!", ephemeral: true });
+      else if (id === "panel_more") await interaction.reply({ content: "More options coming soon.", ephemeral: true });
+      // Join Queue buttons
+      else if (id === "jq_new_login") await handleNewLogin(interaction);
+      else if (id === "jq_bookmarklet") await interaction.reply({ content: "📂 Bookmarklet login — paste your session cookie from the browser extension.", ephemeral: true });
+      else if (id === "jq_more") await interaction.reply({ content: "More queue options coming soon.", ephemeral: true });
+      // Hub buttons
+      else if (id === "hub_view_slots") await handleHubViewSlots(interaction);
+      else if (id === "hub_accounts") await handleHubAccounts(interaction);
+      else if (id === "hub_schedules") await handleHubSchedules(interaction);
+      else if (id === "hub_groups") await interaction.reply({ content: "📁 Groups — coming soon!", ephemeral: true });
+      else if (id === "hub_settings") await handleQueueSettings(interaction);
+      else if (id === "hub_history") await handleQueueHistory(interaction);
+      else if (id === "hub_more") await interaction.reply({ content: "More hub options coming soon.", ephemeral: true });
+      // Account action buttons
+      else if (id.startsWith("acc_edit_settings_")) await handleAccountSettingsEdit(interaction, id.replace("acc_edit_settings_", ""));
+      else if (id.startsWith("acc_edit_nickname_")) {
+        const accId = id.replace("acc_edit_nickname_", "");
+        const modal = new ModalBuilder().setCustomId(`nickname_modal_${accId}`).setTitle("Edit Nickname");
+        modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(
+          new TextInputBuilder().setCustomId("nickname").setLabel("New nickname").setStyle(TextInputStyle.Short).setRequired(true),
+        ));
+        await interaction.showModal(modal);
+      }
+      else if (id.startsWith("acc_delete_")) {
+        const accId = id.replace("acc_delete_", "");
+        if (!user) return interaction.reply({ content: "Link your account first.", ephemeral: true });
+        await prisma.connectedAccount.delete({ where: { id: accId } });
+        await interaction.reply({ content: "🗑️ Account deleted.", ephemeral: true });
+      }
+      else if (id.startsWith("acc_reset_settings_")) await handleResetSettings(interaction, id.replace("acc_reset_settings_", ""));
+      else if (id.startsWith("acc_back_")) await handleHubAccounts(interaction);
+      else if (id.startsWith("acc_more_")) await interaction.reply({ content: "More account options coming soon.", ephemeral: true });
+      // Schedule action buttons
+      else if (id.startsWith("sched_toggle_")) {
+        const schedId = id.replace("sched_toggle_", "");
+        if (!user) return interaction.reply({ content: "Link your account first.", ephemeral: true });
+        const sched = await prisma.schedule.findFirst({ where: { id: schedId, userId: user.id } });
+        if (sched) {
+          await prisma.schedule.update({ where: { id: schedId }, data: { enabled: !sched.enabled } });
+          await interaction.reply({ content: `📅 Schedule **${sched.enabled ? "paused" : "resumed"}**`, ephemeral: true });
+        }
+      }
+      else if (id.startsWith("sched_delete_")) {
+        const schedId = id.replace("sched_delete_", "");
+        if (!user) return interaction.reply({ content: "Link your account first.", ephemeral: true });
+        await prisma.schedule.delete({ where: { id: schedId } });
+        await interaction.reply({ content: "🗑️ Schedule deleted.", ephemeral: true });
+      }
       else if (!user) await interaction.reply({ content: "Link your account first with `/link`", ephemeral: true });
     }
 
@@ -1963,11 +2189,25 @@ client.on("interactionCreate", async (interaction) => {
       if (id === "queue_select_platform") await handleQueuePlatformSelect(interaction);
       else if (id === "queue_select_account") await handleQueueAccountSelect(interaction);
       else if (id === "queue_pick_task") await handleQueuePickTask(interaction);
+      // Hub platform/account selectors
+      else if (id === "hub_select_platform") await handleHubPlatformSelect(interaction);
+      else if (id === "hub_select_account") await handleHubAccountSelect(interaction);
+      // Join Queue account selectors
+      else if (id === "jq_recent" || id === "jq_select_account") await handleQueueAccountSelect(interaction);
+      // Settings dropdowns
+      else if (id === "settings_dropdown" || id === "settings_mistakes_dropdown" || id === "settings_mistake_type_dropdown" || id === "settings_bookwork_dropdown") await handleSettingsDropdown(interaction);
     }
 
     // Modals
     else if (interaction.isModalSubmit()) {
       if (interaction.customId.startsWith("login_modal_")) await handleLoginModal(interaction);
+      else if (interaction.customId.startsWith("custom_time_modal_")) await handleCustomTimeModal(interaction, interaction.customId.replace("custom_time_modal_", ""));
+      else if (interaction.customId.startsWith("nickname_modal_")) {
+        const accId = interaction.customId.replace("nickname_modal_", "");
+        const nickname = interaction.fields.getTextInputValue("nickname");
+        await prisma.connectedAccount.update({ where: { id: accId }, data: { nickname } });
+        await interaction.reply({ content: `✅ Nickname updated to **${nickname}**`, ephemeral: true });
+      }
     }
 
   } catch (err) {
