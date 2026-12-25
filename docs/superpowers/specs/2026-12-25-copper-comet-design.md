@@ -33,7 +33,7 @@ UK students using school learning platforms and Google Classroom.
 
 ## Architecture
 
-Monolith with Discord bot sidecar. Next.js app handles website, API routes, auth, and all engines. Discord bot connects to the same database and API layer. Job processing is database-backed queue with polling workers.
+Monolith with Discord bot sidecar. Next.js app handles website, API routes, auth, and all engines. Discord bot connects to the same database and API layer. Job processing is database-backed queue with workers. **Live updates via Server-Sent Events (SSE)** — job progress streams to dashboard and Discord in real time, same as SenAI's live progress.
 
 ---
 
@@ -148,6 +148,13 @@ Settings cascade: global defaults → platform defaults → per-account override
 - Searchable log of all answers the bot gave per platform
 - Student can look up "what did I answer for question 3b" if a teacher asks
 - Filtered by platform, date, topic
+
+### Live Updates
+
+- **Real-time job progress** — SSE streams live progress to dashboard and Discord as jobs run (questions completed, percentage done, time elapsed)
+- Same experience as SenAI's live progress tracking
+- Dashboard shows animated progress bars per active job
+- Discord bot sends progress updates to user's DM or channel
 
 ### History & Tracking
 
@@ -388,6 +395,17 @@ No payment processor (owner under 18). Tiers managed via:
 - **Waitlist**: manage users waiting for capacity
 - **User counter**: real count displayed on landing page
 
+### Capacity Alerts
+
+- **Admin notifications on Discord + website** when SenAI limits are approached:
+  - Total job slots approaching 73 (warn at 60, critical at 70)
+  - Per-platform slots approaching 23 (warn at 18, critical at 22)
+  - Schedule slots approaching limit (currently 46 — warn at 40, critical at 45)
+  - Customer accounts approaching a platform's capacity
+- Alerts include: which limit, current usage, what to buy
+- Dashboard shows a live capacity gauge in admin panel
+- Discord sends alerts to a configured admin channel
+
 ### Public Status Page
 
 - Shows which platforms are working/unstable/down
@@ -420,3 +438,4 @@ No payment processor (owner under 18). Tiers managed via:
 - XP/achievement/badge gamification
 - AI content tools that look AI-generated (handwriting, diagrams, lab reports)
 - Auto-scheduling (schedules must be manually set up)
+- WebSockets (SSE covers live updates without the complexity)
