@@ -318,27 +318,30 @@ Style profile per student:
 
 **Anti-reselling rule:** Every customer gets at most 1 account per platform and 1 schedule per platform. No exceptions across any tier.
 
-| | Free | Basic (~£5/mo) | Pro (~£10/mo) |
-|---|---|---|---|
-| Platform accounts | 1 per platform (up to 3 platforms) | 1 per platform (up to 8 platforms) | 1 per platform (all 17) |
-| Platform tasks/week | 2 total | Unlimited | Unlimited |
-| Platform scheduling | No | No | 1 per platform |
-| Rush mode | No | No | Yes |
-| Classroom connection | No | 1 Google account | 1 Google account |
-| Classroom drafts/week | 0 | 5 | Unlimited |
-| Style learning | No | Pasted only | Pasted + past submissions |
-| AI Solver | 5 questions/day | 25 questions/day | Unlimited |
-| Past Paper Vault | View only | Full solutions | Full + exam predictor |
-| Revision guides | No | No | Yes |
-| Settings customization | Defaults only | Per-platform | Full (per-account, per-schedule) |
-| Priority processing | No | No | Yes (uptime SLA) |
+**No free tier.** Every new signup gets a 7-day Pro trial. After that, access is completely cut off — no dashboard, no papers, no features, nothing. Just an "expired" page with a prompt to enter an access code.
 
-### Free Pro Trial
+| | Basic (~£5/mo) | Pro (~£10/mo) |
+|---|---|---|
+| Platform accounts | 1 per platform (up to 8 platforms) | 1 per platform (all 17) |
+| Platform tasks/week | Unlimited | Unlimited |
+| Platform scheduling | No | 1 per platform |
+| Rush mode | No | Yes |
+| Classroom connection | 1 Google account | 1 Google account |
+| Classroom drafts/week | 5 | Unlimited |
+| Style learning | Pasted only | Pasted + past submissions |
+| AI Solver | 25 questions/day | Unlimited |
+| Past Paper Vault | Full solutions | Full + exam predictor |
+| Revision guides | No | Yes |
+| Settings customization | Per-platform | Full (per-account, per-schedule) |
+| Priority processing | No | Yes (uptime SLA) |
 
-- 7 days of Pro for every new signup
+### 7-Day Pro Trial
+
+- Every new signup gets 7 days of full Pro access
 - **Abuse prevention:** device fingerprint + email verification + IP tracking
 - One trial per person ever — no second trials on new accounts
 - Clear countdown in dashboard showing days remaining
+- After expiry: **complete lockout** — redirected to expired page with access code entry
 
 ### Seasonal Passes
 

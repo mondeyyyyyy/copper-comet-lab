@@ -43,12 +43,13 @@
 
 ### Subscription Tiers
 
-| Tier | Price | Target conversion |
-|------|-------|-------------------|
-| Free | £0 | 100% of signups start here |
-| Basic | £5/mo | 20% of active users |
-| Pro | £10/mo | 10% of active users |
-| Free trial (7 days Pro) | £0 | Converts ~15-25% to paid |
+No free tier. Every user either pays or they're locked out.
+
+| Tier | Price | Notes |
+|------|-------|-------|
+| 7-day Pro trial | £0 | Every signup, one per person ever. Full lockout after expiry |
+| Basic | £5/mo | Core features, limited Classroom + Solver |
+| Pro | £10/mo | Everything unlimited + scheduling + rush mode |
 
 ### Additional Revenue
 
@@ -61,25 +62,27 @@
 
 ### Revenue Projections
 
+No free tier means every active user is either on trial or paying. Trial conversion estimated at 40-60% (high because there's no free fallback — it's pay or lose everything).
+
 **Conservative (Year 1):**
 
-| Month | Total users | Paid | Revenue | Costs | Profit |
-|-------|-------------|------|---------|-------|--------|
-| 1-3 | 20 | 4 | £30/mo | £12 | £18 |
-| 4-6 | 60 | 15 | £95/mo | £16 | £79 |
-| 7-9 | 150 | 40 | £250/mo | £25 | £225 |
-| 10-12 | 300 | 80 | £500/mo | £40 | £460 |
-| **Year 1 total** | | | **~£2,600** | **~£280** | **~£2,320** |
+| Month | Signups | Paying | Revenue | Costs | Profit |
+|-------|---------|--------|---------|-------|--------|
+| 1-3 | 30 | 12 | £80/mo | £12 | £68 |
+| 4-6 | 80 | 35 | £230/mo | £16 | £214 |
+| 7-9 | 180 | 80 | £530/mo | £25 | £505 |
+| 10-12 | 350 | 160 | £1,050/mo | £45 | £1,005 |
+| **Year 1 total** | | | **~£5,700** | **~£300** | **~£5,400** |
 
 **Optimistic (Year 1):**
 
-| Month | Total users | Paid | Revenue | Costs | Profit |
-|-------|-------------|------|---------|-------|--------|
-| 1-3 | 50 | 12 | £80/mo | £13 | £67 |
-| 4-6 | 200 | 50 | £320/mo | £20 | £300 |
-| 7-9 | 500 | 130 | £850/mo | £45 | £805 |
-| 10-12 | 1000 | 260 | £1,700/mo | £100 | £1,600 |
-| **Year 1 total** | | | **~£8,850** | **~£535** | **~£8,315** |
+| Month | Signups | Paying | Revenue | Costs | Profit |
+|-------|---------|--------|---------|-------|--------|
+| 1-3 | 60 | 30 | £200/mo | £14 | £186 |
+| 4-6 | 250 | 125 | £830/mo | £25 | £805 |
+| 7-9 | 600 | 300 | £2,000/mo | £55 | £1,945 |
+| 10-12 | 1200 | 600 | £4,000/mo | £120 | £3,880 |
+| **Year 1 total** | | | **~£21,100** | **~£640** | **~£20,460** |
 
 ### Seasonal Revenue Spikes
 
@@ -124,13 +127,19 @@
 | Schedule slots | 46 | 2 used currently |
 | Slot bypass | Yes | No per-platform limits |
 
-### When to Upgrade
+### When You Hit the Limit
 
-| Users | Est. daily jobs | Action needed |
-|-------|----------------|---------------|
+You don't own SenAI — you're a customer. Options when 50 jobs/day isn't enough:
+
+| Users | Est. daily jobs | Action |
+|-------|----------------|--------|
 | 1-30 | 5-15 | Current plan is fine |
-| 30-80 | 15-40 | Monitor closely, consider upgrade |
-| 80+ | 40-50+ | Need higher job/day limit |
+| 30-80 | 15-40 | Monitor closely, smart staggering handles it |
+| 80-150 | 40-50 | Staggering + queue management (Pro priority, off-peak for Basic) |
+| 150+ | 50+ | **Second SenAI account** — load-balance across two accounts |
+| 300+ | 100+ | Third account or ask SenAI about bulk/enterprise pricing |
+
+Each additional SenAI account costs whatever their Premium+ plan costs. Budget for one new account per ~150 active paying users.
 
 Capacity alerts in admin panel will notify before hitting limits.
 
@@ -159,9 +168,9 @@ The 50 jobs/day limit is the primary constraint. Smart staggering keeps service 
 ### When Jobs Exceed 50/Day
 
 Options in order of preference:
-1. **Upgrade SenAI plan** — Ask for higher daily limit (revenue should cover it by this point)
-2. **Second SenAI account** — Load-balance across two accounts. Backend rotates between them
-3. **Schedule optimization** — Encourage users to pick off-peak days. Show "busy" indicators on popular timeslots
+1. **Second SenAI account** — Load-balance across two accounts. Backend rotates between them
+2. **Schedule optimization** — Encourage users to pick off-peak days. Show "busy" indicators on popular timeslots
+3. **Ask SenAI about enterprise/bulk pricing** — Worth trying once you have revenue to back it up
 4. **Waitlist overflow** — When capacity is genuinely full, new signups go on waitlist
 
 ---

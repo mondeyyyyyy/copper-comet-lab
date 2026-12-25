@@ -20,11 +20,11 @@
 - Run All button
 
 ### Milestone 1.3: Tiers & Access (Week 3)
-- Tier system (Free/Basic/Pro with limits enforced server-side)
+- Tier system (Basic/Pro with limits enforced server-side, no free tier)
 - Access code generation (admin)
 - Code redemption (auto-activates tier + duration)
 - Auto-expiry (background check, downgrades to Free)
-- Free 7-day Pro trial (with abuse prevention: fingerprint, email verify, IP)
+- 7-day Pro trial (with abuse prevention: fingerprint, email verify, IP). After expiry: complete lockout — no dashboard, no features, nothing
 - Admin panel MVP (users, codes, jobs overview)
 
 ### Milestone 1.4: Polish & Launch (Week 4)
