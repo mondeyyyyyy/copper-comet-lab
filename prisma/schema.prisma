@@ -115,6 +115,7 @@ model Job {
   userId      String
   accountId   String
   platform    String
+  task        String    @default("all")
   status      JobStatus @default(QUEUED)
   priority    Int       @default(0)
   rush        Boolean   @default(false)
@@ -135,21 +136,22 @@ model Job {
 }
 
 model Schedule {
-  id                  String   @id @default(cuid())
+  id                  String    @id @default(cuid())
   userId              String
   accountId           String
   platform            String
   dayOfWeek           Int
-  hour                Int
-  minute              Int
-  randomTime          Boolean  @default(false)
-  taskFilter          String?
+  timeOfDay           String    @default("16:00")
+  randomTime          Boolean   @default(false)
+  task                String    @default("all")
   independentLearning Json?
   runsLimit           Int?
-  runsCompleted       Int      @default(0)
-  enabled             Boolean  @default(true)
+  runsCompleted       Int       @default(0)
+  enabled             Boolean   @default(true)
   settingsOverrides   Json?
-  createdAt           DateTime @default(now())
+  lastRunAt           DateTime?
+  nextRunAt           DateTime?
+  createdAt           DateTime  @default(now())
 
   user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   account ConnectedAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
