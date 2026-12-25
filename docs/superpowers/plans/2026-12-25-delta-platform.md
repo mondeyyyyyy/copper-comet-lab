@@ -4,7 +4,7 @@
 
 **Goal:** Build a SaaS homework automation platform with four engines (SenAI platform automation, Google Classroom agent, AI Solver, GCSE Past Paper Vault), two frontends (website + Discord bot), tiered access via codes, and a full admin panel.
 
-**Architecture:** Next.js 14 monolith with Discord bot sidecar. All engines share one Postgres database via Prisma ORM. Job processing via database-backed queue with background workers. Live updates via SSE. No free tier — 7-day Pro trial then complete lockout.
+**Architecture:** Next.js 14 monolith with Discord bot sidecar. All engines share one Postgres database via Prisma ORM. Job processing via database-backed queue with background workers. Live updates via SSE. No free tier — 7-day Pro trial then complete lockout. SenAI integration via HTTP bridge: a lightweight Express sidecar maintains a persistent MCP connection to the SenAI server and exposes it as REST endpoints that the Next.js app and Discord bot consume. This decouples the web framework from the MCP protocol and lets both frontends share one SenAI connection.
 
 **Tech Stack:** Next.js 14 (App Router), TypeScript, PostgreSQL, Prisma ORM, Vitest, NextAuth.js, Tailwind CSS + shadcn/ui, AES-256-GCM, Discord.js, Claude API, Detector Proof API, Google APIs (Classroom + Drive), SSE.
 
@@ -14,7 +14,7 @@
 
 - Next.js 14 App Router — no Pages Router
 - TypeScript strict mode
-- All credentials encrypted AES-256-GCM, decrypted only at execution time
+- All credentials encrypted AES-256-GCM with per-user derived keys (HKDF from master key + userId), decrypted only at execution time
 - Tier limits enforced server-side (never trust the client)
 - 1 account per platform per customer, 1 schedule per platform per customer
 - Admin access via `ADMIN_EMAILS` env var, all admin routes return 403 (not redirect)
@@ -22,6 +22,10 @@
 - All API routes validate session + tier before processing
 - Platform keys: `maths`, `reader`, `science`, `learning`, `bedrock`, `mathswatch`, `tassomai`, `century`, `educake`, `carousel`, `languagenut`, `drfrost`, `sentencebuilders`, `activehub`, `kayscience`, `uplearn`, `smartrevise`
 - Brand: "Delta", domain: getdelta.uk
+- All API routes rate-limited (express-rate-limit or next-rate-limit): auth routes 5/min, code redemption 3/min, solver 10/min, general API 60/min
+- Mobile-first responsive design — all dashboard pages must work on 375px viewport
+- GDPR/UK data protection: privacy policy page, data export endpoint, cookie consent, clear retention policy
+- SenAI bridge: Express sidecar at `src/bridge/` maintains persistent MCP connection, exposes REST at localhost:3001
 
 ## Review Focus
 
@@ -44,7 +48,8 @@ src/
     tiers.ts                       # Tier definitions, limits, checks
     platforms.ts                   # Platform key → display name map
     settings.ts                    # Platform settings cascade resolver
-    senai.ts                       # SenAI MCP wrapper (sign-in, start, poll)
+    senai.ts                       # SenAI bridge HTTP client (calls bridge sidecar)
+    rate-limit.ts                  # Rate limiting middleware
     queue.ts                       # Job queue: enqueue, dequeue, priority
     capacity.ts                    # SenAI capacity tracking + alerts
     score-matching.ts              # Historical score analysis
@@ -140,6 +145,10 @@ src/
   components/admin/                # Admin components
   components/landing/              # Landing page sections
   middleware.ts                    # Protect routes, redirect expired
+  bridge/
+    server.ts                      # Express sidecar: MCP → REST bridge
+    mcp-client.ts                  # Persistent MCP connection to SenAI
+    routes.ts                      # REST endpoints wrapping MCP tools
 tests/
   lib/crypto.test.ts
   lib/tiers.test.ts
@@ -215,7 +224,7 @@ git add -A && git commit -m "project setup: prisma schema, vitest, shadcn/ui, de
 - Create: `src/lib/crypto.ts`, `tests/lib/crypto.test.ts`
 
 **Interfaces:**
-- Produces: `encrypt(plaintext: string): string`, `decrypt(ciphertext: string): string`. Format: `iv:authTag:ciphertext` (hex).
+- Produces: `deriveKey(userId: string): Buffer` (HKDF from master + userId), `encrypt(plaintext: string, userId: string): string`, `decrypt(ciphertext: string, userId: string): string`. Format: `iv:authTag:ciphertext` (hex).
 
 - [ ] **Step 1:** Write failing tests:
 ```typescript
@@ -224,11 +233,13 @@ test("decrypt reverses encrypt for arbitrary input")
 test("decrypt with wrong key throws descriptive error")
 test("encrypt with missing ENCRYPTION_KEY throws")
 test("decrypt with tampered ciphertext throws")
+test("different userIds produce different derived keys")
+test("same userId always produces same derived key")
 ```
 
 - [ ] **Step 2:** Run `npx vitest run tests/lib/crypto.test.ts`. Expected: FAIL.
 
-- [ ] **Step 3:** Implement using Node `crypto`. AES-256-GCM, random 16-byte IV, key from `ENCRYPTION_KEY` (32-byte hex). Decrypt catches `ERR_OSSL_*` and throws `"Decryption failed — ENCRYPTION_KEY may have changed"`.
+- [ ] **Step 3:** Implement using Node `crypto`. `deriveKey` uses HKDF (SHA-256) with `ENCRYPTION_KEY` as IKM and userId as salt to produce a 32-byte key. AES-256-GCM, random 16-byte IV, per-user derived key. Decrypt catches `ERR_OSSL_*` and throws `"Decryption failed — ENCRYPTION_KEY may have changed"`.
 
 - [ ] **Step 4:** Run tests. Expected: PASS.
 
