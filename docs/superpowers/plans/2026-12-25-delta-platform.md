@@ -2,433 +2,322 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build a full-stack Next.js SaaS platform ("Delta") that automates homework across UK school platforms via SenAI MCP, with auth, encrypted credential vault, tiered access (auto-managed via codes + expiry), job queue, scheduling, and admin panel.
+**Goal:** Build a SaaS homework automation platform with four engines (SenAI platform automation, Google Classroom agent, AI Solver, GCSE Past Paper Vault), two frontends (website + Discord bot), tiered access via codes, and a full admin panel.
 
-**Architecture:** Next.js 14 App Router monolith. Postgres + Prisma for data. NextAuth for auth. AES-256-GCM encrypted credential vault. Database-backed job queue with polling worker. Tailwind + shadcn/ui for styling. No payment processor — tiers managed via redeemable access codes and manual admin activation, with automatic expiry/downgrade.
+**Architecture:** Next.js 14 monolith with Discord bot sidecar. All engines share one Postgres database via Prisma ORM. Job processing via database-backed queue with background workers. Live updates via SSE. No free tier — 7-day Pro trial then complete lockout.
 
-**Tech Stack:** Next.js 14, TypeScript, PostgreSQL, Prisma, NextAuth, Tailwind CSS, shadcn/ui, Node crypto (AES-256-GCM)
+**Tech Stack:** Next.js 14 (App Router), TypeScript, PostgreSQL, Prisma ORM, Vitest, NextAuth.js, Tailwind CSS + shadcn/ui, AES-256-GCM, Discord.js, Claude API, Detector Proof API, Google APIs (Classroom + Drive), SSE.
 
 **Spec:** `docs/superpowers/specs/2026-12-25-copper-comet-design.md`
 
 ## Global Constraints
 
-- Node 22, Next.js 14, TypeScript strict mode
-- All credentials encrypted AES-256-GCM, decrypted only in memory at execution time
-- Admin determined by `ADMIN_EMAILS` env var (comma-separated)
-- Tier limits enforced server-side, never client-only
-- Brand name: "Delta", domain: getdelta.uk
-- Supported platforms: maths, reader, science, learning, bedrock, mathswatch, tassomai, century, educake, carousel, languagenut, drfrost, sentencebuilders, activehub, kayscience, uplearn, smartrevise
+- Next.js 14 App Router — no Pages Router
+- TypeScript strict mode
+- All credentials encrypted AES-256-GCM, decrypted only at execution time
+- Tier limits enforced server-side (never trust the client)
+- 1 account per platform per customer, 1 schedule per platform per customer
+- Admin access via `ADMIN_EMAILS` env var, all admin routes return 403 (not redirect)
+- No free tier — trial (7 days Pro) or paid, complete lockout on expiry
+- All API routes validate session + tier before processing
+- Platform keys: `maths`, `reader`, `science`, `learning`, `bedrock`, `mathswatch`, `tassomai`, `century`, `educake`, `carousel`, `languagenut`, `drfrost`, `sentencebuilders`, `activehub`, `kayscience`, `uplearn`, `smartrevise`
+- Brand: "Delta", domain: getdelta.uk
+
+## Review Focus
+
+1. **Expired trial user accessing API routes** — every `/api/` route (not auth or status) must check tier expiry and return 403. Test added to Task 4: `test("API route returns 403 for expired user")`.
+2. **Concurrent jobs on same platform account** — starting a second job while one is running on the same account must be blocked, not queued. Test added to Task 6: `test("rejects job when account has active job")`.
+3. **Encryption key rotation** — if `ENCRYPTION_KEY` env var changes, existing credentials become unreadable. `decrypt()` must throw a clear error, not corrupt data silently. Test added to Task 2: `test("decrypt with wrong key throws descriptive error")`.
+4. **Access code reuse** — a redeemed code must not be redeemable again. Test added to Task 4: `test("redeemed code returns 409 on second attempt")`.
+5. **Schedule fires for downgraded user** — a user who had Pro, set a schedule, then downgraded must have their schedule disabled, not fire and fail. Test added to Task 9: `test("downgrade disables Pro-only schedules")`.
+
+---
 
 ## File Structure
 
 ```
-copper-comet-lab/
-├── prisma/
-│   └── schema.prisma                    # All models
-├── src/
-│   ├── app/
-│   │   ├── layout.tsx                   # Root layout, fonts, providers
-│   │   ├── page.tsx                     # Landing page
-│   │   ├── globals.css                  # Tailwind base styles
-│   │   ├── (auth)/
-│   │   │   ├── login/page.tsx           # Login page
-│   │   │   └── register/page.tsx        # Registration page
-│   │   ├── dashboard/
-│   │   │   ├── layout.tsx               # Dashboard shell (sidebar, nav)
-│   │   │   ├── page.tsx                 # Overview (tier, usage, recent jobs)
-│   │   │   ├── accounts/
-│   │   │   │   └── page.tsx             # Manage connected school accounts
-│   │   │   ├── jobs/
-│   │   │   │   └── page.tsx             # Job list + on-demand trigger
-│   │   │   ├── schedules/
-│   │   │   │   └── page.tsx             # Weekly schedules (Pro only)
-│   │   │   └── redeem/
-│   │   │       └── page.tsx             # Redeem access code
-│   │   ├── admin/
-│   │   │   ├── layout.tsx               # Admin shell + guard
-│   │   │   ├── page.tsx                 # Admin overview (stats)
-│   │   │   ├── customers/page.tsx       # Customer list + tier management
-│   │   │   ├── codes/page.tsx           # Generate + list access codes
-│   │   │   ├── jobs/page.tsx            # All jobs across customers
-│   │   │   └── status/page.tsx          # SenAI platform status + slots
-│   │   └── api/
-│   │       ├── auth/[...nextauth]/route.ts  # NextAuth handler
-│   │       ├── accounts/route.ts            # CRUD connected accounts
-│   │       ├── jobs/route.ts                # Create + list jobs
-│   │       ├── jobs/[id]/route.ts           # Get/cancel single job
-│   │       ├── schedules/route.ts           # CRUD schedules
-│   │       ├── redeem/route.ts              # Redeem access code
-│   │       ├── admin/customers/route.ts     # Admin: list/update customers
-│   │       ├── admin/codes/route.ts         # Admin: generate/list codes
-│   │       ├── admin/jobs/route.ts          # Admin: all jobs
-│   │       └── admin/status/route.ts        # Admin: platform status
-│   ├── lib/
-│   │   ├── auth.ts                      # NextAuth config + helpers
-│   │   ├── db.ts                        # Prisma client singleton
-│   │   ├── crypto.ts                    # AES-256-GCM encrypt/decrypt
-│   │   ├── tiers.ts                     # Tier definitions + limit checks
-│   │   ├── codes.ts                     # Access code generation + redemption
-│   │   ├── admin.ts                     # Admin check helper
-│   │   └── platforms.ts                 # Platform name/label map
-│   ├── components/
-│   │   ├── ui/                          # shadcn/ui components
-│   │   ├── landing/
-│   │   │   ├── hero.tsx
-│   │   │   ├── platforms.tsx
-│   │   │   ├── pricing.tsx
-│   │   │   └── how-it-works.tsx
-│   │   ├── dashboard/
-│   │   │   ├── sidebar.tsx
-│   │   │   ├── account-card.tsx
-│   │   │   ├── job-card.tsx
-│   │   │   ├── schedule-form.tsx
-│   │   │   └── usage-stats.tsx
-│   │   └── admin/
-│   │       ├── customer-table.tsx
-│   │       ├── code-generator.tsx
-│   │       └── job-table.tsx
-│   └── workers/
-│       └── job-worker.ts                # Polling worker (runs via API route or cron)
-├── .env.example                         # Template for env vars
-├── next.config.js
-├── tailwind.config.ts
-├── tsconfig.json
-├── package.json
-└── components.json                      # shadcn/ui config
+prisma/schema.prisma
+src/
+  lib/
+    db.ts                          # Prisma client singleton
+    crypto.ts                      # AES-256-GCM encrypt/decrypt
+    tiers.ts                       # Tier definitions, limits, checks
+    platforms.ts                   # Platform key → display name map
+    settings.ts                    # Platform settings cascade resolver
+    senai.ts                       # SenAI MCP wrapper (sign-in, start, poll)
+    queue.ts                       # Job queue: enqueue, dequeue, priority
+    capacity.ts                    # SenAI capacity tracking + alerts
+    score-matching.ts              # Historical score analysis
+    anti-detection.ts              # Submission timing, proxy rotation, conflict check
+    classroom.ts                   # Google Classroom API client
+    style.ts                       # Writing style analysis + profile
+    drafts.ts                      # AI draft generation + Detector Proof
+    solver.ts                      # Photo solver via Claude vision
+    papers.ts                      # Past paper browsing + solution gen
+    exam-predictor.ts              # Topic frequency analysis
+    calendar.ts                    # Unified calendar event aggregation
+    referrals.ts                   # Referral codes + credit tracking
+    totp.ts                        # 2FA via TOTP
+  app/
+    layout.tsx                     # Root layout (theme provider, fonts)
+    page.tsx                       # Landing page
+    status/page.tsx                # Public status page (no auth)
+    (auth)/login/page.tsx
+    (auth)/register/page.tsx
+    (auth)/expired/page.tsx        # Lockout page (code entry)
+    (dashboard)/layout.tsx         # Dashboard shell (sidebar, trial banner)
+    (dashboard)/page.tsx           # Overview
+    (dashboard)/accounts/page.tsx  # Connected accounts
+    (dashboard)/jobs/page.tsx      # Jobs list + controls
+    (dashboard)/schedules/page.tsx # Schedule management (Pro)
+    (dashboard)/settings/page.tsx  # Per-platform settings
+    (dashboard)/activity/page.tsx  # Activity log
+    (dashboard)/answers/page.tsx   # Bookwork check lookup
+    (dashboard)/calendar/page.tsx  # Homework calendar
+    (dashboard)/solver/page.tsx    # AI solver chat
+    (dashboard)/papers/page.tsx    # Past paper vault
+    (dashboard)/classroom/page.tsx # Classroom assignments
+    (dashboard)/referrals/page.tsx # Referral code + stats
+    (admin)/admin/page.tsx         # Admin overview
+    (admin)/admin/customers/page.tsx
+    (admin)/admin/codes/page.tsx
+    (admin)/admin/jobs/page.tsx
+    (admin)/admin/analytics/page.tsx
+    (admin)/admin/waitlist/page.tsx
+    api/auth/[...nextauth]/route.ts
+    api/auth/register/route.ts
+    api/accounts/route.ts          # CRUD connected accounts
+    api/jobs/route.ts              # Start, list, Run All
+    api/jobs/[id]/route.ts         # Pause, resume, cancel, retry
+    api/jobs/sse/route.ts          # SSE live progress
+    api/schedules/route.ts         # CRUD schedules
+    api/settings/route.ts          # Get/update settings
+    api/codes/route.ts             # Admin: generate codes
+    api/codes/redeem/route.ts      # Redeem access code
+    api/answers/route.ts           # Bookwork answer log
+    api/stats/route.ts             # Hours saved, heatmap, weekly report
+    api/solver/route.ts            # Photo + chat
+    api/solver/[chatId]/route.ts   # Solver follow-up
+    api/classroom/route.ts         # Assignments, drafts, toggle
+    api/classroom/auth/route.ts    # Google OAuth callback
+    api/classroom/style/route.ts   # Style profile
+    api/classroom/drafts/route.ts  # Draft CRUD
+    api/papers/route.ts            # Browse, search, solutions
+    api/papers/predictions/route.ts
+    api/papers/revision/route.ts
+    api/calendar/route.ts          # Unified calendar data
+    api/calendar/ical/route.ts     # iCal feed
+    api/referrals/route.ts         # Referral code + stats
+    api/credits/route.ts           # Credit spending
+    api/admin/[...path]/route.ts   # Admin API catch-all
+    api/cron/expire-tiers/route.ts # Tier expiry worker
+    api/cron/process-jobs/route.ts # Job processing worker
+    api/cron/check-schedules/route.ts
+  workers/
+    job-worker.ts                  # Processes job queue via SenAI MCP
+    schedule-worker.ts             # Fires due schedules
+    expiry-worker.ts               # Checks tier expiry
+    classroom-worker.ts            # Scans Classroom for assignments
+  discord/
+    bot.ts                         # Bot entry, client setup
+    index.ts                       # Standalone entry point
+    lib/notify.ts                  # DM notification helper
+    commands/link.ts
+    commands/accounts.ts
+    commands/jobs.ts
+    commands/status.ts
+    commands/settings.ts
+    commands/schedules.ts
+    commands/holiday.ts
+    commands/solver.ts
+    commands/answers.ts
+    commands/admin.ts
+    commands/classroom.ts
+    events/ready.ts
+    events/interaction.ts
+  components/ui/                   # shadcn primitives
+  components/dashboard/            # Dashboard-specific components
+  components/admin/                # Admin components
+  components/landing/              # Landing page sections
+  middleware.ts                    # Protect routes, redirect expired
+tests/
+  lib/crypto.test.ts
+  lib/tiers.test.ts
+  lib/settings.test.ts
+  lib/queue.test.ts
+  lib/capacity.test.ts
+  lib/score-matching.test.ts
+  lib/anti-detection.test.ts
+  lib/solver.test.ts
+  lib/exam-predictor.test.ts
+  lib/referrals.test.ts
+  lib/totp.test.ts
+  workers/expiry-worker.test.ts
+  workers/schedule-worker.test.ts
 ```
-
-## Review Focus
-
-1. **Expired tier + active schedule:** A Pro user's tier expires while they have active schedules. The scheduler must skip jobs for users who've dropped below Pro, not error or run them anyway.
-2. **Concurrent code redemption:** Two codes redeemed near-simultaneously for the same user. Only one should apply; the second should fail gracefully with "you already have an active subscription."
-3. **Encryption key rotation:** If `ENCRYPTION_KEY` changes, existing credentials become undecryptable. The decrypt function must surface a clear error, not a corrupt password sent to SenAI.
-4. **Free tier task counting:** Tasks counted per calendar week. A user at 2/2 tasks on Sunday who tries again Monday (new week) should succeed. Week boundary must be consistent (Monday 00:00 UTC).
-5. **Admin route protection:** Every `/admin` and `/api/admin/*` route must check the admin email list server-side. A non-admin hitting these routes directly gets 403, not a client-side redirect that leaks data.
 
 ---
 
-### Task 1: Project Scaffolding + Database Schema
+## Phase 1: Core Platform
+
+### Task 1: Project Setup + Database Schema
 
 **Files:**
-- Create: `package.json`, `next.config.js`, `tsconfig.json`, `tailwind.config.ts`, `components.json`, `src/app/layout.tsx`, `src/app/globals.css`, `src/app/page.tsx`, `prisma/schema.prisma`, `.env.example`, `src/lib/db.ts`
-- Test: `prisma/schema.prisma` validated via `prisma validate`
+- Modify: `package.json` (add deps)
+- Create: `prisma/schema.prisma`, `src/lib/db.ts`, `src/lib/platforms.ts`, `vitest.config.ts`, `.env.example`
+- Modify: `tsconfig.json` (paths alias `@/`)
 
 **Interfaces:**
-- Consumes: nothing (first task)
-- Produces: Prisma client via `src/lib/db.ts` as `import { db } from "@/lib/db"`. Models: `User`, `ConnectedAccount`, `Job`, `Schedule`, `AccessCode`.
+- Produces: Prisma client via `db` export from `src/lib/db.ts`. All models: `User`, `ConnectedAccount`, `Job`, `Schedule`, `AccessCode`, `PlatformSettings`, `ActivityLog`, `AnswerMemory`, `SolverChat`, `SolverMessage`, `ClassroomConnection`, `ClassroomAssignment`, `ClassroomDraft`, `StyleProfile`, `PastPaper`, `PastPaperSolution`, `CalendarEvent`, `ReferralCredit`, `WaitlistEntry`. `PLATFORMS` array and `PlatformKey` type from `src/lib/platforms.ts`.
 
-- [ ] **Step 1: Initialize Next.js project**
+- [ ] **Step 1:** Install dependencies: `prisma`, `@prisma/client`, `vitest`, `next-auth@4`, `bcryptjs`, `@types/bcryptjs`, `uuid`.
 
-Run: `npx create-next-app@14 . --typescript --tailwind --eslint --app --src-dir --import-alias "@/*" --no-turbo`
-(In the existing repo directory)
+- [ ] **Step 2:** Init shadcn/ui: `npx shadcn@latest init`. Add components: button, card, input, label, table, badge, dialog, select, tabs, separator, dropdown-menu, avatar, sheet, toast, form, switch, progress.
 
-- [ ] **Step 2: Install dependencies**
+- [ ] **Step 3:** Write `prisma/schema.prisma` with all models. Key fields:
+  - `User`: id, email, passwordHash, name, tier (`TRIAL`/`BASIC`/`PRO`/`EXPIRED`), tierExpiresAt, trialUsed, referralCode (unique 8-char), credits (Int default 0), holidayMode (Boolean default false), twoFactorSecret (nullable), twoFactorEnabled (Boolean default false), onboardingComplete (Boolean default false), theme (Json nullable), deviceFingerprint, registrationIp, discordId (nullable), classroomEnabled (Boolean default true), createdAt, updatedAt
+  - `ConnectedAccount`: id, userId, platform, encryptedUsername, encryptedPassword, alias, favourite (Boolean), settingsOverrides (Json nullable), createdAt. Unique: `@@unique([userId, platform])`
+  - `Job`: id, userId, accountId, platform, status (`QUEUED`/`RUNNING`/`PAUSED`/`COMPLETED`/`FAILED`/`CANCELLED`), priority (Int default 0), rush (Boolean default false), progress (Json nullable), result (Json nullable), proxyIp (nullable), hoursSaved (Float default 0), startedAt, completedAt, createdAt, updatedAt
+  - `Schedule`: id, userId, accountId, platform, dayOfWeek (Int 0-6), hour, minute, randomTime (Boolean default false), taskFilter (nullable), independentLearning (Json nullable), runsLimit (Int nullable), runsCompleted (Int default 0), enabled (Boolean default true), settingsOverrides (Json nullable), createdAt. Unique: `@@unique([userId, platform])`
+  - `AccessCode`: id, code (unique), tier, type (`STANDARD`/`SEASONAL`/`CREDIT`), durationDays, creditAmount (Int nullable), redeemedAt (nullable), redeemedById (nullable), createdAt, expiresAt (nullable)
+  - `PlatformSettings`: id, userId, platform (nullable), scope (`GLOBAL`/`PLATFORM`/`ACCOUNT`/`SCHEDULE`), scopeId (nullable), data (Json)
+  - `ActivityLog`: id, userId, action, details (Json nullable), createdAt
+  - `AnswerMemory`: id, userId, platform, questionHash, questionText, answer, createdAt
+  - `SolverChat`: id, userId, createdAt. `SolverMessage`: id, chatId, role, content, imageUrl (nullable), createdAt
+  - `ClassroomConnection`: id, userId, encryptedRefreshToken, createdAt
+  - `ClassroomAssignment`: id, userId, courseId, courseName, assignmentId (unique), title, description, dueDate (nullable), rubric (nullable), automationEnabled (Boolean default true), status (`PENDING`/`DRAFTED`/`APPROVED`/`DISMISSED`), createdAt
+  - `ClassroomDraft`: id, assignmentId, content, humanizedContent, version (Int), createdAt
+  - `StyleProfile`: id, userId, source (`SUBMISSION`/`PASTED`), data (Json), createdAt
+  - `PastPaper`: id, examBoard, subject, year (Int), paperNumber, topicTags (String[]), createdAt
+  - `PastPaperSolution`: id, paperId, questionNumber, solution, markScheme (nullable), createdAt
+  - `CalendarEvent`: id, userId, title, source (`PLATFORM`/`CLASSROOM`/`MANUAL`), sourceId (nullable), dueDate, platform (nullable), color (nullable), createdAt
+  - `ReferralCredit`: id, referrerId, refereeId, amount (Float), reason, createdAt
+  - `WaitlistEntry`: id, email, createdAt, admittedAt (nullable)
 
-Run: `npm install prisma @prisma/client next-auth@4 bcryptjs @next-auth/prisma-adapter`
-Run: `npm install -D @types/bcryptjs`
+- [ ] **Step 4:** Write `src/lib/db.ts` — Prisma client singleton (global in dev).
 
-- [ ] **Step 3: Initialize shadcn/ui**
+- [ ] **Step 5:** Write `src/lib/platforms.ts` — `PLATFORMS` array of `{key, label}` for all 17. Export `PlatformKey` type.
 
-Run: `npx shadcn@latest init` with default style, neutral color, CSS variables enabled.
-Add core components: `npx shadcn@latest add button card input label table badge dialog select tabs separator dropdown-menu avatar sheet toast form`
+- [ ] **Step 6:** Write `vitest.config.ts` with path aliases. Write `.env.example`.
 
-- [ ] **Step 4: Write Prisma schema**
+- [ ] **Step 7:** Run `npx prisma generate`. Expected: no errors.
 
-Models in `prisma/schema.prisma`:
-
-```prisma
-model User {
-  id             String    @id @default(cuid())
-  email          String    @unique
-  passwordHash   String
-  tier           String    @default("free") // free, basic, pro
-  tierExpiresAt  DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-  accounts       ConnectedAccount[]
-  jobs           Job[]
-  schedules      Schedule[]
-}
-
-model ConnectedAccount {
-  id                 String   @id @default(cuid())
-  userId             String
-  platform           String   // maths, reader, science, etc.
-  username           String
-  encryptedPassword  String
-  iv                 String
-  authTag            String
-  alias              String?
-  createdAt          DateTime @default(now())
-  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  jobs               Job[]
-  schedules          Schedule[]
-}
-
-model Job {
-  id                 String   @id @default(cuid())
-  userId             String
-  connectedAccountId String
-  status             String   @default("queued") // queued, running, completed, failed
-  tasks              String?  // JSON array of task ids
-  result             String?  // JSON result summary
-  priority           Boolean  @default(false)
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
-  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  connectedAccount   ConnectedAccount @relation(fields: [connectedAccountId], references: [id], onDelete: Cascade)
-}
-
-model Schedule {
-  id                 String   @id @default(cuid())
-  userId             String
-  connectedAccountId String
-  day                String   // monday, tuesday, etc.
-  hour               Int
-  minute             Int
-  enabled            Boolean  @default(true)
-  lastRunAt          DateTime?
-  createdAt          DateTime @default(now())
-  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  connectedAccount   ConnectedAccount @relation(fields: [connectedAccountId], references: [id], onDelete: Cascade)
-}
-
-model AccessCode {
-  id          String    @id @default(cuid())
-  code        String    @unique
-  tier        String    // basic, pro
-  durationDays Int
-  maxUses     Int       @default(1)
-  currentUses Int       @default(0)
-  redeemedBy  String?   // userId if single-use
-  createdAt   DateTime  @default(now())
-  expiresAt   DateTime? // code itself can expire
-}
-```
-
-- [ ] **Step 5: Validate schema and generate client**
-
-Run: `npx prisma validate`
-Run: `npx prisma generate`
-Expected: no errors
-
-- [ ] **Step 6: Create `.env.example`**
-
-```
-DATABASE_URL="postgresql://user:pass@localhost:5432/delta"
-NEXTAUTH_SECRET="generate-a-secret"
-NEXTAUTH_URL="http://localhost:3000"
-ENCRYPTION_KEY="32-byte-hex-key-for-aes-256"
-ADMIN_EMAILS="you@example.com"
-```
-
-- [ ] **Step 7: Create Prisma client singleton at `src/lib/db.ts`**
-
-Standard Next.js Prisma singleton pattern using `globalThis`.
-
-- [ ] **Step 8: Set up `.env` with local values and run migration**
-
-Run: `npx prisma migrate dev --name init`
-Expected: migration created and applied
-
-- [ ] **Step 9: Verify the app starts**
-
-Run: `npm run dev` and confirm it loads at localhost:3000
-
-- [ ] **Step 10: Commit**
-
+- [ ] **Step 8:** Commit.
 ```bash
-git add -A
-git commit -m "scaffold project with prisma schema and shadcn/ui"
+git add -A && git commit -m "project setup: prisma schema, vitest, shadcn/ui, dependencies"
 ```
 
 ---
 
-### Task 2: Auth (NextAuth + Email/Password)
+### Task 2: Encryption Utilities
 
 **Files:**
-- Create: `src/lib/auth.ts`, `src/app/api/auth/[...nextauth]/route.ts`, `src/app/(auth)/login/page.tsx`, `src/app/(auth)/register/page.tsx`, `src/app/api/register/route.ts`
-- Test: manual — register a user, login, verify session
+- Create: `src/lib/crypto.ts`, `tests/lib/crypto.test.ts`
 
 **Interfaces:**
-- Consumes: `db` from `src/lib/db.ts`, `User` model
-- Produces: `authOptions` from `src/lib/auth.ts` (used by all protected routes via `getServerSession`), `POST /api/register` endpoint
+- Produces: `encrypt(plaintext: string): string`, `decrypt(ciphertext: string): string`. Format: `iv:authTag:ciphertext` (hex).
 
-- [ ] **Step 1: Implement `src/lib/auth.ts`**
+- [ ] **Step 1:** Write failing tests:
+```typescript
+test("encrypt returns iv:tag:ciphertext format with 3 hex parts")
+test("decrypt reverses encrypt for arbitrary input")
+test("decrypt with wrong key throws descriptive error")
+test("encrypt with missing ENCRYPTION_KEY throws")
+test("decrypt with tampered ciphertext throws")
+```
 
-NextAuth config with CredentialsProvider. Looks up user by email, compares bcrypt hash. Session strategy: `jwt`. Callbacks: `jwt` adds `userId` and `tier` to token, `session` exposes them.
+- [ ] **Step 2:** Run `npx vitest run tests/lib/crypto.test.ts`. Expected: FAIL.
 
-- [ ] **Step 2: Create NextAuth route handler at `src/app/api/auth/[...nextauth]/route.ts`**
+- [ ] **Step 3:** Implement using Node `crypto`. AES-256-GCM, random 16-byte IV, key from `ENCRYPTION_KEY` (32-byte hex). Decrypt catches `ERR_OSSL_*` and throws `"Decryption failed — ENCRYPTION_KEY may have changed"`.
 
-Exports GET and POST using the auth options.
+- [ ] **Step 4:** Run tests. Expected: PASS.
 
-- [ ] **Step 3: Create `POST /api/register` at `src/app/api/register/route.ts`**
-
-Accepts `{ email, password }`. Validates email format, password min 8 chars. Hashes password with bcrypt (12 rounds). Creates user with tier "free". Returns 201 or 409 if email taken.
-
-- [ ] **Step 4: Build login page at `src/app/(auth)/login/page.tsx`**
-
-Form with email + password fields, submit calls `signIn("credentials", ...)`. Error display. Link to register.
-
-- [ ] **Step 5: Build register page at `src/app/(auth)/register/page.tsx`**
-
-Form with email + password + confirm password. Posts to `/api/register`, then auto-signs in on success. Link to login.
-
-- [ ] **Step 6: Create `src/lib/admin.ts`**
-
-Export `isAdmin(email: string): boolean` that checks against `ADMIN_EMAILS` env var (comma-separated, trimmed, case-insensitive).
-
-- [ ] **Step 7: Verify — register, login, check session**
-
-Run dev server. Register a user. Login. Confirm redirected to dashboard (will be empty page for now).
-
-- [ ] **Step 8: Commit**
-
+- [ ] **Step 5:** Commit.
 ```bash
-git add -A
-git commit -m "add auth with NextAuth credentials provider"
+git add src/lib/crypto.ts tests/lib/crypto.test.ts && git commit -m "add AES-256-GCM encryption utilities"
 ```
 
 ---
 
-### Task 3: Crypto + Tier Utilities
+### Task 3: Auth System
 
 **Files:**
-- Create: `src/lib/crypto.ts`, `src/lib/tiers.ts`, `src/lib/platforms.ts`
-- Test: `src/lib/__tests__/crypto.test.ts`, `src/lib/__tests__/tiers.test.ts`
+- Create: `src/lib/auth.ts`, `src/app/api/auth/[...nextauth]/route.ts`, `src/app/api/auth/register/route.ts`, `src/app/(auth)/login/page.tsx`, `src/app/(auth)/register/page.tsx`, `src/app/(auth)/expired/page.tsx`, `src/middleware.ts`
 
 **Interfaces:**
-- Consumes: nothing
-- Produces:
-  - `encrypt(plaintext: string): { encrypted: string, iv: string, authTag: string }` and `decrypt(encrypted: string, iv: string, authTag: string): string` from `src/lib/crypto.ts`
-  - `TIERS: Record<string, TierConfig>`, `checkTierLimit(userId: string): Promise<{ allowed: boolean, reason?: string }>`, `getEffectiveTier(user: { tier: string, tierExpiresAt: Date | null }): string` from `src/lib/tiers.ts`
-  - `PLATFORMS: { value: string, label: string }[]` from `src/lib/platforms.ts`
+- Consumes: `db` from Task 1.
+- Produces: `requireAuth(req): Promise<User>` (401), `requireAdmin(req): Promise<User>` (403), `requireActiveTier(req): Promise<User>` (403 if expired). `POST /api/auth/register`.
 
-- [ ] **Step 1: Write failing test for encrypt/decrypt round-trip**
+- [ ] **Step 1:** Configure NextAuth with CredentialsProvider in `src/lib/auth.ts`. JWT strategy. Callbacks add `userId`, `tier`, `tierExpiresAt`, `email` to token/session.
 
-```typescript
-// src/lib/__tests__/crypto.test.ts
-test("encrypt then decrypt returns original", () => {
-  const original = "my-secret-password";
-  const { encrypted, iv, authTag } = encrypt(original);
-  expect(decrypt(encrypted, iv, authTag)).toBe(original);
-});
+- [ ] **Step 2:** Write NextAuth route handler.
 
-test("decrypt with wrong key throws", () => {
-  // tamper with authTag
-  const { encrypted, iv } = encrypt("test");
-  expect(() => decrypt(encrypted, iv, "bad-tag")).toThrow();
-});
+- [ ] **Step 3:** Write register route — validates email uniqueness + password ≥ 8. Creates User with `tier: "TRIAL"`, `tierExpiresAt: now + 7 days`, `trialUsed: true`, 8-char `referralCode`. Stores `registrationIp`. Returns 201/409.
+
+- [ ] **Step 4:** Write `src/middleware.ts` — protects `/(dashboard)` and `/(admin)`. No session → `/login`. Expired tier → `/expired`.
+
+- [ ] **Step 5:** Write `requireAuth`, `requireAdmin` (checks `ADMIN_EMAILS`), `requireActiveTier`.
+
+- [ ] **Step 6:** Build login, register, and expired pages.
+
+- [ ] **Step 7:** Run `npm run build`. Expected: compiles.
+
+- [ ] **Step 8:** Commit.
+```bash
+git add -A && git commit -m "auth: NextAuth credentials, register, login, expired lockout"
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+---
 
-Run: `npx jest src/lib/__tests__/crypto.test.ts` (install jest + ts-jest first)
-Expected: FAIL
+### Task 4: Tier System + Access Codes
 
-- [ ] **Step 3: Implement `src/lib/crypto.ts`**
+**Files:**
+- Create: `src/lib/tiers.ts`, `tests/lib/tiers.test.ts`, `src/app/api/codes/route.ts`, `src/app/api/codes/redeem/route.ts`, `src/workers/expiry-worker.ts`, `tests/workers/expiry-worker.test.ts`
 
-Uses `crypto.createCipheriv("aes-256-gcm", ...)`. Key from `process.env.ENCRYPTION_KEY` (32-byte hex). Generates random 16-byte IV per encryption. Returns base64-encoded encrypted, iv, authTag. Decrypt reverses. Throws descriptive error if key is missing or decryption fails.
-
-- [ ] **Step 4: Run crypto tests to verify they pass**
-
-Expected: PASS
-
-- [ ] **Step 5: Write failing test for tier logic**
+**Interfaces:**
+- Consumes: `db` from Task 1, auth helpers from Task 3.
+- Produces: `TIER_LIMITS: Record<Tier, TierLimits>`, `getEffectiveTier(user): string`, `checkTierLimit(user, feature): boolean`, `redeemCode(userId, code): {tier, expiresAt}`.
 
 ```typescript
-// src/lib/__tests__/tiers.test.ts
-test("getEffectiveTier returns free when expired", () => {
-  const user = { tier: "pro", tierExpiresAt: new Date("2020-01-01") };
-  expect(getEffectiveTier(user)).toBe("free");
-});
-
-test("getEffectiveTier returns tier when not expired", () => {
-  const user = { tier: "pro", tierExpiresAt: new Date("2099-01-01") };
-  expect(getEffectiveTier(user)).toBe("pro");
-});
-
-test("getEffectiveTier returns tier when no expiry", () => {
-  const user = { tier: "basic", tierExpiresAt: null };
-  expect(getEffectiveTier(user)).toBe("basic");
-});
-```
-
-- [ ] **Step 6: Implement `src/lib/tiers.ts`**
-
-```typescript
-export const TIERS = {
-  free:  { maxAccounts: 1,  tasksPerWeek: 2,    onDemand: true,  requests: false, scheduling: false, priority: false },
-  basic: { maxAccounts: 3,  tasksPerWeek: null,  onDemand: true,  requests: true,  scheduling: false, priority: false },
-  pro:   { maxAccounts: 10, tasksPerWeek: null,  onDemand: true,  requests: true,  scheduling: true,  priority: true  },
+export const TIER_LIMITS = {
+  TRIAL: { platformCount: 17, scheduling: true, rush: true, classroomWeekly: Infinity, solverDaily: Infinity, examPredictor: true, revisionGuides: true, settingsDepth: "full" },
+  BASIC: { platformCount: 8, scheduling: false, rush: false, classroomWeekly: 5, solverDaily: 25, examPredictor: false, revisionGuides: false, settingsDepth: "platform" },
+  PRO:   { platformCount: 17, scheduling: true, rush: true, classroomWeekly: Infinity, solverDaily: Infinity, examPredictor: true, revisionGuides: true, settingsDepth: "full" },
+  EXPIRED: { platformCount: 0, scheduling: false, rush: false, classroomWeekly: 0, solverDaily: 0, examPredictor: false, revisionGuides: false, settingsDepth: "none" },
 };
 ```
 
-`getEffectiveTier`: returns "free" if `tierExpiresAt` is in the past, otherwise returns `tier`.
-`checkTierLimit`: counts user's jobs this week (Monday 00:00 UTC), compares to tier limit.
-
-- [ ] **Step 7: Run tier tests to verify they pass**
-
-Expected: PASS
-
-- [ ] **Step 8: Implement `src/lib/platforms.ts`**
-
-Array of `{ value, label }` for all 17 platforms. E.g. `{ value: "maths", label: "Sparx Maths" }`.
-
-- [ ] **Step 9: Commit**
-
-```bash
-git add -A
-git commit -m "add crypto, tier logic, and platform definitions"
-```
-
----
-
-### Task 4: Access Code System
-
-**Files:**
-- Create: `src/lib/codes.ts`, `src/app/api/redeem/route.ts`, `src/app/api/admin/codes/route.ts`
-- Test: `src/lib/__tests__/codes.test.ts`
-
-**Interfaces:**
-- Consumes: `db` from `src/lib/db.ts`, `AccessCode` and `User` models, `isAdmin` from `src/lib/admin.ts`
-- Produces:
-  - `generateCode(tier: string, durationDays: number, maxUses?: number): Promise<AccessCode>` from `src/lib/codes.ts`
-  - `redeemCode(userId: string, code: string): Promise<{ success: boolean, error?: string }>` from `src/lib/codes.ts`
-  - `POST /api/redeem` accepts `{ code }`, redeems for session user
-  - `GET/POST /api/admin/codes` — list all codes / generate new code
-
-- [ ] **Step 1: Write failing test for code generation and redemption**
-
+- [ ] **Step 1:** Write failing tests:
 ```typescript
-test("generateCode creates code with correct tier and duration", async () => { ... });
-test("redeemCode upgrades user tier and sets expiry", async () => { ... });
-test("redeemCode fails on already-used single-use code", async () => { ... });
-test("redeemCode fails if user already has active non-free tier", async () => { ... });
+test("TIER_LIMITS.BASIC.platformCount === 8")
+test("TIER_LIMITS.PRO.scheduling === true")
+test("getEffectiveTier returns EXPIRED when tierExpiresAt is past")
+test("getEffectiveTier returns tier when not expired")
+test("redeemCode activates tier and sets expiry")
+test("redeemed code returns 409 on second attempt")
+test("API route returns 403 for expired user")
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [ ] **Step 2:** Run tests. Expected: FAIL.
 
-- [ ] **Step 3: Implement `src/lib/codes.ts`**
+- [ ] **Step 3:** Implement `src/lib/tiers.ts`.
 
-`generateCode`: creates a random 12-char alphanumeric code prefixed with tier (e.g. `PRO-A8F3K2M9X1B4`). Stores in DB.
-`redeemCode`: validates code exists, not expired, uses < maxUses. Checks user doesn't already have active paid tier. Updates user's `tier` and `tierExpiresAt` (now + durationDays). Increments `currentUses`. Sets `redeemedBy` if single-use. All in a transaction.
+- [ ] **Step 4:** Implement code generation (admin POST) and redemption (user POST, transaction: validate → update user → mark code).
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [ ] **Step 5:** Implement `expiry-worker.ts` — finds expired users, sets tier `EXPIRED`, disables schedules.
 
-- [ ] **Step 5: Implement `POST /api/redeem`**
+- [ ] **Step 6:** Write expiry worker tests:
+```typescript
+test("expires users past tierExpiresAt")
+test("does not expire users with future expiry")
+test("expiry disables all user schedules")
+```
 
-Protected route (requires session). Accepts `{ code }`. Calls `redeemCode`. Returns result.
+- [ ] **Step 7:** Run all tests. Expected: PASS.
 
-- [ ] **Step 6: Implement `GET/POST /api/admin/codes`**
-
-Admin-only. GET returns all codes with usage stats. POST accepts `{ tier, durationDays, maxUses }`, calls `generateCode`, returns the new code.
-
-- [ ] **Step 7: Commit**
-
+- [ ] **Step 8:** Commit.
 ```bash
-git add -A
-git commit -m "add access code generation and redemption system"
+git add -A && git commit -m "tier system: access codes, redemption, auto-expiry worker"
 ```
 
 ---
@@ -436,364 +325,540 @@ git commit -m "add access code generation and redemption system"
 ### Task 5: Connected Accounts (Credential Vault)
 
 **Files:**
-- Create: `src/app/api/accounts/route.ts`, `src/app/dashboard/accounts/page.tsx`, `src/components/dashboard/account-card.tsx`
-- Test: manual — add account, verify encrypted in DB, list accounts
+- Create: `src/app/api/accounts/route.ts`, `tests/api/accounts.test.ts`, `src/app/(dashboard)/accounts/page.tsx`, `src/components/dashboard/account-card.tsx`
 
 **Interfaces:**
-- Consumes: `encrypt`/`decrypt` from `src/lib/crypto.ts`, `db`, `PLATFORMS`, `TIERS`, `getEffectiveTier`
-- Produces: `GET /api/accounts` returns user's connected accounts (without passwords), `POST /api/accounts` adds one, `DELETE /api/accounts?id=X` removes one
+- Consumes: `encrypt`/`decrypt` from Task 2, `requireActiveTier` from Task 3, `TIER_LIMITS` from Task 4, `db` from Task 1.
+- Produces: `POST /api/accounts`, `GET /api/accounts`, `DELETE /api/accounts/[id]`. Response never includes credentials.
 
-- [ ] **Step 1: Implement `GET/POST/DELETE /api/accounts`**
+- [ ] **Step 1:** Write failing tests:
+```typescript
+test("create account encrypts credentials")
+test("create duplicate platform returns 409")
+test("create account over tier platform limit returns 403")
+test("list accounts never includes encrypted fields")
+test("delete account removes from DB")
+```
 
-GET: returns user's connected accounts (id, platform, username, alias — no password).
-POST: accepts `{ platform, username, password }`. Checks tier account limit. Encrypts password. Stores.
-DELETE: accepts `?id=X`. Verifies ownership. Cascades to jobs/schedules.
+- [ ] **Step 2:** Run tests. Expected: FAIL.
 
-- [ ] **Step 2: Build accounts page at `src/app/dashboard/accounts/page.tsx`**
+- [ ] **Step 3:** Implement API. POST validates platform key, uniqueness, tier limit. Encrypts username + password.
 
-Lists connected accounts as cards. "Add Account" dialog with platform dropdown, username, password fields. Delete button per account.
+- [ ] **Step 4:** Build accounts page — card grid, "Add Account" dialog, delete with confirmation.
 
-- [ ] **Step 3: Build `src/components/dashboard/account-card.tsx`**
+- [ ] **Step 5:** Run tests. Expected: PASS.
 
-Shows platform icon/label, username, alias. Delete button. No password shown.
-
-- [ ] **Step 4: Verify — add an account, check DB has encrypted password, list shows it without password**
-
-- [ ] **Step 5: Commit**
-
+- [ ] **Step 6:** Commit.
 ```bash
-git add -A
-git commit -m "add encrypted credential vault and accounts UI"
+git add -A && git commit -m "connected accounts: encrypted vault, tier-limited"
 ```
 
 ---
 
-### Task 6: Dashboard Layout + Overview
+### Task 6: Job System + SenAI Integration
 
 **Files:**
-- Create: `src/app/dashboard/layout.tsx`, `src/app/dashboard/page.tsx`, `src/components/dashboard/sidebar.tsx`, `src/components/dashboard/usage-stats.tsx`
-- Modify: `src/app/layout.tsx` (add session provider)
+- Create: `src/lib/senai.ts`, `src/lib/queue.ts`, `tests/lib/queue.test.ts`, `src/app/api/jobs/route.ts`, `src/app/api/jobs/[id]/route.ts`, `src/workers/job-worker.ts`, `tests/workers/job-worker.test.ts`, `src/app/(dashboard)/jobs/page.tsx`, `src/components/dashboard/job-card.tsx`
 
 **Interfaces:**
-- Consumes: `getServerSession` from `src/lib/auth.ts`, `getEffectiveTier` from `src/lib/tiers.ts`, `db`
-- Produces: Dashboard shell (sidebar + main area) wrapping all `/dashboard/*` pages
+- Consumes: `decrypt` from Task 2, `requireActiveTier` from Task 3, `db` from Task 1.
+- Produces: `enqueueJob(userId, accountId, opts?)`, `dequeueJob()`, `processNextJob()`. API: POST `/api/jobs`, POST `/api/jobs/run-all`, PATCH `/api/jobs/[id]`.
 
-- [ ] **Step 1: Add SessionProvider to root layout**
+- [ ] **Step 1:** Write failing tests:
+```typescript
+test("enqueueJob creates QUEUED job with correct priority")
+test("rush job gets higher priority")
+test("rejects job when account has active job")
+test("dequeueJob returns highest priority QUEUED job")
+test("processNextJob calls SenAI sign_in then start_tasks")
+test("failed SenAI call sets job to FAILED")
+```
 
-Wrap children in NextAuth SessionProvider in `src/app/layout.tsx`.
+- [ ] **Step 2:** Run tests. Expected: FAIL.
 
-- [ ] **Step 2: Build sidebar at `src/components/dashboard/sidebar.tsx`**
+- [ ] **Step 3:** Implement `senai.ts` — wraps MCP tools: `signIn`, `startTasks`, `getJobStatus`, `pauseJob`, `cancelJob`, `resumeJob`.
 
-Links: Overview, Accounts, Jobs, Schedules (Pro badge), Redeem Code. Admin link if user is admin. Current tier badge. User email at bottom with sign-out.
+- [ ] **Step 4:** Implement `queue.ts` — `enqueueJob` (blocks if active job on account, priority: rush=100, Pro=10, Basic=0), `dequeueJob` (atomic select + mark RUNNING).
 
-- [ ] **Step 3: Build dashboard layout at `src/app/dashboard/layout.tsx`**
+- [ ] **Step 5:** Implement `job-worker.ts` — dequeue → decrypt → signIn → startTasks → poll status → update row.
 
-Protected — redirects to /login if no session. Auto-downgrades expired tiers (checks `tierExpiresAt`, updates to "free" in DB if expired). Renders sidebar + children.
+- [ ] **Step 6:** Implement API routes: single start, Run All, pause/resume/cancel/retry.
 
-- [ ] **Step 4: Build overview page at `src/app/dashboard/page.tsx`**
+- [ ] **Step 7:** Build jobs page — active jobs, Run All button, history table, per-job controls.
 
-Cards: current tier + expiry, tasks this week (count / limit), connected accounts count, active jobs count. Recent jobs list (last 5).
+- [ ] **Step 8:** Run tests. Expected: PASS.
 
-- [ ] **Step 5: Build `src/components/dashboard/usage-stats.tsx`**
-
-Stat cards component used by overview. Shows tier, usage fraction, account count.
-
-- [ ] **Step 6: Verify — login, see dashboard with correct tier info and empty stats**
-
-- [ ] **Step 7: Commit**
-
+- [ ] **Step 9:** Commit.
 ```bash
-git add -A
-git commit -m "add dashboard layout, sidebar, and overview page"
+git add -A && git commit -m "job system: queue, SenAI MCP, Run All, controls"
 ```
 
 ---
 
-### Task 7: Jobs System (API + UI)
+### Task 7: Platform Settings + Activity Log
 
 **Files:**
-- Create: `src/app/api/jobs/route.ts`, `src/app/api/jobs/[id]/route.ts`, `src/app/dashboard/jobs/page.tsx`, `src/components/dashboard/job-card.tsx`
-- Test: manual — create a job, see it in list, check status
+- Create: `src/lib/settings.ts`, `tests/lib/settings.test.ts`, `src/app/api/settings/route.ts`, `src/app/(dashboard)/settings/page.tsx`, `src/app/(dashboard)/activity/page.tsx`, `src/app/api/activity/route.ts`
 
 **Interfaces:**
-- Consumes: `db`, `getEffectiveTier`, `checkTierLimit`, `decrypt`
-- Produces: `POST /api/jobs` creates a job (queued), `GET /api/jobs` lists user's jobs, `GET /api/jobs/[id]` single job status, `DELETE /api/jobs/[id]` cancels a queued job
+- Consumes: `db` from Task 1, `requireActiveTier` from Task 3, `TIER_LIMITS` from Task 4.
+- Produces: `resolveSettings(userId, platform, accountId?, scheduleId?): ResolvedSettings`. `logActivity(userId, action, details)`.
 
-- [ ] **Step 1: Implement jobs API routes**
+- [ ] **Step 1:** Write failing tests:
+```typescript
+test("resolveSettings returns global defaults when no overrides")
+test("platform override merges over global")
+test("account override merges over platform")
+test("schedule override merges over account")
+test("Basic tier blocked from per-account overrides")
+test("logActivity creates ActivityLog row")
+```
 
-POST `/api/jobs`: accepts `{ connectedAccountId, tasks?: string[] }`. Checks tier limit. Creates job with status "queued", priority true if Pro. Returns job.
-GET `/api/jobs`: returns user's jobs, newest first, with pagination.
-GET `/api/jobs/[id]`: returns single job with full detail.
-DELETE `/api/jobs/[id]`: sets status to "cancelled" if still queued.
+- [ ] **Step 2:** Run tests. Expected: FAIL.
 
-- [ ] **Step 2: Build jobs page at `src/app/dashboard/jobs/page.tsx`**
+- [ ] **Step 3:** Implement cascade: load all PlatformSettings for user, filter by scope chain, deep-merge. Per-platform schema map for valid keys.
 
-Two sections: active jobs (queued/running) and history (completed/failed). "New Job" button opens flow: select account -> shows tasks (placeholder until worker is built) -> confirm. Each job shows as a card.
+- [ ] **Step 4:** Implement APIs and pages.
 
-- [ ] **Step 3: Build `src/components/dashboard/job-card.tsx`**
+- [ ] **Step 5:** Run tests. Expected: PASS.
 
-Shows: account platform + username, status badge (color-coded), task count, created time, result summary if completed. Cancel button for queued jobs.
-
-- [ ] **Step 4: Verify — create a job via the UI, see it appear as queued**
-
-- [ ] **Step 5: Commit**
-
+- [ ] **Step 6:** Commit.
 ```bash
-git add -A
-git commit -m "add jobs API and dashboard jobs page"
+git add -A && git commit -m "platform settings cascade, activity log"
 ```
 
 ---
 
-### Task 8: Scheduling System (Pro Only)
+### Task 8: Dashboard + Admin + Landing + Status
 
 **Files:**
-- Create: `src/app/api/schedules/route.ts`, `src/app/dashboard/schedules/page.tsx`, `src/components/dashboard/schedule-form.tsx`
-- Test: manual — create schedule, verify stored
-
-**Interfaces:**
-- Consumes: `db`, `getEffectiveTier`, `TIERS`
-- Produces: `GET/POST/DELETE /api/schedules`. Schedule model used by job worker (Task 10).
-
-- [ ] **Step 1: Implement schedules API**
-
-POST `/api/schedules`: accepts `{ connectedAccountId, day, hour, minute }`. Rejects if user tier is not Pro (after `getEffectiveTier` check). Creates schedule.
-GET `/api/schedules`: returns user's schedules.
-DELETE `/api/schedules?id=X`: deletes schedule, verifies ownership.
-
-- [ ] **Step 2: Build schedules page at `src/app/dashboard/schedules/page.tsx`**
-
-Gate: shows upgrade prompt if not Pro. Otherwise: list of schedules with enable/disable toggle, delete. "Add Schedule" form.
-
-- [ ] **Step 3: Build `src/components/dashboard/schedule-form.tsx`**
-
-Dropdowns: connected account, day of week, hour (00-23), minute (00/05/10/.../55). Submit creates schedule.
-
-- [ ] **Step 4: Verify — create a schedule as a Pro user, see it listed**
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add -A
-git commit -m "add scheduling system for Pro tier"
-```
-
----
-
-### Task 9: Redeem Code Page
-
-**Files:**
-- Create: `src/app/dashboard/redeem/page.tsx`
-- Test: manual — generate code via admin API, redeem it, verify tier changes
-
-**Interfaces:**
-- Consumes: `POST /api/redeem`
-- Produces: Redeem page in dashboard
-
-- [ ] **Step 1: Build redeem page at `src/app/dashboard/redeem/page.tsx`**
-
-Simple form: input for code, submit button. Shows current tier and expiry. On success: confetti or success message showing new tier and expiry. On error: shows reason.
-
-- [ ] **Step 2: Verify — use a test code, see tier update in dashboard overview**
-
-- [ ] **Step 3: Commit**
-
-```bash
-git add -A
-git commit -m "add code redemption page"
-```
-
----
-
-### Task 10: Admin Panel
-
-**Files:**
-- Create: `src/app/admin/layout.tsx`, `src/app/admin/page.tsx`, `src/app/admin/customers/page.tsx`, `src/app/admin/codes/page.tsx`, `src/app/admin/jobs/page.tsx`, `src/app/admin/status/page.tsx`, `src/app/api/admin/customers/route.ts`, `src/app/api/admin/jobs/route.ts`, `src/app/api/admin/status/route.ts`, `src/components/admin/customer-table.tsx`, `src/components/admin/code-generator.tsx`, `src/components/admin/job-table.tsx`
-- Test: manual — access as admin, manage customers, generate codes
-
-**Interfaces:**
-- Consumes: `isAdmin`, `db`, `generateCode`, all models
-- Produces: Full admin panel at `/admin/*`
-
-- [ ] **Step 1: Build admin layout at `src/app/admin/layout.tsx`**
-
-Server-side admin guard: gets session, checks `isAdmin(session.user.email)`, redirects to dashboard if not admin. Admin nav: Overview, Customers, Codes, Jobs, Status.
-
-- [ ] **Step 2: Build admin overview at `src/app/admin/page.tsx`**
-
-Stats cards: total users, active paid users, jobs today, jobs this week. Revenue is manual so not tracked here.
-
-- [ ] **Step 3: Implement admin customers API at `src/app/api/admin/customers/route.ts`**
-
-GET: all users with job counts and tier info.
-PATCH: accepts `{ userId, tier, tierExpiresAt }` to manually set a user's tier.
-
-- [ ] **Step 4: Build customers page at `src/app/admin/customers/page.tsx` + `customer-table.tsx`**
-
-Table: email, tier, expiry, accounts count, jobs count, joined date. Click row to edit tier/expiry via dialog.
-
-- [ ] **Step 5: Build codes page at `src/app/admin/codes/page.tsx` + `code-generator.tsx`**
-
-Generator form: tier dropdown, duration (7/30/90 days), max uses. Generated codes shown in a table with copy button. Existing codes table: code, tier, duration, uses/max, created.
-
-- [ ] **Step 6: Implement admin jobs API at `src/app/api/admin/jobs/route.ts`**
-
-GET: all jobs across all users, with user email and account info. Paginated.
-
-- [ ] **Step 7: Build admin jobs page at `src/app/admin/jobs/page.tsx` + `job-table.tsx`**
-
-Table: user email, platform, status, tasks, created, updated. Filter by status. Cancel button for queued jobs.
-
-- [ ] **Step 8: Implement admin status API at `src/app/api/admin/status/route.ts`**
-
-Calls SenAI's `get_platform_status` and `get_slots` (note: these are MCP tools, so this route will return mock/placeholder data until the worker integration in Task 11).
-
-- [ ] **Step 9: Build status page at `src/app/admin/status/page.tsx`**
-
-Shows platform status (up/down) and slot usage. Placeholder until MCP integration.
-
-- [ ] **Step 10: Verify — access admin as admin user, CRUD customers, generate codes, view jobs**
-
-- [ ] **Step 11: Commit**
-
-```bash
-git add -A
-git commit -m "add admin panel with customers, codes, jobs, and status"
-```
-
----
-
-### Task 11: Landing Page
-
-**Files:**
-- Create: `src/components/landing/hero.tsx`, `src/components/landing/platforms.tsx`, `src/components/landing/pricing.tsx`, `src/components/landing/how-it-works.tsx`
+- Create: `src/app/(dashboard)/layout.tsx`, `src/components/dashboard/sidebar.tsx`, admin pages (overview, customers, codes, jobs), `src/lib/capacity.ts`, `tests/lib/capacity.test.ts`, landing page components, `src/app/status/page.tsx`
 - Modify: `src/app/page.tsx`
 
 **Interfaces:**
-- Consumes: `PLATFORMS` from `src/lib/platforms.ts`, `TIERS` from `src/lib/tiers.ts`
-- Produces: Public landing page at `/`
+- Consumes: `requireAdmin` from Task 3, `db` from Task 1.
+- Produces: `checkCapacity(): {jobsToday, schedulesUsed, warnings[]}`. Dashboard layout. Admin panel. Landing page. Status page.
 
-- [ ] **Step 1: Build hero component**
-
-Headline: "Your homework, done." Subtext: "Delta automates your school homework across 17+ platforms. Sign up, connect your account, sit back." CTA button to register.
-
-- [ ] **Step 2: Build platforms component**
-
-Grid of supported platform logos/names. "And more" indicator.
-
-- [ ] **Step 3: Build pricing component**
-
-Three-column pricing table matching the tier spec. Free / Basic / Pro with feature lists. CTA: "Get Started" for free, "Get a Code" for paid (since no payment processor).
-
-- [ ] **Step 4: Build how-it-works component**
-
-Three steps: 1) Sign up and connect your school account, 2) Pick your tasks or set a schedule, 3) Sit back while Delta handles it.
-
-- [ ] **Step 5: Assemble landing page in `src/app/page.tsx`**
-
-Hero -> Platforms -> How It Works -> Pricing -> Footer with links.
-
-- [ ] **Step 6: Verify — landing page looks good, links work**
-
-- [ ] **Step 7: Commit**
-
-```bash
-git add -A
-git commit -m "add landing page with hero, platforms, pricing, how-it-works"
-```
-
----
-
-### Task 12: Auto Tier Expiry
-
-**Files:**
-- Modify: `src/app/dashboard/layout.tsx` (already checks on page load)
-- Create: `src/app/api/cron/expire-tiers/route.ts`
-- Test: `src/lib/__tests__/tiers.test.ts` (add expiry test)
-
-**Interfaces:**
-- Consumes: `db`
-- Produces: `POST /api/cron/expire-tiers` — batch downgrades all expired users. Also disables their schedules.
-
-- [ ] **Step 1: Write failing test for batch expiry**
-
+- [ ] **Step 1:** Write failing capacity tests:
 ```typescript
-test("expireTiers downgrades expired users and disables their schedules", async () => { ... });
+test("checkCapacity warns at 40 jobs/day")
+test("checkCapacity critical at 48 jobs/day")
+test("checkCapacity ok under thresholds")
 ```
 
-- [ ] **Step 2: Implement `POST /api/cron/expire-tiers`**
+- [ ] **Step 2:** Run tests. Expected: FAIL.
 
-Finds all users where `tier != "free"` and `tierExpiresAt < now()`. Updates their tier to "free", nulls `tierExpiresAt`. For each downgraded user: if they had schedules, disable them. If they have more connected accounts than the free limit, keep the oldest one(s) up to the limit — don't delete, just prevent new jobs. Protected by a secret in `CRON_SECRET` env var.
+- [ ] **Step 3:** Implement `capacity.ts`.
 
-- [ ] **Step 3: Run test to verify it passes**
+- [ ] **Step 4:** Build dashboard layout — sidebar, trial banner, hours counter, dark/light toggle.
 
-- [ ] **Step 4: Verify — create a user with expired tier, hit the endpoint, confirm downgrade**
+- [ ] **Step 5:** Build dashboard overview — stat cards, quick actions, recent jobs.
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 6:** Build admin: overview, customers (tier management), codes (generator + table), jobs (all, filters).
 
+- [ ] **Step 7:** Build landing page — hero, platforms grid, how it works, pricing, user counter, FAQ.
+
+- [ ] **Step 8:** Build status page — SenAI `get_platform_status`, no auth.
+
+- [ ] **Step 9:** Run tests + `npm run build`. Expected: PASS, compiles.
+
+- [ ] **Step 10:** Commit.
 ```bash
-git add -A
-git commit -m "add automatic tier expiry with schedule disabling"
+git add -A && git commit -m "dashboard, admin panel, landing page, status page"
 ```
 
 ---
 
-### Task 13: Job Worker (SenAI MCP Integration)
+## Phase 2: Scheduling + Live Updates
+
+### Task 9: Schedule System
 
 **Files:**
-- Create: `src/workers/job-worker.ts`, `src/app/api/worker/route.ts`
-- Modify: `src/app/api/admin/status/route.ts` (replace placeholder with real calls)
-- Test: manual — trigger a job, watch it execute via SenAI
+- Create: `src/app/api/schedules/route.ts`, `tests/api/schedules.test.ts`, `src/workers/schedule-worker.ts`, `tests/workers/schedule-worker.test.ts`, `src/app/(dashboard)/schedules/page.tsx`
 
 **Interfaces:**
-- Consumes: `db`, `decrypt` from `src/lib/crypto.ts`, all SenAI MCP tools
-- Produces: Worker that polls DB for queued jobs, executes them through SenAI, updates status. `POST /api/worker` triggers one poll cycle.
+- Consumes: `requireActiveTier` from Task 3, `TIER_LIMITS` from Task 4, `enqueueJob` from Task 6.
+- Produces: CRUD `/api/schedules` (Pro only, 1 per platform). `checkDueSchedules()`.
 
-- [ ] **Step 1: Implement job worker at `src/workers/job-worker.ts`**
+- [ ] **Step 1:** Write failing tests:
+```typescript
+test("create schedule enforces Pro tier")
+test("create duplicate platform schedule returns 409")
+test("checkDueSchedules enqueues job for due schedule")
+test("runsLimit stops after N runs")
+test("disabled schedule does not fire")
+test("holidayMode prevents firing")
+test("downgrade disables Pro-only schedules")
+```
 
-`processNextJob()`:
-1. Query DB for oldest queued job (Pro priority first)
-2. Decrypt the connected account's password
-3. Call SenAI `sign_in` with the account credentials
-4. Poll `get_sign_in` until ready
-5. If job has specific tasks: call `start_tasks` with those task ids
-6. If no specific tasks: call `start_tasks` with all available tasks (respecting tier limits)
-7. Poll `get_job` until completed or failed
-8. Update job status and result in DB
-9. Handle errors: set job to "failed" with error message
+- [ ] **Step 2:** Run tests. Expected: FAIL.
 
-- [ ] **Step 2: Implement schedule checker in worker**
+- [ ] **Step 3:** Implement schedule API + worker.
 
-`checkSchedules()`:
-1. Query enabled schedules where day matches today and hour:minute has passed and lastRunAt is not today
-2. For each due schedule: create a job (queued) for that account
-3. Update schedule's lastRunAt
+- [ ] **Step 4:** Build schedules page — Pro gate, list, create form, holiday toggle.
 
-- [ ] **Step 3: Create `POST /api/worker` route**
+- [ ] **Step 5:** Run tests. Expected: PASS.
 
-Protected by `CRON_SECRET`. Calls `processNextJob()` in a loop until no queued jobs remain, then calls `checkSchedules()`. This route is hit by an external cron (or manually).
-
-- [ ] **Step 4: Update admin status route with real SenAI calls**
-
-Replace placeholder with actual `get_platform_status` and `get_slots` calls via the MCP tools.
-
-- [ ] **Step 5: Verify — add a connected account, create a job, trigger the worker, watch SenAI execute it**
-
-- [ ] **Step 6: Commit**
-
+- [ ] **Step 6:** Commit.
 ```bash
-git add -A
-git commit -m "add job worker with SenAI MCP integration and schedule checking"
+git add -A && git commit -m "scheduling: Pro-only, 1 per platform, holiday mode"
 ```
 
 ---
 
-### Review Focus Tests
+### Task 10: SSE Live Updates
 
-Added to their owning tasks above:
+**Files:**
+- Create: `src/app/api/jobs/sse/route.ts`, `src/components/dashboard/job-progress.tsx`
+- Modify: `src/workers/job-worker.ts`, `src/app/(dashboard)/jobs/page.tsx`, `src/app/(dashboard)/page.tsx`
 
-1. **Expired tier + active schedule (Task 12, Step 2):** Expiry disables schedules. Worker skips disabled schedules.
-2. **Concurrent code redemption (Task 4, Step 1):** Test covers double-redeem. Transaction ensures atomicity.
-3. **Encryption key error (Task 3, Step 1):** Test covers wrong key/tag throwing descriptive error.
-4. **Free tier week boundary (Task 3, Step 5):** Week starts Monday 00:00 UTC. Test covers Sunday-to-Monday rollover.
-5. **Admin route protection (Task 10, Step 1):** Server-side guard in layout. API routes check `isAdmin` and return 403.
+**Interfaces:**
+- Produces: `GET /api/jobs/sse` — SSE stream with `job:progress`, `job:status`, `capacity:update` events.
+
+- [ ] **Step 1:** Implement SSE endpoint — `ReadableStream`, `text/event-stream`, heartbeat 15s, filtered to user.
+
+- [ ] **Step 2:** Modify job worker — write progress to DB, SSE picks up via polling.
+
+- [ ] **Step 3:** Build `job-progress.tsx` — animated progress bar.
+
+- [ ] **Step 4:** Wire SSE into jobs page and overview.
+
+- [ ] **Step 5:** Run `npm run build`. Expected: compiles.
+
+- [ ] **Step 6:** Commit.
+```bash
+git add -A && git commit -m "SSE live updates: real-time job progress"
+```
+
+---
+
+### Task 11: Stats + Score Matching
+
+**Files:**
+- Create: `src/app/api/stats/route.ts`, `src/components/dashboard/heatmap.tsx`, `src/components/dashboard/weekly-report.tsx`, `src/lib/score-matching.ts`, `tests/lib/score-matching.test.ts`
+
+**Interfaces:**
+- Produces: `getTargetAccuracy(userId, platform): {min, max}`. `GET /api/stats`.
+
+- [ ] **Step 1:** Write failing tests:
+```typescript
+test("getTargetAccuracy returns range from historical scores")
+test("no history returns platform defaults")
+test("range stays within ±5% of mean")
+```
+
+- [ ] **Step 2:** Run tests. Expected: FAIL.
+
+- [ ] **Step 3:** Implement score matching + stats API + heatmap + weekly report components.
+
+- [ ] **Step 4:** Run tests. Expected: PASS.
+
+- [ ] **Step 5:** Commit.
+```bash
+git add -A && git commit -m "stats: hours saved, heatmap, weekly report, score matching"
+```
+
+---
+
+## Phase 3: Anti-Detection + Security
+
+### Task 12: Anti-Detection + 2FA + Wipe
+
+**Files:**
+- Create: `src/lib/anti-detection.ts`, `tests/lib/anti-detection.test.ts`, `src/app/api/answers/route.ts`, `src/app/(dashboard)/answers/page.tsx`, `src/lib/totp.ts`, `tests/lib/totp.test.ts`, `src/app/api/auth/2fa/route.ts`, `src/app/api/account/wipe/route.ts`
+- Modify: `src/workers/job-worker.ts`
+
+**Interfaces:**
+- Produces: `shouldRunNow(userId, platform): {allowed, reason?}`. `getProxyIp(): string`. `rememberAnswer`/`lookupAnswer`. `generate2FASecret()`. `verify2FAToken()`. `wipeUserData()`.
+
+- [ ] **Step 1:** Write failing tests for anti-detection, TOTP, and wipe.
+
+- [ ] **Step 2:** Run tests. Expected: FAIL.
+
+- [ ] **Step 3:** Implement anti-detection (timing, conflict, proxy, answer memory), TOTP, wipe.
+
+- [ ] **Step 4:** Integrate into job worker. Build bookwork lookup page.
+
+- [ ] **Step 5:** Run tests. Expected: PASS.
+
+- [ ] **Step 6:** Commit.
+```bash
+git add -A && git commit -m "anti-detection, 2FA, activity wipe, bookwork lookup"
+```
+
+---
+
+## Phase 4: Discord Bot
+
+### Task 13: Discord Bot Core
+
+**Files:**
+- Create: `src/discord/bot.ts`, `src/discord/index.ts`, `src/discord/lib/notify.ts`, command and event files for link, accounts, jobs, status.
+
+**Interfaces:**
+- Produces: `/link`, `/accounts`, `/jobs start|run-all|status`, `/status`. `notifyUser(userId, message)`.
+
+- [ ] **Step 1:** Set up Discord.js client, command registration.
+- [ ] **Step 2:** Implement `/link`, `/accounts`, `/jobs`, `/status`.
+- [ ] **Step 3:** Implement `notify.ts` — DM on job complete/fail, deadline approaching.
+- [ ] **Step 4:** Standalone entry at `src/discord/index.ts`.
+- [ ] **Step 5:** Run `npm run build`. Expected: compiles.
+- [ ] **Step 6:** Commit.
+```bash
+git add -A && git commit -m "Discord bot: core commands, linking, notifications"
+```
+
+---
+
+### Task 14: Discord Bot Full Features
+
+**Files:**
+- Create: settings, schedules, holiday, solver, answers, admin, classroom commands.
+- Modify: interaction handler, job worker, capacity.
+
+**Interfaces:**
+- Produces: Full command set mirroring website. Admin alerts to Discord channel.
+
+- [ ] **Step 1:** Implement `/settings`, `/schedules`, `/holiday`, `/solver`, `/answers`, `/classroom`.
+- [ ] **Step 2:** Implement `/admin` with capacity alerts to `DISCORD_ADMIN_CHANNEL`.
+- [ ] **Step 3:** Job worker sends Discord progress updates.
+- [ ] **Step 4:** Run `npm run build`. Expected: compiles.
+- [ ] **Step 5:** Commit.
+```bash
+git add -A && git commit -m "Discord bot: full features, admin alerts"
+```
+
+---
+
+## Phase 5: Classroom Engine
+
+### Task 15: Google OAuth + Assignment Scanning
+
+**Files:**
+- Create: `src/app/api/classroom/auth/route.ts`, `src/app/api/classroom/route.ts`, `src/lib/classroom.ts`, `src/app/(dashboard)/classroom/page.tsx`
+
+**Interfaces:**
+- Produces: `getAssignments(userId)`, `syncClassroom(userId)`. Google OAuth flow.
+
+- [ ] **Step 1:** Google OAuth flow — consent, store encrypted refresh token.
+- [ ] **Step 2:** Implement classroom client — `listCourses`, `listAssignments`, `getSubmissions`.
+- [ ] **Step 3:** `syncClassroom` — fetch → store assignments → extract due dates to CalendarEvent.
+- [ ] **Step 4:** API and classroom page with toggle controls.
+- [ ] **Step 5:** Commit.
+```bash
+git add -A && git commit -m "Classroom: Google OAuth, assignment scanning, toggleable"
+```
+
+---
+
+### Task 16: Style Learning + AI Drafts
+
+**Files:**
+- Create: `src/lib/style.ts`, `src/lib/drafts.ts`, `tests/lib/style.test.ts`, `src/app/api/classroom/style/route.ts`, `src/app/api/classroom/drafts/route.ts`
+
+**Interfaces:**
+- Produces: `analyzeStyle(texts): StyleProfile`. `generateDraft(assignment, profile): string`. `humanizeDraft(draft): string`.
+
+- [ ] **Step 1:** Write failing tests for style analysis and draft generation.
+- [ ] **Step 2:** Run tests. Expected: FAIL.
+- [ ] **Step 3:** Implement style learning (Claude API), draft generation, Detector Proof humanization.
+- [ ] **Step 4:** Implement APIs.
+- [ ] **Step 5:** Run tests. Expected: PASS.
+- [ ] **Step 6:** Commit.
+```bash
+git add -A && git commit -m "Classroom: style learning, AI drafts, Detector Proof"
+```
+
+---
+
+### Task 17: Classroom Worker + Review Workflow
+
+**Files:**
+- Create: `src/workers/classroom-worker.ts`, `tests/workers/classroom-worker.test.ts`
+- Modify: classroom page (review UI), Discord classroom command.
+
+**Interfaces:**
+- Produces: `classroomWorker` — scans every 30 min, generates drafts for toggled-on assignments.
+
+- [ ] **Step 1:** Write failing tests (skip disabled, generate for enabled, respect tier limits, skip global off).
+- [ ] **Step 2:** Run tests. Expected: FAIL.
+- [ ] **Step 3:** Implement worker + review UI + Discord command.
+- [ ] **Step 4:** Run tests. Expected: PASS.
+- [ ] **Step 5:** Commit.
+```bash
+git add -A && git commit -m "Classroom: worker, review workflow, Discord"
+```
+
+---
+
+## Phase 6: Homework Calendar
+
+### Task 18: Calendar + iCal + Google Sync
+
+**Files:**
+- Create: `src/app/api/calendar/route.ts`, `src/app/api/calendar/ical/route.ts`, `src/app/(dashboard)/calendar/page.tsx`, `src/lib/calendar.ts`, `tests/lib/calendar.test.ts`
+
+**Interfaces:**
+- Produces: `getCalendarEvents(userId, start, end)`. JSON + iCal endpoints.
+
+- [ ] **Step 1:** Write failing tests (merge sources, valid iCal, color by source).
+- [ ] **Step 2:** Run tests. Expected: FAIL.
+- [ ] **Step 3:** Implement calendar lib, APIs, iCal feed, page.
+- [ ] **Step 4:** Run tests. Expected: PASS.
+- [ ] **Step 5:** Commit.
+```bash
+git add -A && git commit -m "homework calendar: unified view, iCal, Google Calendar sync"
+```
+
+---
+
+## Phase 7: AI Solver
+
+### Task 19: Photo Solver + Chat
+
+**Files:**
+- Create: `src/app/api/solver/route.ts`, `src/app/api/solver/[chatId]/route.ts`, `src/app/(dashboard)/solver/page.tsx`, `src/lib/solver.ts`, `tests/lib/solver.test.ts`
+
+**Interfaces:**
+- Produces: `solveFromImage(userId, imageBuffer)`, `solveFollowUp(userId, chatId, message)`. API + chat UI.
+
+- [ ] **Step 1:** Write failing tests (vision call, daily limit, follow-up context).
+- [ ] **Step 2:** Run tests. Expected: FAIL.
+- [ ] **Step 3:** Implement solver + API + chat page.
+- [ ] **Step 4:** Run tests. Expected: PASS.
+- [ ] **Step 5:** Commit.
+```bash
+git add -A && git commit -m "AI solver: photo input, chat interface, daily limits"
+```
+
+---
+
+## Phase 8: Past Paper Vault
+
+### Task 20: Paper Library + AI Solutions
+
+**Files:**
+- Create: `src/app/api/papers/route.ts`, `src/app/(dashboard)/papers/page.tsx`, `src/lib/papers.ts`, `prisma/seed-papers.ts`
+
+**Interfaces:**
+- Produces: Browse, search, and solution endpoints. Paper seeder.
+
+- [ ] **Step 1:** Create seeder (5 subjects × 3 boards × 3 years sample).
+- [ ] **Step 2:** Implement `papers.ts` — `generateSolution` (Claude, cached), `searchByTopic`.
+- [ ] **Step 3:** APIs + papers page (browse tree, topic search, solution view).
+- [ ] **Step 4:** Commit.
+```bash
+git add -A && git commit -m "past paper vault: library, AI solutions, topic search"
+```
+
+---
+
+### Task 21: Exam Predictor + Revision Guides
+
+**Files:**
+- Create: `src/lib/exam-predictor.ts`, `tests/lib/exam-predictor.test.ts`, `src/app/api/papers/predictions/route.ts`, `src/app/api/papers/revision/route.ts`
+- Modify: papers page (predictor + revision tabs)
+
+**Interfaces:**
+- Produces: `predictTopics(board, subject): Prediction[]`. `getRevisionGuide(board, subject): string`. Pro-only.
+
+- [ ] **Step 1:** Write failing tests (frequency calc, recency boost, guide caching).
+- [ ] **Step 2:** Run tests. Expected: FAIL.
+- [ ] **Step 3:** Implement predictor + revision guide generator + APIs + UI tabs.
+- [ ] **Step 4:** Run tests. Expected: PASS.
+- [ ] **Step 5:** Commit.
+```bash
+git add -A && git commit -m "exam predictor, revision guides (Pro-only)"
+```
+
+---
+
+## Phase 9: Business Features
+
+### Task 22: Referrals + Credits + Passes
+
+**Files:**
+- Create: `src/app/api/referrals/route.ts`, `src/app/api/credits/route.ts`, `src/app/(dashboard)/referrals/page.tsx`, `src/lib/referrals.ts`, `tests/lib/referrals.test.ts`
+
+**Interfaces:**
+- Produces: `applyReferralCredit`, `spendCredits`. Referral page with QR code.
+
+- [ ] **Step 1:** Write failing tests (referral credit, credit deduction, seasonal pass, bulk codes).
+- [ ] **Step 2:** Run tests. Expected: FAIL.
+- [ ] **Step 3:** Implement referrals, credits, seasonal passes, bulk codes, QR code generation.
+- [ ] **Step 4:** Run tests. Expected: PASS.
+- [ ] **Step 5:** Commit.
+```bash
+git add -A && git commit -m "referrals, credits, seasonal passes, QR sharing"
+```
+
+---
+
+### Task 23: Waitlist + Admin Analytics
+
+**Files:**
+- Create: `src/app/api/waitlist/route.ts`, `src/app/(admin)/admin/analytics/page.tsx`, `src/app/(admin)/admin/waitlist/page.tsx`
+
+**Interfaces:**
+- Produces: Waitlist system + admin analytics dashboard.
+
+- [ ] **Step 1:** Implement waitlist (join, admin admit).
+- [ ] **Step 2:** Build analytics (signups, active users, jobs/day, platforms, churn).
+- [ ] **Step 3:** Build waitlist admin page.
+- [ ] **Step 4:** Commit.
+```bash
+git add -A && git commit -m "waitlist, admin analytics"
+```
+
+---
+
+### Task 24: Onboarding + Themes + PWA + QR Login + Changelog
+
+**Files:**
+- Create: `src/components/dashboard/onboarding-wizard.tsx`, `src/app/api/theme/route.ts`, `src/app/manifest.ts`, `src/app/api/qr-login/route.ts`, `src/components/dashboard/changelog.tsx`
+- Modify: dashboard and root layouts.
+
+**Interfaces:**
+- Produces: Onboarding wizard. Theme system (presets: midnight, ocean, sunset, forest). PWA. QR login. Changelog.
+
+- [ ] **Step 1:** Build onboarding wizard (Welcome → Connect → Run → Schedule → Done).
+- [ ] **Step 2:** Implement themes (CSS variables, preset selector, persist to User.theme).
+- [ ] **Step 3:** Add PWA manifest + service worker + meta tags.
+- [ ] **Step 4:** Implement QR login (generate token, verify from scanned device).
+- [ ] **Step 5:** Build changelog panel with unread badge.
+- [ ] **Step 6:** Run `npm run build`. Expected: compiles.
+- [ ] **Step 7:** Commit.
+```bash
+git add -A && git commit -m "onboarding, themes, PWA, QR login, changelog"
+```
+
+---
+
+## Closing
+
+### Full Test Suite
+
+Run: `npx vitest run`
+Expected: All tests pass.
+
+Run: `npm run build`
+Expected: Next.js builds without errors.
+
+### Manual Smoke Test
+
+1. Register → 7-day Pro trial starts
+2. Connect a platform account → credentials encrypted in DB
+3. Start a job → SenAI MCP called, progress via SSE
+4. Redeem access code → tier changes
+5. Let trial expire → complete lockout
+6. Admin panel → non-admin gets 403
+7. Discord `/link` + `/jobs start` works
+8. Status page accessible without auth
+9. Holiday mode pauses schedules
+10. Run All triggers all platforms
+
+### Final Commit
+
+```bash
+git add -A && git commit -m "Delta v1: full platform ready for deployment"
+```
