@@ -21,8 +21,8 @@ const navItems = [
   { href: "/dashboard/accounts", label: "Accounts" },
   { href: "/dashboard/jobs", label: "Jobs" },
   { href: "/dashboard/schedules", label: "Schedules" },
-  { href: "/dashboard/calendar", label: "Calendar" },
-  { href: "/dashboard/solver", label: "Solver" },
+  { href: "/dashboard/answers", label: "Answers" },
+  { href: "/dashboard/activity", label: "Activity" },
   { href: "/dashboard/settings", label: "Settings" },
 ];
 

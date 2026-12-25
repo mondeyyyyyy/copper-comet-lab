@@ -213,7 +213,7 @@ model AnswerMemory {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId, platform, questionHash])
+  @@unique([userId, platform, questionHash])
 }
 
 model SolverChat {
