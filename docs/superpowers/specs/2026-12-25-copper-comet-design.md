@@ -1,13 +1,18 @@
-# Delta — Design Spec v2
+# Delta — Design Spec v3 (Final)
 
 ## What It Is
 
-A SaaS platform with two engines:
+A SaaS platform for UK students with four engines and two frontends:
 
-1. **Platform Engine** — Automates homework on 17 UK school platforms via SenAI MCP, with full feature parity (all settings, groups, schedules, independent learning, job controls).
-2. **Classroom Engine** — Connects to Google Classroom, scans assignments, learns the student's writing style from past submissions and pasted examples, generates AI-completed drafts, and notifies them to review and submit.
+**Engines:**
+1. **Platform Engine** — Automates homework on 17 UK school platforms via SenAI MCP, with full feature parity
+2. **Classroom Engine** — Google Classroom agent: scans assignments, learns writing style, generates AI drafts with detection bypass
+3. **AI Solver** — Photo-based question solver with chat interface
+4. **Past Paper Vault** — GCSE past papers with AI solutions + exam predictor
 
-Together they cover everything a student gets assigned: automated platform tasks (Sparx, MathsWatch, etc.) and written homework (essays, worksheets, documents).
+**Frontends:**
+5. **Website** — Full dashboard (Next.js)
+6. **Discord Bot** — Full mirror of all features, synced with website
 
 ## Target Audience
 
@@ -20,13 +25,15 @@ UK students using school learning platforms and Google Classroom.
 - Tailwind CSS + shadcn/ui
 - NextAuth (email/password + Google OAuth)
 - AES-256-GCM encryption for credential vault
-- Claude API (or similar) for Classroom Engine text generation
+- Claude API (or similar) for AI generation
+- Detector Proof API for AI humanization
 - Google Classroom API + Google Drive API (OAuth2)
-- Residential proxies (available if needed for scraping/API)
+- Discord.js for bot
+- Residential proxies for IP rotation
 
 ## Architecture
 
-Monolith. One Next.js app handles frontend, API routes, auth, and both engines. Job processing is database-backed queue with polling workers — one for SenAI platform jobs, one for Classroom agent jobs.
+Monolith with Discord bot sidecar. Next.js app handles website, API routes, auth, and all engines. Discord bot connects to the same database and API layer. Job processing is database-backed queue with polling workers.
 
 ---
 
@@ -58,7 +65,7 @@ Full feature parity with SenAI's MCP interface.
 
 ### Per-Platform Settings
 
-Each platform has tunables that customers can configure. Settings cascade: global defaults → platform defaults → per-account overrides → per-schedule overrides.
+Settings cascade: global defaults → platform defaults → per-account overrides → per-schedule overrides.
 
 **Common settings (most platforms):**
 - `min` / `max` — seconds per question (range)
@@ -102,6 +109,7 @@ Each platform has tunables that customers can configure. Settings cascade: globa
 ### Schedules
 
 - **One schedule per platform per customer** — prevents reselling
+- **Must be manually set up by user** — no auto-scheduling
 - Weekly recurring, tied to that platform's connected account
 - Day of week + hour + minute (or random time)
 - Optional task filter (match by name)
@@ -119,22 +127,35 @@ Each platform has tunables that customers can configure. Settings cascade: globa
 ### Job Controls
 
 - Start tasks (up to 5 at a time per sign-in)
+- **Run All** — One button to trigger every connected platform at once
+- **Rush mode** — Bumps a job to front of queue for urgent deadlines
 - Pause (up to 10 minutes)
 - Resume
 - Cancel
 - Retry (within 24 hours)
 - Live progress tracking
-- Discord DM notifications (optional per job)
 
-### Slots & Capacity
+### Anti-Detection
 
-- 23 slots per platform, 73 total
-- Dashboard shows current slot usage and when slots free up
+- **Score history matching** — Analyze student's historical scores per platform, keep bot accuracy in the same range to avoid suspicious jumps
+- **Submission timing** — Toggleable option to only complete homework during realistic hours (after school, evening). Never at 3am
+- **IP rotation** — Each job logs in from a different residential proxy IP. No datacenter IPs
+- **Conflict detection** — If the student is currently logged into a platform, don't run a job and clash with their session
+- **Answer memory** — Remember answers to previously seen questions for consistency. Same bookwork check = same answer every time
 
-### History
+### Bookwork Check Lookup
+
+- Searchable log of all answers the bot gave per platform
+- Student can look up "what did I answer for question 3b" if a teacher asks
+- Filtered by platform, date, topic
+
+### History & Tracking
 
 - Past jobs with results
-- Hours saved tracking (weekly)
+- **Hours saved counter** — Running total, displayed prominently
+- **Weekly report** — Auto-generated summary: tasks completed, hours saved, average scores
+- **Completion heatmap** — GitHub-style calendar of homework completion over weeks/months
+- **Activity log** — Detailed log of every action Delta took
 
 ---
 
@@ -151,7 +172,7 @@ Each platform has tunables that customers can configure. Settings cascade: globa
 - List all courses the student is enrolled in
 - Scan for upcoming/overdue assignments
 - Extract: title, instructions, due date, rubric (if any), attached resources
-- Show assignments in dashboard sorted by due date
+- **Due date auto-detection** — Automatically pull due dates into the homework calendar
 
 ### Writing Style Learning
 
@@ -167,20 +188,122 @@ Style profile per student:
 - Common phrases and transitions
 - Subject-specific tendencies
 
+### Auto Typer
+
+- Mimics the user's typing style and speed
+- Uses style profile to match their natural patterns
+- For when work needs to look like it was typed by them
+
 ### AI Draft Generation
 
 - Takes assignment instructions + rubric + style profile
 - Generates a completed draft matching the student's style
+- **AI detection bypass** — Runs draft through Detector Proof API to humanize text
 - Outputs as a Google Doc (or plain text in dashboard)
 - Supports regeneration with adjustments
+
+### Toggleable Automation
+
+- **Per-assignment control** — Student can toggle automation on/off for each assignment
+- **Global toggle** — Master switch to pause all Classroom automation (do homework yourself mode)
+- Assignments with automation off still appear in the homework calendar and send deadline reminders
+- Student can switch an assignment from manual to automated at any time before the due date
 
 ### Review Workflow
 
 1. Agent scans Classroom → finds new assignment
-2. Generates draft → saves to dashboard
-3. Notifies customer (dashboard notification, email if configured later)
-4. Customer reviews: approve, edit, regenerate, or dismiss
-5. Approved draft → customer submits manually (or auto-submit if enabled later)
+2. If automation is on for that assignment: generates draft → runs through Detector Proof → saves to dashboard
+3. If automation is off: assignment just appears in calendar with deadline reminder
+4. Notifies customer (dashboard + Discord)
+5. Customer reviews: approve, edit, regenerate, or dismiss
+6. Approved draft → customer submits manually
+
+---
+
+## Engine 3: AI Solver
+
+### Photo Input
+
+- Upload a photo of a question (worksheet, textbook, whiteboard, screen)
+- AI extracts the question via OCR/vision
+- Works on web dashboard and Discord (upload image)
+
+### Chat Interface
+
+- Answers appear in a chat-style conversation
+- Student can ask follow-up questions
+- Shows step-by-step working
+- Supports multiple subjects: maths, science, English, languages, etc.
+
+### Integration
+
+- Answers feed into bookwork check lookup if relevant
+- Can be used alongside past paper vault
+
+---
+
+## Engine 4: GCSE Past Paper Vault
+
+### Paper Library
+
+- Past papers from all major exam boards: AQA, Edexcel, OCR, WJEC
+- Organized by subject, exam board, year, paper number
+- Searchable by topic across all papers
+
+### AI Solutions
+
+- Every question answered with full worked solutions
+- Mark scheme comparison — official mark scheme alongside AI solution
+- Topic-tagged for search
+
+### Exam Predictor
+
+- Analyze topic frequency across past papers
+- Predict likely topics for upcoming exam series
+- "Quadratics appeared in 8/10 papers but not the last 2 — high chance"
+
+### AI Revision Guides
+
+- AI-generated revision notes per GCSE subject
+- Based on past paper patterns and exam board specifications
+- Concise, exam-focused content
+
+---
+
+## Homework Calendar
+
+- Unified view of all due dates across every connected platform + Google Classroom
+- **Due date auto-detection** — Pulled automatically from platforms and Classroom
+- **Google Calendar sync** — Push due dates as calendar events
+- **iCal feed** — Universal calendar URL for Apple Calendar, Outlook, etc.
+- **Deadline reminders** — Notifications before due dates even for non-automated homework
+- Color-coded by platform/source
+
+---
+
+## Frontends
+
+### Website Dashboard
+
+- Full-featured Next.js web app
+- **Dark/light mode + custom themes** — Accent colors and presets
+- **Onboarding wizard** — Step-by-step first-time setup
+- **Quick actions** — Pin most-used actions to dashboard home
+- **Run All button** — One click to trigger every platform
+- **Holiday mode** — Toggle to pause all schedules and jobs
+- **Changelog feed** — In-dashboard "What's New"
+- **PWA support** — Works as an app on phone
+- **Phone widget** — Shows next due homework + quick-run button
+- **QR code login** — Scan to log in from phone
+
+### Discord Bot
+
+- Full mirror of all website features
+- Same API backend, same database
+- Commands for: managing accounts, running jobs, checking status, solver chat, past papers, calendar, settings
+- Notifications: job completions, deadline reminders, weekly reports
+- Image upload for AI solver
+- Synced with website in real time
 
 ---
 
@@ -193,60 +316,107 @@ Style profile per student:
 | Platform accounts | 1 per platform (up to 3 platforms) | 1 per platform (up to 8 platforms) | 1 per platform (all 17) |
 | Platform tasks/week | 2 total | Unlimited | Unlimited |
 | Platform scheduling | No | No | 1 per platform |
-| Platform priority queue | No | No | Yes |
+| Rush mode | No | No | Yes |
 | Classroom connection | No | 1 Google account | 1 Google account |
 | Classroom drafts/week | 0 | 5 | Unlimited |
 | Style learning | No | Pasted only | Pasted + past submissions |
+| AI Solver | 5 questions/day | 25 questions/day | Unlimited |
+| Past Paper Vault | View only | Full solutions | Full + exam predictor |
+| Revision guides | No | No | Yes |
 | Settings customization | Defaults only | Per-platform | Full (per-account, per-schedule) |
+| Priority processing | No | No | Yes (uptime SLA) |
 
-## Payment Model
+### Free Pro Trial
 
-No payment processor. Tiers managed via:
-- **Manual activation**: Admin sets customer tier + expiry after receiving payment outside the app
-- **Access codes**: Admin generates redeemable codes (tier + duration). Customers redeem in dashboard.
-- **Auto-expiry**: Expired tiers automatically downgrade to Free. Schedules disabled. Groups preserved but non-functional.
+- 7 days of Pro for every new signup
+- **Abuse prevention:** device fingerprint + email verification + IP tracking
+- One trial per person ever — no second trials on new accounts
+- Clear countdown in dashboard showing days remaining
 
-## Auth
+### Seasonal Passes
 
-- Email/password registration + login (NextAuth)
-- Google OAuth (required for Classroom Engine — connects Google account for Classroom API access)
-- Both can coexist: sign up with email, link Google account later
+- "Exam season boost" — Fixed-price Pro access for exam period (e.g. 2 months)
+- Available during GCSE/A-level exam windows
 
-## Dashboard Features
+### Pay-Per-Use Credits
 
-### Customer Dashboard
-- **Overview**: tier, expiry, usage stats, recent activity
-- **Platform Accounts**: add/remove (1 per platform), alias, favourite, per-account settings
-- **Jobs**: active jobs with live status, history with results, hours saved
-- **On-Demand**: sign in → see tasks → pick and run
-- **Schedules**: create/manage weekly schedules (Pro), per-schedule settings
-- **Independent Learning**: configure and run (Sparx Maths/Science)
-- **Settings**: general settings, per-platform defaults
-- **Classroom**: connected Google accounts, assignments, drafts, style profile
-- **Redeem Code**: enter access code to upgrade tier
+- Buy credits without a subscription
+- Spend on: individual platform runs, Classroom drafts, AI solver questions
+- Credits don't expire
 
-### Admin Panel
-- **Overview**: total users, active paid users, jobs today/week, revenue tracking
-- **Customers**: list all, set tiers, set expiry, view usage, impersonate
-- **Codes**: generate access codes, view usage stats
-- **Jobs**: all jobs across customers, cancel/retry
-- **Platform Status**: live SenAI platform status (working/unstable/down)
-- **Slots**: current SenAI slot utilization per platform
-- **Classroom**: overview of Classroom engine usage
+---
+
+## Payment & Referral System
+
+### Payment Model
+
+No payment processor (owner under 18). Tiers managed via:
+- **Access codes** — Admin generates redeemable codes (tier + duration). Auto-activates tier on redemption. Auto-downgrades on expiry.
+- **Manual activation** — Admin fallback to set tier directly
+- **Pay-per-use credits** — Added via codes or admin
+
+### Referral Credits
+
+- Each user gets a unique referral code/link + QR code
+- When a referred friend signs up and pays: referrer gets credit toward next month's payment
+- Credit reduces cost, doesn't give free time
+- **Bulk friend codes** — Buy multiple codes at a discount to give to friends
+
+---
 
 ## Security
 
 - All platform credentials encrypted AES-256-GCM, decrypted only at execution time
 - Google OAuth tokens encrypted at rest
+- **2FA** — Optional two-factor auth for Delta account
+- **Activity wipe** — One-click delete all history and stored data
 - Admin access via ADMIN_EMAILS env var
 - All admin routes protected server-side (403, not redirect)
 - Tier limits enforced server-side
 
+---
+
+## Admin Panel
+
+- **Overview**: total users, active paid users, jobs today/week, revenue tracking
+- **Analytics dashboard**: usage patterns, peak hours, most popular platforms, churn tracking
+- **Customers**: list all, set tiers, set expiry, view usage
+- **Codes**: generate access codes, view usage stats
+- **Jobs**: all jobs across customers, cancel/retry
+- **Platform Status**: live SenAI platform status (working/unstable/down)
+- **Classroom**: overview of Classroom engine usage
+- **Waitlist**: manage users waiting for capacity
+- **User counter**: real count displayed on landing page
+
+### Public Status Page
+
+- Shows which platforms are working/unstable/down
+- Updated in real time from SenAI
+- Accessible without login — builds trust before signup
+
+---
+
+## Landing Page
+
+- Hero: "Your homework, done."
+- Supported platforms grid
+- How it works (3 steps)
+- Feature highlights (all 4 engines)
+- Pricing table
+- **User counter** — "X students trust Delta"
+- Testimonials section (can be populated later)
+- FAQ
+- CTA to sign up (free trial)
+
+---
+
 ## Non-Goals (v1)
 
-- Mobile app
-- Discord bot (SenAI handles its own Discord DMs)
-- Real-time websockets (polling for v1)
-- Referral system
+- Mobile native app (PWA instead)
 - Auto-submit to Google Classroom (manual for v1)
 - Email notifications (can add when email service details found)
+- Student ambassador program
+- Fake activity mode
+- XP/achievement/badge gamification
+- AI content tools that look AI-generated (handwriting, diagrams, lab reports)
+- Auto-scheduling (schedules must be manually set up)
