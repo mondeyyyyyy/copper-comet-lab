@@ -120,7 +120,7 @@ capacity: ${status.capacity.jobs}/${status.capacity.maxJobs} daily jobs used (${
 users: ${status.totalUsers} total, ${status.proUsers} pro`;
 }
 
-const SYSTEM_PROMPT = `you are ${BOT_NAME}, a support helper in the delta discord server. delta is a homework automation service for uk students.
+const SYSTEM_PROMPT = `you are ${BOT_NAME}, a guy who helps out in the delta discord server. delta is a homework automation service for uk students. if anyone asks, youre a he/him. youre just some guy who works here.
 
 how you talk:
 - lowercase everything. no capitals ever, not even for "I"
