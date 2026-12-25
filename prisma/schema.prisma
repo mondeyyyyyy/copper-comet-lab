@@ -1,0 +1,342 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Tier {
+  TRIAL
+  BASIC
+  PRO
+  EXPIRED
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  PAUSED
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum CodeType {
+  STANDARD
+  SEASONAL
+  CREDIT
+}
+
+enum SettingsScope {
+  GLOBAL
+  PLATFORM
+  ACCOUNT
+  SCHEDULE
+}
+
+enum CalendarSource {
+  PLATFORM
+  CLASSROOM
+  MANUAL
+}
+
+enum AssignmentStatus {
+  PENDING
+  DRAFTED
+  APPROVED
+  DISMISSED
+}
+
+enum StyleSource {
+  SUBMISSION
+  PASTED
+}
+
+model User {
+  id                 String    @id @default(cuid())
+  email              String    @unique
+  passwordHash       String
+  name               String?
+  tier               Tier      @default(TRIAL)
+  tierExpiresAt      DateTime?
+  trialUsed          Boolean   @default(true)
+  referralCode       String    @unique
+  credits            Int       @default(0)
+  holidayMode        Boolean   @default(false)
+  twoFactorSecret    String?
+  twoFactorEnabled   Boolean   @default(false)
+  onboardingComplete Boolean   @default(false)
+  theme              Json?
+  deviceFingerprint  String?
+  registrationIp     String?
+  discordId          String?   @unique
+  classroomEnabled   Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  accounts            ConnectedAccount[]
+  jobs                Job[]
+  schedules           Schedule[]
+  redeemedCodes       AccessCode[]       @relation("RedeemedBy")
+  platformSettings    PlatformSettings[]
+  activityLogs        ActivityLog[]
+  answerMemories      AnswerMemory[]
+  solverChats         SolverChat[]
+  classroomConnection ClassroomConnection?
+  classroomAssignments ClassroomAssignment[]
+  styleProfiles       StyleProfile[]
+  calendarEvents      CalendarEvent[]
+  referralsGiven      ReferralCredit[]   @relation("Referrer")
+  referralsReceived   ReferralCredit[]   @relation("Referee")
+}
+
+model ConnectedAccount {
+  id                String   @id @default(cuid())
+  userId            String
+  platform          String
+  encryptedUsername  String
+  encryptedPassword String
+  alias             String?
+  favourite         Boolean  @default(false)
+  settingsOverrides Json?
+  createdAt         DateTime @default(now())
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobs      Job[]
+  schedules Schedule[]
+
+  @@unique([userId, platform])
+}
+
+model Job {
+  id          String    @id @default(cuid())
+  userId      String
+  accountId   String
+  platform    String
+  status      JobStatus @default(QUEUED)
+  priority    Int       @default(0)
+  rush        Boolean   @default(false)
+  progress    Json?
+  result      Json?
+  proxyIp     String?
+  hoursSaved  Float     @default(0)
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account ConnectedAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([status, priority])
+  @@index([userId, createdAt])
+}
+
+model Schedule {
+  id                  String   @id @default(cuid())
+  userId              String
+  accountId           String
+  platform            String
+  dayOfWeek           Int
+  hour                Int
+  minute              Int
+  randomTime          Boolean  @default(false)
+  taskFilter          String?
+  independentLearning Json?
+  runsLimit           Int?
+  runsCompleted       Int      @default(0)
+  enabled             Boolean  @default(true)
+  settingsOverrides   Json?
+  createdAt           DateTime @default(now())
+
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account ConnectedAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, platform])
+}
+
+model AccessCode {
+  id           String    @id @default(cuid())
+  code         String    @unique
+  tier         Tier
+  type         CodeType  @default(STANDARD)
+  durationDays Int
+  creditAmount Int?
+  redeemedAt   DateTime?
+  redeemedById String?
+  createdAt    DateTime  @default(now())
+  expiresAt    DateTime?
+
+  redeemedBy User? @relation("RedeemedBy", fields: [redeemedById], references: [id])
+}
+
+model PlatformSettings {
+  id       String        @id @default(cuid())
+  userId   String
+  platform String?
+  scope    SettingsScope
+  scopeId  String?
+  data     Json
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, platform, scope, scopeId])
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String
+  details   Json?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model AnswerMemory {
+  id           String   @id @default(cuid())
+  userId       String
+  platform     String
+  questionHash String
+  questionText String
+  answer       String
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, platform, questionHash])
+}
+
+model SolverChat {
+  id        String          @id @default(cuid())
+  userId    String
+  createdAt DateTime        @default(now())
+  messages  SolverMessage[]
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SolverMessage {
+  id        String   @id @default(cuid())
+  chatId    String
+  role      String
+  content   String
+  imageUrl  String?
+  createdAt DateTime @default(now())
+
+  chat SolverChat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+}
+
+model ClassroomConnection {
+  id                    String   @id @default(cuid())
+  userId                String   @unique
+  encryptedRefreshToken String
+  createdAt             DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ClassroomAssignment {
+  id                String           @id @default(cuid())
+  userId            String
+  courseId           String
+  courseName        String
+  assignmentId      String           @unique
+  title             String
+  description       String?
+  dueDate           DateTime?
+  rubric            String?
+  automationEnabled Boolean          @default(true)
+  status            AssignmentStatus @default(PENDING)
+  createdAt         DateTime         @default(now())
+  drafts            ClassroomDraft[]
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+}
+
+model ClassroomDraft {
+  id               String   @id @default(cuid())
+  assignmentId     String
+  content          String
+  humanizedContent String?
+  version          Int      @default(1)
+  createdAt        DateTime @default(now())
+
+  assignment ClassroomAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+}
+
+model StyleProfile {
+  id        String      @id @default(cuid())
+  userId    String
+  source    StyleSource
+  data      Json
+  createdAt DateTime    @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PastPaper {
+  id          String             @id @default(cuid())
+  examBoard   String
+  subject     String
+  year        Int
+  paperNumber String
+  topicTags   String[]
+  createdAt   DateTime           @default(now())
+  solutions   PastPaperSolution[]
+
+  @@unique([examBoard, subject, year, paperNumber])
+}
+
+model PastPaperSolution {
+  id             String   @id @default(cuid())
+  paperId        String
+  questionNumber String
+  solution       String
+  markScheme     String?
+  createdAt      DateTime @default(now())
+
+  paper PastPaper @relation(fields: [paperId], references: [id], onDelete: Cascade)
+
+  @@unique([paperId, questionNumber])
+}
+
+model CalendarEvent {
+  id        String         @id @default(cuid())
+  userId    String
+  title     String
+  source    CalendarSource
+  sourceId  String?
+  dueDate   DateTime
+  platform  String?
+  color     String?
+  createdAt DateTime       @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, dueDate])
+}
+
+model ReferralCredit {
+  id         String   @id @default(cuid())
+  referrerId String
+  refereeId  String
+  amount     Float
+  reason     String
+  createdAt  DateTime @default(now())
+
+  referrer User @relation("Referrer", fields: [referrerId], references: [id])
+  referee  User @relation("Referee", fields: [refereeId], references: [id])
+}
+
+model WaitlistEntry {
+  id         String    @id @default(cuid())
+  email      String    @unique
+  createdAt  DateTime  @default(now())
+  admittedAt DateTime?
+}
