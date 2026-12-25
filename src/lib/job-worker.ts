@@ -194,21 +194,44 @@ async function executeJob(jobId: string) {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
+    const retryCount = (job.result as Record<string, unknown>)?.retryCount as number ?? 0;
+    const maxRetries = settings.antiDetection?.smartRetries !== false ? 1 : 0;
 
-    await prisma.job.update({
-      where: { id: jobId },
-      data: { status: "FAILED", result: { error: message } as object },
-    });
-
-    publishJobUpdate(job.userId, jobId, { status: "FAILED", error: message });
-
-    await prisma.activityLog.create({
-      data: {
-        userId: job.userId,
-        action: "job:failed",
-        details: { jobId, platform: job.platform, error: message },
-      },
-    });
+    if (retryCount < maxRetries) {
+      const newProxy = getRandomProxy();
+      await prisma.job.update({
+        where: { id: jobId },
+        data: {
+          status: "QUEUED",
+          proxyIp: newProxy,
+          result: { retryCount: retryCount + 1, lastError: message } as object,
+        },
+      });
+      publishJobUpdate(job.userId, jobId, {
+        status: "QUEUED",
+        message: `Retrying with different proxy (attempt ${retryCount + 2})`,
+      });
+      await prisma.activityLog.create({
+        data: {
+          userId: job.userId,
+          action: "job:retry",
+          details: { jobId, platform: job.platform, attempt: retryCount + 2, error: message },
+        },
+      });
+    } else {
+      await prisma.job.update({
+        where: { id: jobId },
+        data: { status: "FAILED", result: { error: message, retryCount } as object },
+      });
+      publishJobUpdate(job.userId, jobId, { status: "FAILED", error: message });
+      await prisma.activityLog.create({
+        data: {
+          userId: job.userId,
+          action: "job:failed",
+          details: { jobId, platform: job.platform, error: message, retryCount },
+        },
+      });
+    }
   } finally {
     running--;
   }

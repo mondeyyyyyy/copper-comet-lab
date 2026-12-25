@@ -7,7 +7,7 @@ export interface PlatformSettingsData {
   reader?: { pagesPerSession?: number; speed?: string };
   science?: { skipExplanations: boolean };
   proxy?: { enabled: boolean; region?: string };
-  antiDetection?: { scoreMatching: boolean; conflictDetection: boolean; humanizedTiming: boolean };
+  antiDetection?: { scoreMatching: boolean; conflictDetection: boolean; humanizedTiming: boolean; smartRetries: boolean };
 }
 
 const GLOBAL_DEFAULTS: PlatformSettingsData = {
@@ -17,7 +17,7 @@ const GLOBAL_DEFAULTS: PlatformSettingsData = {
   reader: { speed: "medium" },
   science: { skipExplanations: false },
   proxy: { enabled: true },
-  antiDetection: { scoreMatching: true, conflictDetection: true, humanizedTiming: true },
+  antiDetection: { scoreMatching: true, conflictDetection: true, humanizedTiming: true, smartRetries: true },
 };
 
 function deepMerge(base: Record<string, unknown>, override: Record<string, unknown>): Record<string, unknown> {
