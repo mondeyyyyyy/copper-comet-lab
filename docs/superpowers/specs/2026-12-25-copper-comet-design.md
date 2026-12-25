@@ -397,12 +397,12 @@ No payment processor (owner under 18). Tiers managed via:
 
 ### Capacity Alerts
 
-- **Admin notifications on Discord + website** when SenAI limits are approached:
-  - Total job slots approaching 73 (warn at 60, critical at 70)
-  - Per-platform slots approaching 23 (warn at 18, critical at 22)
-  - Schedule slots approaching limit (currently 46 — warn at 40, critical at 45)
-  - Customer accounts approaching a platform's capacity
-- Alerts include: which limit, current usage, what to buy
+- **Admin notifications on Discord + website** when SenAI account limits are approached:
+  - Jobs per day approaching 50 (warn at 40, critical at 48) — so admin knows when to upgrade
+  - Schedule slots approaching 46 (warn at 38, critical at 44)
+  - Requests per minute nearing 60 (warn if sustained above 50)
+- Account has slot bypass so per-platform/total slot limits don't apply
+- Alerts include: which limit, current usage, what to buy/upgrade
 - Dashboard shows a live capacity gauge in admin panel
 - Discord sends alerts to a configured admin channel
 
