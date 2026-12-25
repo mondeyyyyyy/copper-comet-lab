@@ -50,7 +50,7 @@ export async function POST(req: Request) {
   if (existing) {
     return NextResponse.json(
       { error: "You already have a schedule for this platform" },
-      { status: 400 }
+      { status: 409 }
     );
   }
 

@@ -27,7 +27,18 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
 
   const styleData = styleProfiles.length > 0 ? (styleProfiles[0].data as Record<string, unknown>) : undefined;
 
-  const rawDraft = await generateDraft(session.user.id, assignment, styleData);
+  const rawDraft = await generateDraft(
+    session.user.id,
+    {
+      title: assignment.title,
+      description: assignment.description,
+      rubric: assignment.rubric,
+      courseName: assignment.courseName,
+      links: (assignment.links as { url: string; title?: string }[] | null) ?? undefined,
+      attachments: (assignment.attachments as { type: string; url?: string; title?: string; mimeType?: string }[] | null) ?? undefined,
+    },
+    styleData,
+  );
 
   const humanized = await humanizeDraft(rawDraft);
 

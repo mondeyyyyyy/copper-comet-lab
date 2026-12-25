@@ -42,6 +42,10 @@ export default withAuth(
           pathname === "/login" ||
           pathname === "/register" ||
           pathname.startsWith("/api/auth") ||
+          pathname.startsWith("/api/status") ||
+          pathname.startsWith("/api/waitlist") ||
+          pathname.startsWith("/api/cron") ||
+          pathname.startsWith("/api/calendar/ical") ||
           pathname.startsWith("/status")
         ) {
           return true;
@@ -53,5 +57,5 @@ export default withAuth(
 );
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/auth).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/auth|api/status|api/waitlist|api/cron|api/calendar/ical).*)"],
 };

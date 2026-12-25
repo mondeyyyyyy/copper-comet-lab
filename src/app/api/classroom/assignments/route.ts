@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { refreshAccessToken, fetchCourses, fetchCoursework } from "@/lib/classroom";
+import { tryHandoff, extractLinksAndAttachments } from "@/lib/classroom-handoff";
 
 export async function GET() {
   const session = await getSession();
@@ -31,6 +32,8 @@ export async function GET() {
           ? new Date(work.dueDate.year, work.dueDate.month - 1, work.dueDate.day, work.dueTime?.hours ?? 23, work.dueTime?.minutes ?? 59)
           : null;
 
+        const { links, attachments } = extractLinksAndAttachments(work.materials ?? []);
+
         await prisma.classroomAssignment.upsert({
           where: { assignmentId: work.id },
           create: {
@@ -41,13 +44,38 @@ export async function GET() {
             title: work.title,
             description: work.description ?? null,
             dueDate,
+            links: links.length ? JSON.parse(JSON.stringify(links)) : undefined,
+            attachments: attachments.length ? JSON.parse(JSON.stringify(attachments)) : undefined,
           },
           update: {
             title: work.title,
             description: work.description ?? null,
             dueDate,
+            links: links.length ? JSON.parse(JSON.stringify(links)) : undefined,
+            attachments: attachments.length ? JSON.parse(JSON.stringify(attachments)) : undefined,
           },
         });
+
+        const handoff = await tryHandoff(session.user.id, {
+          id: work.id,
+          title: work.title,
+          description: work.description ?? null,
+          courseName: course.name,
+          links,
+          attachments,
+        });
+
+        if (handoff.matched) {
+          await prisma.classroomAssignment.update({
+            where: { assignmentId: work.id },
+            data: {
+              status: handoff.jobId ? "HANDED_OFF" : "HANDOFF_BLOCKED",
+              handoffPlatform: handoff.platform,
+              handoffJobId: handoff.jobId ?? null,
+              handoffReason: handoff.reason ?? null,
+            },
+          });
+        }
 
         if (dueDate) {
           await prisma.calendarEvent.upsert({

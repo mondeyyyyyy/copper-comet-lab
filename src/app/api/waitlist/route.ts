@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
   if (existing) return NextResponse.json({ ok: true, message: "Already on the waitlist" });
 
   await prisma.waitlistEntry.create({ data: { email: email.toLowerCase() } });
-  return NextResponse.json({ ok: true, message: "Added to waitlist" });
+  return NextResponse.json({ ok: true, message: "Added to waitlist" }, { status: 201 });
 }
 
 export async function GET(req: NextRequest) {

@@ -46,6 +46,8 @@ enum AssignmentStatus {
   DRAFTED
   APPROVED
   DISMISSED
+  HANDED_OFF
+  HANDOFF_BLOCKED
 }
 
 enum StyleSource {
@@ -256,8 +258,13 @@ model ClassroomAssignment {
   description       String?
   dueDate           DateTime?
   rubric            String?
+  links             Json?
+  attachments       Json?
   automationEnabled Boolean          @default(true)
   status            AssignmentStatus @default(PENDING)
+  handoffPlatform   String?
+  handoffJobId      String?
+  handoffReason     String?
   createdAt         DateTime         @default(now())
   drafts            ClassroomDraft[]
 

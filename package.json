@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
+    "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@types/bcryptjs": "^2.4.6",
     "@types/uuid": "^10.0.0",
@@ -19,6 +20,7 @@
     "lucide-react": "^1.96.0",
     "next": "14.2.35",
     "next-auth": "^4.24.15",
+    "pg": "^8.23.1",
     "prisma": "^7.10.1",
     "react": "^18",
     "react-dom": "^18",

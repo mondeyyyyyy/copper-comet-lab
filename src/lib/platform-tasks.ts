@@ -5,17 +5,17 @@ export interface PlatformTask {
 }
 
 const PLATFORM_TASKS: Record<string, PlatformTask[]> = {
-  sparx_maths: [
+  maths: [
     { id: "all", label: "All Tasks" },
     { id: "compulsory", label: "Compulsory", description: "Required homework tasks" },
     { id: "xp", label: "XP Boost", description: "Extra XP tasks" },
     { id: "target", label: "Target", description: "Target-level tasks" },
   ],
-  sparx_reader: [
+  reader: [
     { id: "all", label: "All Tasks" },
     { id: "srpq", label: "SRP Questions", description: "Sparx Reader Practice questions" },
   ],
-  sparx_science: [
+  science: [
     { id: "all", label: "All Tasks" },
     { id: "compulsory", label: "Compulsory", description: "Required homework" },
     { id: "il", label: "Independent Learning", description: "Choose your own topics" },

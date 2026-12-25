@@ -72,21 +72,28 @@ export async function upsertSettings(
   platform?: string,
   scopeId?: string
 ) {
-  return prisma.platformSettings.upsert({
+  const existing = await prisma.platformSettings.findFirst({
     where: {
-      userId_platform_scope_scopeId: {
-        userId,
-        platform: platform ?? "",
-        scope,
-        scopeId: scopeId ?? "",
-      },
-    },
-    update: { data: data as object },
-    create: {
       userId,
-      platform: platform ?? (scope === "GLOBAL" ? null : undefined),
+      platform: platform ?? null,
       scope,
-      scopeId: scopeId ?? (scope === "GLOBAL" || scope === "PLATFORM" ? null : undefined),
+      scopeId: scopeId ?? null,
+    },
+  });
+
+  if (existing) {
+    return prisma.platformSettings.update({
+      where: { id: existing.id },
+      data: { data: data as object },
+    });
+  }
+
+  return prisma.platformSettings.create({
+    data: {
+      userId,
+      platform: platform ?? null,
+      scope,
+      scopeId: scopeId ?? null,
       data: data as object,
     },
   });

@@ -91,7 +91,14 @@ export async function fetchCoursework(accessToken: string, courseId: string) {
 
 export async function generateDraft(
   userId: string,
-  assignment: { title: string; description?: string | null; rubric?: string | null; courseName: string },
+  assignment: {
+    title: string;
+    description?: string | null;
+    rubric?: string | null;
+    courseName: string;
+    links?: { url: string; title?: string }[];
+    attachments?: { type: string; url?: string; title?: string; mimeType?: string }[];
+  },
   styleData?: Record<string, unknown>
 ): Promise<string> {
   const apiKey = process.env.CLAUDE_API_KEY;
@@ -115,7 +122,7 @@ export async function generateDraft(
       system: `You are completing a homework assignment for a GCSE student. Write a natural, student-level response. Do NOT make it sound like AI wrote it. Avoid overly formal language, perfect grammar, and sophisticated vocabulary. Include occasional minor imperfections natural for a GCSE student. The response should be appropriate for the subject "${assignment.courseName}".${stylePrompt}`,
       messages: [{
         role: "user",
-        content: `Assignment: ${assignment.title}\n\n${assignment.description ?? "No additional instructions"}\n\n${assignment.rubric ? `Rubric/Mark scheme:\n${assignment.rubric}` : ""}`,
+        content: `Assignment: ${assignment.title}\n\n${assignment.description ?? "No additional instructions"}\n\n${assignment.rubric ? `Rubric/Mark scheme:\n${assignment.rubric}` : ""}${assignment.links?.length ? `\n\nLinked resources:\n${assignment.links.map((l) => `- ${l.title ?? l.url}: ${l.url}`).join("\n")}` : ""}${assignment.attachments?.length ? `\n\nAttachments:\n${assignment.attachments.map((a) => `- ${a.title ?? "Untitled"} (${a.type}${a.mimeType ? `, ${a.mimeType}` : ""})`).join("\n")}` : ""}`,
       }],
     }),
   });
@@ -143,6 +150,98 @@ export async function humanizeDraft(content: string): Promise<string> {
   if (!response.ok) return content;
   const data = await response.json();
   return data.humanized ?? data.text ?? content;
+}
+
+export interface TypingProfile {
+  avgWpm: number;
+  burstWpm: number;
+  pauseAfterPunctuation: number;
+  pauseAfterParagraph: number;
+  typoRate: number;
+  correctionDelay: number;
+  thinkingPauses: { afterWords: number; durationMs: number };
+}
+
+const DEFAULT_TYPING: TypingProfile = {
+  avgWpm: 35,
+  burstWpm: 55,
+  pauseAfterPunctuation: 400,
+  pauseAfterParagraph: 2500,
+  typoRate: 0.02,
+  correctionDelay: 800,
+  thinkingPauses: { afterWords: 15, durationMs: 3000 },
+};
+
+export function buildTypingProfile(styleData?: Record<string, unknown>): TypingProfile {
+  const profile = { ...DEFAULT_TYPING };
+  if (!styleData) return profile;
+
+  if (styleData.spellingErrors) {
+    profile.typoRate = 0.04;
+  }
+  if (styleData.vocabularyLevel === "simple") {
+    profile.avgWpm = 40;
+    profile.thinkingPauses.durationMs = 1500;
+  } else if (styleData.vocabularyLevel === "advanced") {
+    profile.avgWpm = 28;
+    profile.thinkingPauses.durationMs = 4500;
+  }
+  return profile;
+}
+
+export interface TypedChunk {
+  text: string;
+  delayBefore: number;
+  isCorrection?: boolean;
+}
+
+export function generateTypingSequence(text: string, profile: TypingProfile): TypedChunk[] {
+  const chunks: TypedChunk[] = [];
+  const words = text.split(/(\s+)/);
+  let wordCount = 0;
+  const msPerChar = 60000 / (profile.avgWpm * 5);
+
+  for (const word of words) {
+    if (!word.trim()) {
+      chunks.push({ text: word, delayBefore: 0 });
+      continue;
+    }
+
+    wordCount++;
+    let delay = msPerChar * word.length;
+    delay *= 0.7 + Math.random() * 0.6;
+
+    if (/[.!?]$/.test(word)) {
+      delay += profile.pauseAfterPunctuation * (0.8 + Math.random() * 0.4);
+    }
+    if (/\n\n/.test(word) || wordCount === words.filter((w) => w.trim()).length) {
+      delay += profile.pauseAfterParagraph * (0.6 + Math.random() * 0.8);
+    }
+    if (wordCount % profile.thinkingPauses.afterWords === 0) {
+      delay += profile.thinkingPauses.durationMs * (0.5 + Math.random());
+    }
+
+    if (Math.random() < profile.typoRate && word.length > 3) {
+      const typoPos = 1 + Math.floor(Math.random() * (word.length - 2));
+      const typoChar = "abcdefghijklmnopqrstuvwxyz"[Math.floor(Math.random() * 26)];
+      const typoWord = word.slice(0, typoPos) + typoChar + word.slice(typoPos);
+      chunks.push({ text: typoWord, delayBefore: Math.round(delay) });
+      chunks.push({
+        text: word,
+        delayBefore: Math.round(profile.correctionDelay * (0.5 + Math.random())),
+        isCorrection: true,
+      });
+    } else {
+      chunks.push({ text: word, delayBefore: Math.round(delay) });
+    }
+  }
+
+  return chunks;
+}
+
+export function estimateTypingDuration(text: string, profile: TypingProfile): number {
+  const sequence = generateTypingSequence(text, profile);
+  return sequence.reduce((sum, chunk) => sum + chunk.delayBefore, 0);
 }
 
 export async function analyzeStyle(text: string): Promise<Record<string, unknown>> {

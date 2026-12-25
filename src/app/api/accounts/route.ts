@@ -63,6 +63,7 @@ export async function POST(req: Request) {
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to add account";
-    return NextResponse.json({ error: message }, { status: 400 });
+    const isDuplicate = message.includes("Unique constraint") || message.includes("already");
+    return NextResponse.json({ error: isDuplicate ? "You already have an account for this platform" : message }, { status: isDuplicate ? 409 : 400 });
   }
 }

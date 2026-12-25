@@ -26,6 +26,12 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: "scope and data required" }, { status: 400 });
   }
 
-  const result = await upsertSettings(session.user.id, scope, data, platform, scopeId);
+  const normalizedScope = scope.toUpperCase() as "GLOBAL" | "PLATFORM" | "ACCOUNT" | "SCHEDULE";
+  const validScopes = ["GLOBAL", "PLATFORM", "ACCOUNT", "SCHEDULE"];
+  if (!validScopes.includes(normalizedScope)) {
+    return NextResponse.json({ error: "Invalid scope" }, { status: 400 });
+  }
+
+  const result = await upsertSettings(session.user.id, normalizedScope, data, platform, scopeId);
   return NextResponse.json(result);
 }
