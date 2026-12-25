@@ -65,18 +65,16 @@
 **The bottleneck:** 50 jobs/day is not enough. This is the first real scaling wall.
 
 **Scaling actions:**
-- **Second SenAI account** — Buy another Premium+ subscription. Backend load-balances between two accounts
-  - Account A handles jobs for users A-M, Account B handles N-Z (or round-robin)
-  - Each account gets 50 jobs/day = 100 total
-  - Each account gets 46 schedule slots = 92 total
-  - Delta's backend abstracts this — users don't know or care which account runs their job
-- **Multi-account architecture** — The SenAI MCP integration needs to support multiple credentials. Job worker picks the account with the most remaining capacity for today
-- **Smarter staggering** — At this scale, spread schedules across the week more aggressively. Admin dashboard shows daily load distribution
+- **Talk to SenAI** — Ask about higher limits, reseller access, or enterprise pricing. You're a paying customer sending them consistent revenue — most services will work with you
+- **If they offer higher limits:** upgrade and keep going
+- **If they offer API/reseller access:** even better, integrate directly
+- **If neither:** pure staggering + user cap until something changes
+- **Smarter staggering** — Spread schedules across the week more aggressively. Admin dashboard shows daily load distribution. Pro users always go first, Basic fills gaps
 
 **What to watch:**
-- Per-account daily usage (balanced? or is one account overloaded?)
-- Total schedule slots across all accounts
-- Whether SenAI notices or cares about multiple accounts (terms of service)
+- Daily job count vs 50 limit
+- Whether staggering is causing noticeable delays for Basic users
+- SenAI's response when you reach out about capacity
 
 **Cost:** ~£40-60/mo (second SenAI sub + better Hetzner)
 
@@ -136,16 +134,18 @@
 
 ---
 
-## SenAI Account Scaling Table
+## SenAI Capacity Scaling
 
-| Paying users | SenAI accounts | Total jobs/day | Total schedules | Est. SenAI cost |
-|-------------|----------------|---------------|-----------------|-----------------|
-| 0-150 | 1 | 50 | 46 | Existing |
-| 150-300 | 2 | 100 | 92 | +1 sub |
-| 300-450 | 3 | 150 | 138 | +2 subs |
-| 450-600 | 4 | 200 | 184 | +3 subs |
-| 600-1000 | 5-7 | 250-350 | 230-322 | +4-6 subs |
-| 1000+ | 7+ | 350+ | 322+ | Ask SenAI for bulk pricing |
+Single account: 50 jobs/day, 46 schedules. This is the main bottleneck.
+
+| Paying users | Daily jobs needed | Strategy |
+|-------------|------------------|----------|
+| 0-80 | 15-35 | Comfortable on 1 account |
+| 80-150 | 35-50 | Staggering kicks in, Pro priority, Basic flexes to quieter days |
+| 150+ | 50+ | **Talk to SenAI** — ask for higher limits or reseller/API access |
+| If SenAI says no | 50 hard cap | Cap users at ~150, waitlist the rest |
+
+Don't assume multi-accounting is allowed — check TOS first. Cross this bridge when capacity alerts say it's coming.
 
 ---
 
@@ -176,7 +176,7 @@
 
 ### SenAI Risk
 - **SenAI changes pricing/limits** — Monitor announcements. Keep enough margin to absorb a price increase
-- **SenAI bans multi-accounting** — Talk to them before you need 3+ accounts. See if they offer reseller/API pricing
+- **50 jobs/day becomes a hard ceiling** — Talk to SenAI when you're approaching it. They may offer higher limits, API access, or reseller pricing. If not, cap users and waitlist
 - **SenAI goes down** — Nothing you can do except show status page. Don't promise what you can't control
 - **SenAI discontinues a platform** — Remove it from Delta, notify affected users. Can't fix this
 
