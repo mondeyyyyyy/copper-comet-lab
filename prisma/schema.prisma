@@ -92,15 +92,16 @@ model User {
 }
 
 model ConnectedAccount {
-  id                String   @id @default(cuid())
+  id                String    @id @default(cuid())
   userId            String
   platform          String
   encryptedUsername  String
   encryptedPassword String
-  alias             String?
-  favourite         Boolean  @default(false)
+  nickname          String?
+  favourite         Boolean   @default(false)
   settingsOverrides Json?
-  createdAt         DateTime @default(now())
+  lastUsedAt        DateTime?
+  createdAt         DateTime  @default(now())
 
   user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   jobs      Job[]
