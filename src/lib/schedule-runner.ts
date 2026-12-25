@@ -12,6 +12,7 @@ export async function processSchedules() {
       dayOfWeek,
       user: {
         holidayMode: false,
+        examMode: false,
         tier: { not: "EXPIRED" },
       },
     },

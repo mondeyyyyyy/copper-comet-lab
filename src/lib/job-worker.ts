@@ -228,12 +228,13 @@ export async function processJobQueue() {
   for (const job of jobs) {
     // Check if user is on holiday mode
     const user = await prisma.user.findUnique({ where: { id: job.userId } });
-    if (user?.holidayMode) {
+    if (user?.holidayMode || user?.examMode) {
+      const reason = user.examMode ? "Exam mode active" : "Holiday mode active";
       await prisma.job.update({
         where: { id: job.id },
-        data: { status: "CANCELLED", result: { reason: "Holiday mode active" } as object },
+        data: { status: "CANCELLED", result: { reason } as object },
       });
-      publishJobUpdate(job.userId, job.id, { status: "CANCELLED", reason: "Holiday mode active" });
+      publishJobUpdate(job.userId, job.id, { status: "CANCELLED", reason });
       continue;
     }
 

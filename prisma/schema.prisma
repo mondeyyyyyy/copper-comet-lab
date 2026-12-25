@@ -64,6 +64,7 @@ model User {
   referralCode       String    @unique
   credits            Int       @default(0)
   holidayMode        Boolean   @default(false)
+  examMode           Boolean   @default(false)
   twoFactorSecret    String?
   twoFactorEnabled   Boolean   @default(false)
   onboardingComplete Boolean   @default(false)

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 interface UserProfile {
   name: string | null;
   holidayMode: boolean;
+  examMode: boolean;
   classroomEnabled: boolean;
   theme: { accent?: string } | null;
   referralCode: string;
@@ -81,9 +82,16 @@ export default function SettingsPage() {
         <div className="space-y-4">
           <ToggleRow
             label="Holiday Mode"
-            description="Pause all schedules and job processing"
+            description="Pause all schedules and job processing during school holidays"
             checked={user.holidayMode}
             onChange={(v) => toggle("holidayMode", v)}
+            disabled={saving}
+          />
+          <ToggleRow
+            label="Exam Mode"
+            description="Pause all automation — study without Delta running anything"
+            checked={user.examMode}
+            onChange={(v) => toggle("examMode", v)}
             disabled={saving}
           />
           <ToggleRow
