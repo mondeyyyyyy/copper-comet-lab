@@ -5,7 +5,7 @@
 A SaaS platform for UK students with four engines and two frontends:
 
 **Engines:**
-1. **Platform Engine** — Automates homework on 17 UK school platforms via SenAI MCP, with full feature parity
+1. **Platform Engine** — Automates homework on 17 UK school platforms via SenAI API (50 jobs/day cap), with full feature parity
 2. **Classroom Engine** — Google Classroom agent: scans assignments, learns writing style, generates AI drafts with detection bypass
 3. **AI Solver** — Photo-based question solver with chat interface
 4. **Past Paper Vault** — GCSE past papers with AI solutions + exam predictor
@@ -187,13 +187,80 @@ Two sources:
 1. **Past submissions** — Analyze previous Google Docs submissions from Classroom to learn vocabulary, sentence structure, formatting, length, tone
 2. **Pasted examples** — Customer pastes in example work, stored as style reference
 
-Style profile per student:
+Style profile **per subject, per assignment type** (not one global profile):
+- English narrative → creative writing voice
+- English analytical → essay/argument voice
+- History → source analysis style
+- Science → method/conclusion style
+- DT → technical brief style
+- RE/Citizenship → discussion/evaluation style
+- Geography → fieldwork/case study style
 - Vocabulary level and patterns
 - Sentence length/complexity
 - Formatting preferences (headings, bullet points, paragraph structure)
 - Tone (formal/casual)
 - Common phrases and transitions
-- Subject-specific tendencies
+
+### Customer Profile
+
+Required during onboarding for accurate generation:
+- **Age** (13-18)
+- **Year group** (7-13)
+- **Target grades** per subject
+- **Current grades** per subject — so output doesn't jump suspiciously
+- **School** — different exam boards, teaching styles
+- **Exam board** per subject (AQA, Edexcel, OCR, WJEC)
+- **Writing samples** — pasted examples per subject
+- **First language** — native vs EAL affects writing patterns
+- **SPAG settings** — adjustable spelling/grammar accuracy per customer (some students write "would of" — keep that)
+
+### Assignment Categorisation
+
+The engine auto-categorises each assignment by scanning title, description, attachments and links. It then pulls the correct subject-specific writing style. A narrative essay never borrows phrasing from a DT brief.
+
+### Template Detection & Fill-In
+
+If the teacher attaches a Word doc, PDF, or Google Doc that's a template (blank fields, underlines, tables), download it, fill it in directly, and return the completed version — not a separate document.
+
+### Image Sourcing
+
+If the assignment needs images (posters, presentations, research), find relevant ones and adapt them (different crop, filter, arrangement). Never use the exact same image across two customers.
+
+### Answer Variation
+
+Every customer's output must be unique:
+- Different phrasing, sentence structures, supporting points
+- Different examples where multiple valid ones exist
+- Seeded per-customer so no two get identical output
+- Obvious factual answers (dates, formulas) stay the same
+
+### Difficulty Consistency
+
+If the student got a C last week, this week shouldn't suddenly be an A. Gradual improvement over time, configurable rate.
+
+### Duplicate Detection
+
+If two Delta customers are in the same class (matched by assignment title + due date + teacher name), their submissions must be completely different.
+
+### Smart Submission Timing
+
+Track when the student normally submits (from past Classroom activity). Submit around that time, not at 3am.
+
+### Teacher Pattern Learning
+
+If a teacher always sets the same type of homework on the same day, the engine can pre-prepare before the assignment appears.
+
+### Handwritten Assignments
+
+If the teacher wants handwritten work, flag it and notify the customer: "This needs handwriting — here are the answers, write them out yourself." Don't attempt to generate fake handwriting.
+
+### Link & Attachment Scanning
+
+Scan all links and attachments on each assignment. Use the content for context when generating answers. If the attachment is from a supported platform (Sparx, etc.), hand off to the Platform Engine.
+
+### Platform Handoff
+
+If a Classroom assignment references a supported SenAI platform, automatically route it to the Platform Engine with the customer's settings applied.
 
 ### Auto Typer
 
@@ -257,10 +324,11 @@ Style profile per student:
 - Organized by subject, exam board, year, paper number
 - Searchable by topic across all papers
 
-### AI Solutions
+### AI Solutions & Marking Schemes
 
 - Every question answered with full worked solutions
-- Mark scheme comparison — official mark scheme alongside AI solution
+- **Marking schemes** — official mark schemes displayed alongside papers and AI solutions
+- Mark scheme comparison — see how marks are awarded
 - Topic-tagged for search
 
 ### Exam Predictor
@@ -318,41 +386,45 @@ Style profile per student:
 
 **Anti-reselling rule:** Every customer gets at most 1 account per platform and 1 schedule per platform. No exceptions across any tier.
 
-**No free tier.** Every new signup gets a 7-day Pro trial. After that, access is completely cut off — no dashboard, no papers, no features, nothing. Just an "expired" page with a prompt to enter an access code.
+**No free tier.** Every new signup gets a 7-day Starter trial. After that, access is completely cut off — no dashboard, no papers, no features, nothing. Just an "expired" page with a prompt to enter an access code.
 
-| | Basic (~£5/mo) | Pro (~£10/mo) |
-|---|---|---|
-| Platform accounts | 1 per platform (up to 8 platforms) | 1 per platform (all 17) |
-| Platform tasks/week | Unlimited | Unlimited |
-| Platform scheduling | No | 1 per platform |
-| Rush mode | No | Yes |
-| Classroom connection | 1 Google account | 1 Google account |
-| Classroom drafts/week | 5 | Unlimited |
-| Style learning | Pasted only | Pasted + past submissions |
-| AI Solver | 25 questions/day | Unlimited |
-| Past Paper Vault | Full solutions | Full + exam predictor |
-| Revision guides | No | Yes |
-| Settings customization | Per-platform | Full (per-account, per-schedule) |
-| Priority processing | No | Yes (uptime SLA) |
+| | Starter (£5/mo) | Plus (£10/mo) | Exam Pass (£15 one-off) |
+|---|---|---|---|
+| Platform automation | No | 3 jobs/day | 3 jobs/day |
+| Pay-per-use platform jobs | £1 each | £1 each (overflow) | £1 each (overflow) |
+| Platforms (when using jobs) | — | All 17 | All 17 |
+| Schedules | — | 3 | 3 |
+| Classroom engine | Yes | Yes | Yes |
+| AI Solver | 10/day | Unlimited | Unlimited |
+| GCSE Vault + marking schemes | Yes | Yes | Yes |
+| Revision tools | No | Yes | Yes |
+| Custom themes | No | Yes | Yes |
 
-### 7-Day Pro Trial
+**Tier rationale:** Starter costs nothing to run (Classroom + Solver + Vault are all our own code/APIs). Pure profit, unlimited customers. Plus uses SenAI API slots (50/day cap shared across all Plus customers), so Plus customer count is naturally limited. This separation means Starter scales infinitely while Plus is the premium, margin-positive upsell.
 
-- Every new signup gets 7 days of full Pro access
-- **Abuse prevention:** device fingerprint + email verification + IP tracking
+**SenAI costs:** Account slots and schedule slots are one-time purchases, not recurring. Current capacity: 23 slots per platform, 46 schedules, 73 total job slots (but API hard-capped at 50/day).
+
+### 7-Day Starter Trial
+
+- Every new signup gets 7 days of Starter access
+- **Abuse prevention:** Discord ID + email + device fingerprint. Any match to a previous trial = blocked
 - One trial per person ever — no second trials on new accounts
+- Trial still requires manual activation so admin can spot duplicates
 - Clear countdown in dashboard showing days remaining
 - After expiry: **complete lockout** — redirected to expired page with access code entry
 
-### Seasonal Passes
+### Exam Pass
 
-- "Exam season boost" — Fixed-price Pro access for exam period (e.g. 2 months)
+- £15 one-off for Plus features during exam season (April-June, 2 months)
 - Available during GCSE/A-level exam windows
+- Includes platform automation (3 jobs/day) + all revision tools
 
-### Pay-Per-Use Credits
+### Pay-Per-Use Jobs
 
-- Buy credits without a subscription
-- Spend on: individual platform runs, Classroom drafts, AI solver questions
-- Credits don't expire
+- £1 per platform automation job, available to all tiers
+- Starter customers: use for one-off platform jobs without upgrading
+- Plus customers: use for overflow when daily 3 jobs aren't enough (catch-up days)
+- No expiry on purchased credits
 
 ---
 
@@ -368,8 +440,9 @@ No payment processor (owner under 18). Tiers managed via:
 ### Referral Credits
 
 - Each user gets a unique referral code/link + QR code
-- When a referred friend signs up and pays: referrer gets credit toward next month's payment
-- Credit reduces cost, doesn't give free time
+- When a referred friend signs up **and pays** using the referral code: referrer gets £2 off next month
+- Credit reduces cost, max £5 off per month — never a completely free month
+- Referred friend gets £1 off their first month
 - **Bulk friend codes** — Buy multiple codes at a discount to give to friends
 
 ---
