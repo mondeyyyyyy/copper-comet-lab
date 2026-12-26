@@ -25,7 +25,7 @@ UK students using school learning platforms and Google Classroom.
 - Tailwind CSS + shadcn/ui
 - NextAuth (email/password + Google OAuth)
 - AES-256-GCM encryption for credential vault
-- Claude API (or similar) for AI generation
+- Claude API for AI generation (Haiku for Rio support bot, Sonnet/Opus for Classroom engine + Solver)
 - Detector Proof API for AI humanization
 - Google Classroom API + Google Drive API (OAuth2)
 - Discord.js for bot
