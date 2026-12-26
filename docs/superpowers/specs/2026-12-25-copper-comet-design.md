@@ -504,6 +504,94 @@ No payment processor (owner under 18). Tiers managed via:
 
 ---
 
+## Onboarding Wizard
+
+Progressive profile building — don't overwhelm on signup.
+
+**Step 1 (required, 30 seconds):**
+- Year group
+- Exam board
+- Connect Discord
+
+**Step 2 (prompted after first login):**
+- Target grades per subject
+- Current grades per subject
+- First language
+
+**Step 3 (prompted after connecting Classroom):**
+- Auto-pull writing samples from past submissions
+- "We found 12 past assignments — analysing your writing style"
+- No manual pasting needed unless they don't connect Classroom
+
+**Step 4 (prompted during first week):**
+- SPAG settings ("How accurate is your spelling usually?")
+- Subjects they care about most
+- Preferred submission times
+
+Progress bar: "Profile 40% complete — finish to unlock full style matching"
+
+---
+
+## Notifications
+
+| Event | Discord DM | Dashboard | Admin Discord |
+|---|---|---|---|
+| Job complete | Yes | Yes | No |
+| Job failed | Yes | Yes | Yes |
+| Assignment detected | Yes | Yes | No |
+| Draft ready for review | Yes | Yes | No |
+| Due date in 24hrs | Yes | Yes | No |
+| Due date in 2hrs | Yes | Yes | No |
+| Trial expiring (3 days) | Yes | Yes | No |
+| Trial expired | Yes | Yes | No |
+| Capacity at 80% | No | No | Yes |
+| Capacity critical | No | No | Yes |
+| Platform down | No | Banner | Yes |
+| Platform back up | No | Banner | Yes |
+
+- Customers can toggle individual notification types on/off in settings
+
+---
+
+## Downtime Handling
+
+### Mid-job failure (SenAI goes down):
+1. Job marked as "interrupted" not "failed"
+2. Customer notified: "Platform is having issues — your job will auto-retry when it's back"
+3. Auto-retry every 15 minutes for 2 hours
+4. After 2 hours: mark failed, refund the job slot, notify customer
+5. Status page updates automatically from SenAI's platform status
+
+### Pre-job (SenAI down before job starts):
+1. Job stays queued
+2. Customer sees "Waiting — platform currently down"
+3. Runs automatically when it comes back
+4. Scheduled jobs that miss their window get flagged: "Missed schedule — run now?"
+
+---
+
+## Data Export
+
+- One button in settings: "Download my data"
+- JSON or CSV, customer's choice
+- Includes: job history, hours saved, scores, settings, connected platforms (names only, no credentials), Classroom drafts
+- Generated async, download link sent to Discord DM when ready
+- Available even after subscription expires (30-day window)
+
+---
+
+## Account Deletion
+
+- "Delete my account" in settings
+- Confirmation modal: type "DELETE" to confirm
+- Immediately wipes: credentials, tokens, job history, drafts, style profiles, settings
+- Keeps: anonymised usage stats for admin analytics (numbers only, no identifying info)
+- Removes from all schedules and queues
+- Discord bot stops responding to their commands
+- 7-day grace period: soft delete, then hard delete. Can undo by contacting admin
+
+---
+
 ## Non-Goals (v1)
 
 - Mobile native app (PWA instead)
