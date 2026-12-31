@@ -13,20 +13,22 @@ interface Payment {
   user: { id: string; name: string | null; email: string; tier: string };
 }
 
-const STATUS_STYLES: Record<string, string> = {
-  PENDING: "bg-amber-500/20 text-amber-400",
-  CONFIRMED: "bg-emerald-500/20 text-emerald-400",
-  REJECTED: "bg-red-500/20 text-red-400",
-  EXPIRED: "bg-zinc-500/20 text-zinc-400",
+const STATUS_BORDER: Record<string, string> = {
+  PENDING: "border-amber-900 dark:border-amber-500 text-amber-900 dark:text-amber-400",
+  CONFIRMED: "border-green-900 dark:border-green-500 text-green-900 dark:text-green-400",
+  REJECTED: "border-red-900 dark:border-red-500 text-red-900 dark:text-red-400",
+  EXPIRED: "border-border text-muted-foreground",
 };
 
 export default function AdminPaymentsPage() {
   const [payments, setPayments] = useState<Payment[]>([]);
-  const [filter, setFilter] = useState<string>("PENDING");
+  const [filter, setFilter] = useState("PENDING");
   const [acting, setActing] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`/api/admin/payments?status=${filter}`).then((r) => r.json()).then((d) => setPayments(d.payments ?? []));
+    fetch(`/api/admin/payments?status=${filter}`)
+      .then((r) => r.json())
+      .then((d) => setPayments(d.payments ?? []));
   }, [filter]);
 
   async function handleAction(id: string, action: "confirm" | "reject") {
@@ -44,17 +46,18 @@ export default function AdminPaymentsPage() {
   }
 
   return (
-    <div className="p-6">
-      <h1 className="mb-2 text-2xl font-bold">Payment Management</h1>
-      <p className="mb-6 text-sm text-zinc-500">Confirm or reject customer payments</p>
+    <div className="space-y-6">
+      <h1 className="font-mono text-lg font-bold uppercase tracking-wide">Payments</h1>
 
-      <div className="mb-6 flex gap-2">
+      <div className="flex gap-2">
         {["PENDING", "CONFIRMED", "REJECTED", "EXPIRED"].map((s) => (
           <button
             key={s}
             onClick={() => setFilter(s)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-              filter === s ? "bg-indigo-600 text-white" : "bg-zinc-800 text-zinc-400 hover:text-white"
+            className={`border-2 px-3 py-1.5 font-mono text-xs font-bold uppercase transition-colors ${
+              filter === s
+                ? "border-foreground bg-primary text-primary-foreground"
+                : "border-border text-muted-foreground hover:border-foreground hover:text-foreground"
             }`}
           >
             {s}
@@ -63,31 +66,37 @@ export default function AdminPaymentsPage() {
       </div>
 
       {payments.length === 0 ? (
-        <p className="text-sm text-zinc-500">No {filter.toLowerCase()} payments</p>
+        <div className="border-2 border-border p-6 text-center font-mono text-xs text-muted-foreground uppercase">
+          No {filter.toLowerCase()} payments
+        </div>
       ) : (
         <div className="space-y-3">
           {payments.map((p) => (
-            <div key={p.id} className="rounded-xl border border-white/5 bg-zinc-900/50 p-5">
+            <div key={p.id} className="border-2 border-border p-4">
               <div className="flex items-start justify-between">
                 <div>
-                  <p className="font-medium text-white">
-                    {p.user.name ?? p.user.email}
-                  </p>
-                  <p className="mt-1 text-xs text-zinc-500">
-                    {p.user.email} · Current tier: {p.user.tier}
-                  </p>
-                  <div className="mt-3 flex gap-4 text-sm">
-                    <span className="text-zinc-400">Ref: <span className="font-mono text-indigo-400">{p.reference}</span></span>
-                    <span className="text-zinc-400">Amount: <span className="text-white font-semibold">£{p.amount}</span></span>
-                    <span className="text-zinc-400">Tier: <span className="text-white">{p.tier}</span></span>
+                  <div className="font-mono text-xs font-bold">{p.user.name ?? p.user.email}</div>
+                  <div className="mt-1 font-mono text-[10px] text-muted-foreground">
+                    {p.user.email} · Current: {p.user.tier}
                   </div>
-                  <p className="mt-1 text-xs text-zinc-600">
-                    Created: {new Date(p.createdAt).toLocaleString()} · Expires: {new Date(p.expiresAt).toLocaleString()}
-                  </p>
+                  <div className="mt-2 flex gap-4 font-mono text-xs">
+                    <span className="text-muted-foreground">
+                      Ref: <span className="font-bold">{p.reference}</span>
+                    </span>
+                    <span className="text-muted-foreground">
+                      Amount: <span className="font-bold">£{p.amount}</span>
+                    </span>
+                    <span className="text-muted-foreground">
+                      Tier: <span className="font-bold">{p.tier}</span>
+                    </span>
+                  </div>
+                  <div className="mt-1 font-mono text-[10px] text-muted-foreground">
+                    Created: {new Date(p.createdAt).toLocaleString("en-GB")} · Expires: {new Date(p.expiresAt).toLocaleString("en-GB")}
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className={`rounded-full px-3 py-1 text-xs font-medium ${STATUS_STYLES[p.status]}`}>
+                  <span className={`border-2 px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${STATUS_BORDER[p.status] ?? "border-border text-muted-foreground"}`}>
                     {p.status}
                   </span>
                   {p.status === "PENDING" && (
@@ -95,14 +104,14 @@ export default function AdminPaymentsPage() {
                       <button
                         onClick={() => handleAction(p.id, "confirm")}
                         disabled={acting === p.id}
-                        className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-medium text-white transition hover:bg-emerald-500 disabled:opacity-50"
+                        className="border-2 border-green-900 dark:border-green-500 px-3 py-1 font-mono text-[10px] font-bold uppercase text-green-900 dark:text-green-400 hover:bg-green-900/10 disabled:opacity-50 transition-colors"
                       >
                         Confirm
                       </button>
                       <button
                         onClick={() => handleAction(p.id, "reject")}
                         disabled={acting === p.id}
-                        className="rounded-lg bg-red-600 px-4 py-1.5 text-xs font-medium text-white transition hover:bg-red-500 disabled:opacity-50"
+                        className="border-2 border-red-900 dark:border-red-500 px-3 py-1 font-mono text-[10px] font-bold uppercase text-red-900 dark:text-red-400 hover:bg-red-900/10 disabled:opacity-50 transition-colors"
                       >
                         Reject
                       </button>
