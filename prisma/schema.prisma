@@ -93,6 +93,7 @@ model User {
   calendarEvents      CalendarEvent[]
   referralsGiven      ReferralCredit[]   @relation("Referrer")
   referralsReceived   ReferralCredit[]   @relation("Referee")
+  payments            Payment[]
 }
 
 model ConnectedAccount {
@@ -358,4 +359,32 @@ model WaitlistEntry {
   email      String    @unique
   createdAt  DateTime  @default(now())
   admittedAt DateTime?
+}
+
+enum PaymentStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+  EXPIRED
+  REFUNDED
+}
+
+model Payment {
+  id            String        @id @default(cuid())
+  userId        String
+  reference     String        @unique
+  tier          Tier
+  duration      Int           @default(30) // days
+  amount        Float
+  status        PaymentStatus @default(PENDING)
+  confirmedBy   String?
+  confirmedAt   DateTime?
+  rejectedReason String?
+  expiresAt     DateTime
+  createdAt     DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([status, expiresAt])
 }

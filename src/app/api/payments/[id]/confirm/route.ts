@@ -1,0 +1,51 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSession } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const session = await getSession();
+  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const adminEmails = (process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase());
+  if (!adminEmails.includes(session.user.email.toLowerCase())) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const { id } = await params;
+  const body = await req.json();
+  const { action, reason } = body;
+
+  const payment = await prisma.payment.findUnique({ where: { id }, include: { user: true } });
+  if (!payment) return NextResponse.json({ error: "Payment not found" }, { status: 404 });
+  if (payment.status !== "PENDING") {
+    return NextResponse.json({ error: `Payment already ${payment.status.toLowerCase()}` }, { status: 400 });
+  }
+
+  if (action === "confirm") {
+    const tierExpiresAt = new Date(Date.now() + payment.duration * 24 * 60 * 60 * 1000);
+
+    await prisma.$transaction([
+      prisma.payment.update({
+        where: { id },
+        data: { status: "CONFIRMED", confirmedBy: session.user.email, confirmedAt: new Date() },
+      }),
+      prisma.user.update({
+        where: { id: payment.userId },
+        data: { tier: payment.tier, tierExpiresAt },
+      }),
+    ]);
+
+    return NextResponse.json({ success: true, message: `${payment.user.name ?? payment.user.email} activated on ${payment.tier} until ${tierExpiresAt.toISOString().slice(0, 10)}` });
+  }
+
+  if (action === "reject") {
+    await prisma.payment.update({
+      where: { id },
+      data: { status: "REJECTED", rejectedReason: reason ?? "Payment not received" },
+    });
+
+    return NextResponse.json({ success: true, message: "Payment rejected" });
+  }
+
+  return NextResponse.json({ error: "Invalid action — use confirm or reject" }, { status: 400 });
+}

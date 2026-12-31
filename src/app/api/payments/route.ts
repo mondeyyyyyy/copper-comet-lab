@@ -1,0 +1,82 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSession } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+
+function generateReference(username: string): string {
+  const short = username.slice(0, 8).toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `DELTA-${short}-${rand}`;
+}
+
+const TIER_PRICES: Record<string, number> = {
+  STARTER: 5,
+  PLUS: 10,
+  EXAM_PASS: 15,
+};
+
+const TIER_DURATIONS: Record<string, number> = {
+  STARTER: 30,
+  PLUS: 30,
+  EXAM_PASS: 60,
+};
+
+export async function GET() {
+  const session = await getSession();
+  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const payments = await prisma.payment.findMany({
+    where: { userId: session.user.id },
+    orderBy: { createdAt: "desc" },
+    take: 20,
+  });
+
+  return NextResponse.json({ payments });
+}
+
+export async function POST(req: NextRequest) {
+  const session = await getSession();
+  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const body = await req.json();
+  const { tier } = body;
+
+  if (!tier || !TIER_PRICES[tier]) {
+    return NextResponse.json({ error: "Invalid tier" }, { status: 400 });
+  }
+
+  const existing = await prisma.payment.findFirst({
+    where: { userId: session.user.id, status: "PENDING" },
+  });
+
+  if (existing) {
+    return NextResponse.json({
+      error: "You already have a pending payment",
+      payment: existing,
+    }, { status: 409 });
+  }
+
+  const reference = generateReference(session.user.name ?? session.user.email);
+  const amount = TIER_PRICES[tier];
+  const duration = TIER_DURATIONS[tier];
+
+  const payment = await prisma.payment.create({
+    data: {
+      userId: session.user.id,
+      reference,
+      tier: tier as "STARTER" | "PLUS" | "EXAM_PASS",
+      amount,
+      duration,
+      expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
+    },
+  });
+
+  return NextResponse.json({
+    payment,
+    instructions: {
+      amount: `£${amount}`,
+      reference: payment.reference,
+      expiresIn: "48 hours",
+      note: "Send the exact amount with this reference. Your account will be activated once confirmed.",
+    },
+  });
+}
