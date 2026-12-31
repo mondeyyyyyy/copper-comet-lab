@@ -116,12 +116,25 @@ export async function removeAccount(accountId: string, userId: string) {
 
 export function getPlatformLimit(tier: string): number {
   switch (tier) {
-    case "PRO":
+    case "PLUS":
+    case "EXAM_PASS":
       return 17;
-    case "BASIC":
-      return 8;
+    case "STARTER":
     case "TRIAL":
-      return 17;
+      return 0;
+    default:
+      return 0;
+  }
+}
+
+export function getDailyJobLimit(tier: string): number {
+  switch (tier) {
+    case "PLUS":
+    case "EXAM_PASS":
+      return 3;
+    case "STARTER":
+    case "TRIAL":
+      return 0;
     default:
       return 0;
   }

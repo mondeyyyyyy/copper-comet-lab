@@ -47,7 +47,7 @@ export async function POST(req: Request) {
         email: normalizedEmail,
         passwordHash,
         name: name || null,
-        tier: "PRO",
+        tier: "PLUS",
         tierExpiresAt: trialEnds,
         trialUsed: true,
         referralCode,

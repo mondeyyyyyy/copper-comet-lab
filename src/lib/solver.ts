@@ -3,8 +3,9 @@ import { rateLimitByUser } from "./rate-limit";
 
 const SOLVER_LIMITS: Record<string, number> = {
   TRIAL: 5,
-  BASIC: 15,
-  PRO: 50,
+  STARTER: 10,
+  PLUS: Infinity,
+  EXAM_PASS: Infinity,
 };
 
 export async function checkSolverLimit(userId: string, tier: string): Promise<{ ok: boolean; remaining: number }> {

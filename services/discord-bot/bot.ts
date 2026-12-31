@@ -223,7 +223,7 @@ async function getUserByDiscord(discordId: string) {
 }
 
 function tierEmoji(tier: string) {
-  return tier === "PRO" ? "👑" : tier === "BASIC" ? "⭐" : tier === "TRIAL" ? "🆓" : "❌";
+  return tier === "PLUS" ? "👑" : tier === "STARTER" ? "⭐" : tier === "TRIAL" ? "🆓" : "❌";
 }
 
 function statusEmoji(status: string) {
@@ -756,12 +756,12 @@ async function handleAdmin(i: ChatInputCommandInteraction) {
     const days = i.options.getInteger("days", true);
     const count = i.options.getInteger("count") ?? 1;
 
-    if (tier !== "BASIC" && tier !== "PRO") return i.reply({ content: "Tier must be BASIC or PRO", ephemeral: true });
+    if (tier !== "STARTER" && tier !== "PLUS") return i.reply({ content: "Tier must be BASIC or PRO", ephemeral: true });
 
     const codes: string[] = [];
     for (let n = 0; n < count; n++) {
       const code = `DELTA-${tier[0]}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
-      await prisma.accessCode.create({ data: { code, tier: tier as "BASIC" | "PRO", durationDays: days, createdBy: "admin-discord" } });
+      await prisma.accessCode.create({ data: { code, tier: tier as "STARTER" | "PLUS", durationDays: days, createdBy: "admin-discord" } });
       codes.push(code);
     }
 
@@ -1081,7 +1081,7 @@ async function handleMyHub(i: ButtonInteraction) {
   ]);
   const todaySlots = await prisma.job.count({ where: { userId: user.id, createdAt: { gte: new Date(new Date().setHours(0, 0, 0, 0)) } } });
 
-  const tierLabel = user.tier === "PRO" ? "Delta Pro" : user.tier === "BASIC" ? "Delta Basic" : user.tier === "TRIAL" ? "Delta Trial" : "Expired";
+  const tierLabel = user.tier === "PLUS" ? "Delta Pro" : user.tier === "STARTER" ? "Delta Basic" : user.tier === "TRIAL" ? "Delta Trial" : "Expired";
 
   // Profile banner embed
   const profileEmbed = new EmbedBuilder()
@@ -1929,7 +1929,7 @@ async function handlePrefixCommand(message: Message) {
         if (!target) return message.reply("Mention a user or provide their ID.");
         const deltaUser = await getUserByDiscord(target.id);
         if (!deltaUser) return message.reply(`**${target.username}** is not linked.`);
-        if (deltaUser.tier === "PRO" || deltaUser.tier === "BASIC") return message.reply(`**${target.username}** already has an active tier.`);
+        if (deltaUser.tier === "PLUS" || deltaUser.tier === "STARTER") return message.reply(`**${target.username}** already has an active tier.`);
 
         const trialExpiry = new Date();
         trialExpiry.setDate(trialExpiry.getDate() + 7);

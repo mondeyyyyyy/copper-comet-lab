@@ -28,9 +28,9 @@ export async function GET() {
 
   return NextResponse.json({
     builtIn: BUILT_IN_THEMES,
-    custom: user?.tier === "PRO" ? customThemes : [],
+    custom: user?.tier === "PLUS" ? customThemes : [],
     active: activeTheme,
-    canCustomize: user?.tier === "PRO",
+    canCustomize: user?.tier === "PLUS",
   });
 }
 
@@ -56,7 +56,7 @@ export async function PUT(req: NextRequest) {
   }
 
   if (action === "create") {
-    if (user?.tier !== "PRO") return NextResponse.json({ error: "Pro tier required for custom themes" }, { status: 403 });
+    if (user?.tier !== "PLUS") return NextResponse.json({ error: "Plus tier required for custom themes" }, { status: 403 });
     if (!theme?.name || !theme?.primary || !theme?.bg || !theme?.text) {
       return NextResponse.json({ error: "name, primary, bg, text required" }, { status: 400 });
     }

@@ -51,8 +51,8 @@ export default function SettingsPage() {
               </p>
             </div>
             <span className={`rounded-md px-3 py-1 text-xs font-medium ${
-              user.tier === "PRO" ? "bg-indigo-500/20 text-indigo-400" :
-              user.tier === "BASIC" ? "bg-blue-500/20 text-blue-400" :
+              user.tier === "PLUS" ? "bg-indigo-500/20 text-indigo-400" :
+              user.tier === "STARTER" ? "bg-blue-500/20 text-blue-400" :
               user.tier === "TRIAL" ? "bg-green-500/20 text-green-400" :
               "bg-red-500/20 text-red-400"
             }`}>

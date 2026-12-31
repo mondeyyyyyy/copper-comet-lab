@@ -8,8 +8,9 @@ datasource db {
 
 enum Tier {
   TRIAL
-  BASIC
-  PRO
+  STARTER
+  PLUS
+  EXAM_PASS
   EXPIRED
 }
 

@@ -18,13 +18,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "tier and durationDays required" }, { status: 400 });
   }
 
-  const validTiers = ["BASIC", "PRO"];
+  const validTiers = ["STARTER", "PLUS"];
   if (!validTiers.includes(tier)) {
     return NextResponse.json({ error: "Invalid tier" }, { status: 400 });
   }
 
   const qty = Math.min(Math.max(count ?? 1, 1), 5);
-  const creditCost = qty * (tier === "PRO" ? 3 : 2);
+  const creditCost = qty * (tier === "PLUS" ? 3 : 2);
 
   const user = await prisma.user.findUnique({ where: { id: session.user.id } });
   if (!user || user.credits < creditCost) {
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
       await tx.accessCode.create({
         data: {
           code,
-          tier: tier as "BASIC" | "PRO",
+          tier: tier as "STARTER" | "PLUS",
           durationDays,
           createdBy: session.user.id,
         },

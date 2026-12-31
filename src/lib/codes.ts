@@ -7,7 +7,7 @@ export function generateCode(): string {
 }
 
 export async function createAccessCode(params: {
-  tier: "BASIC" | "PRO";
+  tier: "STARTER" | "PLUS";
   durationDays: number;
   type?: "STANDARD" | "SEASONAL" | "CREDIT";
   maxUses?: number;
@@ -102,7 +102,7 @@ export async function redeemCode(code: string, userId: string) {
 }
 
 export async function createBulkCodes(params: {
-  tier: "BASIC" | "PRO";
+  tier: "STARTER" | "PLUS";
   durationDays: number;
   count: number;
   createdBy: string;

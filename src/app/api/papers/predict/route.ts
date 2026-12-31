@@ -9,7 +9,7 @@ export async function POST(req: NextRequest) {
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const user = await prisma.user.findUnique({ where: { id: session.user.id }, select: { tier: true } });
-  if (user?.tier !== "PRO") {
+  if (user?.tier !== "PLUS") {
     return NextResponse.json({ error: "Exam predictor is Pro only" }, { status: 403 });
   }
 

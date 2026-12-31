@@ -24,9 +24,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Subscription required" }, { status: 403 });
   }
 
-  if (user.tier !== "PRO" && user.tier !== "TRIAL") {
+  if (user.tier !== "PLUS" && user.tier !== "TRIAL") {
     return NextResponse.json(
-      { error: "Schedules require Pro tier" },
+      { error: "Schedules require Plus tier" },
       { status: 403 }
     );
   }

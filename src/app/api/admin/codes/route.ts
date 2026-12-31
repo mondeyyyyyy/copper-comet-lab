@@ -36,7 +36,7 @@ export async function POST(req: Request) {
     );
   }
 
-  if (!["BASIC", "PRO"].includes(tier)) {
+  if (!["STARTER", "PLUS"].includes(tier)) {
     return NextResponse.json({ error: "Invalid tier" }, { status: 400 });
   }
 

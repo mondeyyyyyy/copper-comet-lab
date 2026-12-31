@@ -34,9 +34,9 @@ export default async function DashboardPage() {
   });
 
   const tierEmoji =
-    session.user.tier === "PRO"
+    session.user.tier === "PLUS"
       ? "👑"
-      : session.user.tier === "BASIC"
+      : session.user.tier === "STARTER"
         ? "⭐"
         : session.user.tier === "TRIAL"
           ? "🆓"

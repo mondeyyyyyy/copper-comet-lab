@@ -47,7 +47,7 @@ export async function GET() {
 
   // Revenue estimate based on tier counts
   const tiers = Object.fromEntries(tierBreakdown.map((t: { tier: string; _count: number }) => [t.tier, t._count]));
-  const estimatedMRR = (tiers.BASIC ?? 0) * 5 + (tiers.PRO ?? 0) * 10;
+  const estimatedMRR = (tiers.STARTER ?? 0) * 5 + (tiers.PLUS ?? 0) * 10 + (tiers.EXAM_PASS ?? 0) * 7.5;
 
   return NextResponse.json({
     users: { total: totalUsers, active7d: activeUsers7d, new30d: newUsers30d, tiers },
