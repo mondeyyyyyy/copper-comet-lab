@@ -32,23 +32,27 @@ export default function AnswersPage() {
       });
   }, [platform, search, page]);
 
-  return (
-    <div className="p-6">
-      <h1 className="mb-2 text-2xl font-bold">Bookwork Check Lookup</h1>
-      <p className="mb-6 text-sm text-zinc-500">Search answers the bot gave — look up any bookwork check.</p>
+  const inputClass = "border-2 border-foreground bg-background px-3 py-2 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 focus:ring-offset-background";
 
-      <div className="mb-6 flex gap-3">
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="font-mono text-xl font-bold uppercase tracking-wide">Bookwork Check Lookup</h1>
+        <p className="mt-1 font-mono text-xs text-muted-foreground">Search answers the bot gave — look up any bookwork check.</p>
+      </div>
+
+      <div className="flex gap-3">
         <input
           type="text"
           placeholder="Search questions or answers..."
           value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-          className="flex-1 rounded-lg border border-white/10 bg-zinc-900 px-4 py-2 text-sm outline-none focus:border-indigo-500"
+          className={inputClass + " flex-1"}
         />
         <select
           value={platform}
           onChange={(e) => { setPlatform(e.target.value); setPage(1); }}
-          className="rounded-lg border border-white/10 bg-zinc-900 px-4 py-2 text-sm outline-none"
+          className={inputClass}
         >
           <option value="">All platforms</option>
           {PLATFORMS.map((p) => (
@@ -58,31 +62,39 @@ export default function AnswersPage() {
       </div>
 
       {answers.length === 0 ? (
-        <p className="text-zinc-500">No answers saved yet. They appear after jobs complete.</p>
+        <p className="font-mono text-sm text-muted-foreground">No answers saved yet. They appear after jobs complete.</p>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2">
           {answers.map((a) => (
-            <div key={a.id} className="rounded-lg border border-white/5 bg-zinc-900/50 p-4">
+            <div key={a.id} className="border-2 border-border p-4">
               <div className="mb-2 flex items-center justify-between">
-                <span className="rounded bg-indigo-500/10 px-2 py-0.5 text-xs text-indigo-400">
+                <span className="border border-foreground px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
                   {PLATFORMS.find((p) => p.key === a.platform)?.label ?? a.platform}
                 </span>
-                <span className="text-xs text-zinc-600">{new Date(a.createdAt).toLocaleDateString()}</span>
+                <span className="font-mono text-xs text-muted-foreground">{new Date(a.createdAt).toLocaleDateString()}</span>
               </div>
-              <p className="text-sm text-zinc-300">{a.questionText}</p>
-              <p className="mt-1 text-sm font-medium text-white">{a.answer}</p>
+              <p className="font-mono text-sm text-muted-foreground">{a.questionText}</p>
+              <p className="mt-1 font-mono text-sm font-bold">{a.answer}</p>
             </div>
           ))}
         </div>
       )}
 
       {pages > 1 && (
-        <div className="mt-4 flex items-center justify-center gap-2">
-          <button onClick={() => setPage(Math.max(1, page - 1))} disabled={page === 1} className="rounded px-3 py-1 text-sm text-zinc-400 hover:text-white disabled:opacity-50">
+        <div className="flex items-center justify-center gap-2">
+          <button
+            onClick={() => setPage(Math.max(1, page - 1))}
+            disabled={page === 1}
+            className="border-2 border-foreground px-3 py-1 font-mono text-xs uppercase tracking-wide transition-colors hover:bg-foreground hover:text-background disabled:opacity-30"
+          >
             Prev
           </button>
-          <span className="text-sm text-zinc-500">{page} / {pages}</span>
-          <button onClick={() => setPage(Math.min(pages, page + 1))} disabled={page === pages} className="rounded px-3 py-1 text-sm text-zinc-400 hover:text-white disabled:opacity-50">
+          <span className="font-mono text-xs text-muted-foreground">{page} / {pages}</span>
+          <button
+            onClick={() => setPage(Math.min(pages, page + 1))}
+            disabled={page === pages}
+            className="border-2 border-foreground px-3 py-1 font-mono text-xs uppercase tracking-wide transition-colors hover:bg-foreground hover:text-background disabled:opacity-30"
+          >
             Next
           </button>
         </div>

@@ -39,26 +39,21 @@ export default function PapersPage() {
     });
   }, [board, level, subject, year, page]);
 
-  return (
-    <div className="p-6">
-      <h1 className="mb-2 text-2xl font-bold">Past Papers & Marking Schemes</h1>
-      <p className="mb-6 text-sm text-zinc-500">GCSE and A-level papers with AI-solved answers, marking schemes, and full working</p>
+  const selectClass = "flex h-10 border-2 border-foreground bg-background px-3 py-2 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 focus:ring-offset-background";
 
-      {/* Filters */}
-      <div className="mb-6 flex flex-wrap gap-3">
-        <select
-          value={level}
-          onChange={(e) => { setLevel(e.target.value); setPage(1); }}
-          className="rounded-lg border border-white/10 bg-zinc-800 px-3 py-2 text-sm text-white outline-none"
-        >
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="font-mono text-xl font-bold uppercase tracking-wide">Past Papers & Marking Schemes</h1>
+        <p className="mt-1 font-mono text-xs text-muted-foreground">GCSE and A-level papers with AI-solved answers, marking schemes, and full working</p>
+      </div>
+
+      <div className="flex flex-wrap gap-3">
+        <select value={level} onChange={(e) => { setLevel(e.target.value); setPage(1); }} className={selectClass}>
           <option value="">All Levels</option>
           {LEVELS.map((l) => <option key={l} value={l}>{l === "A2" ? "A-Level" : l}</option>)}
         </select>
-        <select
-          value={board}
-          onChange={(e) => { setBoard(e.target.value); setPage(1); }}
-          className="rounded-lg border border-white/10 bg-zinc-800 px-3 py-2 text-sm text-white outline-none"
-        >
+        <select value={board} onChange={(e) => { setBoard(e.target.value); setPage(1); }} className={selectClass}>
           <option value="">All Boards</option>
           {EXAM_BOARDS.map((b) => <option key={b} value={b}>{b}</option>)}
         </select>
@@ -67,41 +62,42 @@ export default function PapersPage() {
           placeholder="Search subject..."
           value={subject}
           onChange={(e) => { setSubject(e.target.value); setPage(1); }}
-          className="rounded-lg border border-white/10 bg-zinc-800 px-3 py-2 text-sm text-white outline-none focus:border-indigo-500"
+          className={selectClass + " w-40"}
         />
         <input
           type="number"
           placeholder="Year"
           value={year}
           onChange={(e) => { setYear(e.target.value); setPage(1); }}
-          className="w-24 rounded-lg border border-white/10 bg-zinc-800 px-3 py-2 text-sm text-white outline-none focus:border-indigo-500"
+          className={selectClass + " w-24"}
         />
-        <span className="self-center text-sm text-zinc-500">{total} papers found</span>
+        <span className="self-center font-mono text-xs text-muted-foreground">{total} papers found</span>
       </div>
 
-      {/* Paper list */}
       <div className="space-y-2">
         {papers.map((p) => (
           <a
             key={p.id}
             href={`/dashboard/papers/${p.id}`}
-            className="flex items-center justify-between rounded-xl border border-white/5 bg-zinc-900/50 p-4 transition hover:border-indigo-500/30"
+            className="flex items-center justify-between border-2 border-border p-4 transition hover:bg-foreground/5"
           >
             <div>
-              <p className="font-medium text-white">
-                <span className="mr-2 rounded bg-indigo-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-400">{p.level === "A2" ? "A-Level" : p.level}</span>
+              <p className="font-mono text-sm font-bold">
+                <span className="mr-2 border border-foreground px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase">
+                  {p.level === "A2" ? "A-Level" : p.level}
+                </span>
                 {p.examBoard} {p.subject} — {p.year} Paper {p.paperNumber}
               </p>
               {p.topicTags.length > 0 && (
                 <div className="mt-1 flex flex-wrap gap-1">
                   {p.topicTags.slice(0, 5).map((t) => (
-                    <span key={t} className="rounded bg-zinc-800 px-2 py-0.5 text-[10px] text-zinc-400">{t}</span>
+                    <span key={t} className="border border-muted-foreground/30 px-2 py-0.5 font-mono text-[10px] text-muted-foreground">{t}</span>
                   ))}
                 </div>
               )}
             </div>
             <div className="text-right">
-              <span className="text-sm text-zinc-400">
+              <span className="font-mono text-xs text-muted-foreground">
                 {p._count.solutions} solution{p._count.solutions !== 1 ? "s" : ""}
               </span>
             </div>
@@ -109,21 +105,20 @@ export default function PapersPage() {
         ))}
       </div>
 
-      {/* Pagination */}
       {total > 20 && (
-        <div className="mt-6 flex justify-center gap-2">
+        <div className="flex items-center justify-center gap-2">
           <button
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page <= 1}
-            className="rounded-lg border border-white/10 px-3 py-1.5 text-sm text-zinc-400 disabled:opacity-30"
+            className="border-2 border-foreground px-3 py-1 font-mono text-xs uppercase tracking-wide transition-colors hover:bg-foreground hover:text-background disabled:opacity-30"
           >
             Previous
           </button>
-          <span className="self-center text-sm text-zinc-500">Page {page}</span>
+          <span className="font-mono text-xs text-muted-foreground">Page {page}</span>
           <button
             onClick={() => setPage((p) => p + 1)}
             disabled={papers.length < 20}
-            className="rounded-lg border border-white/10 px-3 py-1.5 text-sm text-zinc-400 disabled:opacity-30"
+            className="border-2 border-foreground px-3 py-1 font-mono text-xs uppercase tracking-wide transition-colors hover:bg-foreground hover:text-background disabled:opacity-30"
           >
             Next
           </button>

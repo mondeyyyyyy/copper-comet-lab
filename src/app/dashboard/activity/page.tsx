@@ -24,27 +24,27 @@ export default function ActivityPage() {
   }, [page]);
 
   return (
-    <div className="p-6">
-      <h1 className="mb-6 text-2xl font-bold">Activity Log</h1>
+    <div className="space-y-6">
+      <h1 className="font-mono text-xl font-bold uppercase tracking-wide">Activity Log</h1>
 
       {logs.length === 0 ? (
-        <p className="text-zinc-500">No activity yet.</p>
+        <p className="font-mono text-sm text-muted-foreground">No activity yet.</p>
       ) : (
         <div className="space-y-2">
           {logs.map((log) => (
-            <div key={log.id} className="flex items-start justify-between rounded-lg border border-white/5 bg-zinc-900/50 px-4 py-3">
+            <div key={log.id} className="flex items-start justify-between border-2 border-border px-4 py-3">
               <div>
-                <p className="text-sm font-medium">{formatAction(log.action)}</p>
+                <p className="font-mono text-sm font-bold">{formatAction(log.action)}</p>
                 {log.details && (
-                  <p className="mt-0.5 text-xs text-zinc-500">
+                  <p className="mt-0.5 font-mono text-xs text-muted-foreground">
                     {Object.entries(log.details)
                       .filter(([k]) => k !== "jobId")
                       .map(([k, v]) => `${k}: ${v}`)
-                      .join(" · ")}
+                      .join(" / ")}
                   </p>
                 )}
               </div>
-              <span className="whitespace-nowrap text-xs text-zinc-600">
+              <span className="whitespace-nowrap font-mono text-xs text-muted-foreground">
                 {new Date(log.createdAt).toLocaleString()}
               </span>
             </div>
@@ -53,12 +53,20 @@ export default function ActivityPage() {
       )}
 
       {pages > 1 && (
-        <div className="mt-4 flex items-center justify-center gap-2">
-          <button onClick={() => setPage(Math.max(1, page - 1))} disabled={page === 1} className="rounded px-3 py-1 text-sm text-zinc-400 hover:text-white disabled:opacity-50">
+        <div className="flex items-center justify-center gap-2">
+          <button
+            onClick={() => setPage(Math.max(1, page - 1))}
+            disabled={page === 1}
+            className="border-2 border-foreground px-3 py-1 font-mono text-xs uppercase tracking-wide transition-colors hover:bg-foreground hover:text-background disabled:opacity-30"
+          >
             Prev
           </button>
-          <span className="text-sm text-zinc-500">{page} / {pages}</span>
-          <button onClick={() => setPage(Math.min(pages, page + 1))} disabled={page === pages} className="rounded px-3 py-1 text-sm text-zinc-400 hover:text-white disabled:opacity-50">
+          <span className="font-mono text-xs text-muted-foreground">{page} / {pages}</span>
+          <button
+            onClick={() => setPage(Math.min(pages, page + 1))}
+            disabled={page === pages}
+            className="border-2 border-foreground px-3 py-1 font-mono text-xs uppercase tracking-wide transition-colors hover:bg-foreground hover:text-background disabled:opacity-30"
+          >
             Next
           </button>
         </div>

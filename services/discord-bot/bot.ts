@@ -27,7 +27,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
 const prisma = new PrismaClient({ adapter });
 
-const BRAND = { color: 0x6366f1 as const, name: "Contrail", icon: "https://getdelta.uk/icon.png" };
+const BRAND = { color: 0x1a1a1a as const, name: "CONTRAIL", icon: "https://getdelta.uk/icon.png" };
 const PREFIX = process.env.BOT_PREFIX ?? "?";
 const ADMIN_IDS = (process.env.ADMIN_DISCORD_IDS ?? "").split(",").map((s) => s.trim());
 const BRIDGE_URL = process.env.SENAI_BRIDGE_URL ?? "http://localhost:3001";
@@ -343,7 +343,7 @@ async function handleDashboard(i: ChatInputCommandInteraction) {
   const hoursSaved = await prisma.job.aggregate({ where: { userId: user.id, status: "COMPLETED" }, _sum: { hoursSaved: true } });
 
   const embed = new EmbedBuilder()
-    .setTitle("📊 Contrail Dashboard")
+    .setTitle("CONTRAIL DASHBOARD")
     .setColor(BRAND.color)
     .addFields(
       { name: "Tier", value: `${tierEmoji(user.tier)} ${user.tier}`, inline: true },
@@ -376,7 +376,7 @@ async function handleAccounts(i: ChatInputCommandInteraction) {
   if (!accounts.length) return i.reply({ content: "No connected accounts. Use the queue channel or web dashboard to add one.", ephemeral: true });
 
   const embed = new EmbedBuilder()
-    .setTitle("🔗 Connected Accounts")
+    .setTitle("CONNECTED ACCOUNTS")
     .setColor(BRAND.color)
     .setDescription(accounts.map((a) => {
       const p = PLATFORMS[a.platform];
@@ -394,7 +394,7 @@ async function handleJobs(i: ChatInputCommandInteraction) {
   if (!jobs.length) return i.reply({ content: "No jobs yet.", ephemeral: true });
 
   const embed = new EmbedBuilder()
-    .setTitle("📋 Recent Jobs")
+    .setTitle("RECENT JOBS")
     .setColor(BRAND.color)
     .setDescription(jobs.map((j) => {
       const p = PLATFORMS[j.platform];
@@ -432,7 +432,7 @@ async function handleRun(i: ChatInputCommandInteraction) {
 
   const p = PLATFORMS[platform];
   const embed = new EmbedBuilder()
-    .setTitle(`${p?.emoji ?? "📦"} Job Queued`)
+    .setTitle("JOB QUEUED")
     .setColor(BRAND.color)
     .addFields(
       { name: "Platform", value: p?.name ?? platform, inline: true },
@@ -463,13 +463,13 @@ async function handleRunAll(i: ChatInputCommandInteraction | ButtonInteraction) 
   });
 
   const embed = new EmbedBuilder()
-    .setTitle("🚀 All Jobs Queued")
+    .setTitle("ALL JOBS QUEUED")
     .setColor(BRAND.color)
     .setDescription(jobs.map((j) => {
       const p = PLATFORMS[j.platform];
       return `⏳ ${p?.emoji ?? "📦"} **${p?.name ?? j.platform}**`;
     }).join("\n"))
-    .setFooter({ text: `${jobs.length} jobs queued` });
+    .setFooter({ text: `${jobs.length} JOBS QUEUED` });
 
   return i.reply({ embeds: [embed] });
 }
@@ -483,13 +483,13 @@ async function handleSchedules(i: ChatInputCommandInteraction) {
 
   const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const embed = new EmbedBuilder()
-    .setTitle("📅 Schedules")
+    .setTitle("SCHEDULES")
     .setColor(BRAND.color)
     .setDescription(schedules.map((s) => {
       const p = PLATFORMS[s.platform];
       return `${s.enabled ? "🟢" : "🔴"} ${p?.emoji ?? "📦"} **${p?.name ?? s.platform}** — ${days[s.dayOfWeek]} at ${s.timeOfDay}`;
     }).join("\n"))
-    .setFooter({ text: `${schedules.length} schedule(s)` });
+    .setFooter({ text: `${schedules.length} SCHEDULE(S)` });
 
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder().setCustomId("btn_toggle_all_schedules").setLabel("Toggle All").setStyle(ButtonStyle.Secondary),
@@ -511,7 +511,7 @@ async function handleCalendar(i: ChatInputCommandInteraction) {
   if (!events.length) return i.reply({ content: "No upcoming deadlines 🎉", ephemeral: true });
 
   const embed = new EmbedBuilder()
-    .setTitle("📆 Upcoming Deadlines")
+    .setTitle("UPCOMING DEADLINES")
     .setColor(BRAND.color)
     .setDescription(events.map((e) => {
       const due = e.dueDate!;
@@ -537,7 +537,7 @@ async function handleStats(i: ChatInputCommandInteraction) {
   const rate = total > 0 ? ((completed / total) * 100).toFixed(0) : "0";
 
   const embed = new EmbedBuilder()
-    .setTitle("📈 Your Stats")
+    .setTitle("YOUR STATS")
     .setColor(BRAND.color)
     .addFields(
       { name: "Total Jobs", value: `${total}`, inline: true },
@@ -566,7 +566,7 @@ async function handleSettings(i: ChatInputCommandInteraction) {
   }
 
   const embed = new EmbedBuilder()
-    .setTitle("⚙️ Settings")
+    .setTitle("SETTINGS")
     .setColor(BRAND.color)
     .addFields(
       { name: "Holiday Mode", value: user.holidayMode ? "🏖️ On" : "Off", inline: true },
@@ -647,7 +647,7 @@ async function handleSolver(i: ChatInputCommandInteraction) {
   const answer = data.content?.find((b: { type: string }) => b.type === "text")?.text ?? "No answer generated.";
   const truncated = answer.length > 4000 ? answer.slice(0, 4000) + "..." : answer;
 
-  const embed = new EmbedBuilder().setTitle("🧠 AI Solver").setColor(BRAND.color).setDescription(truncated).setFooter({ text: "Powered by Contrail" });
+  const embed = new EmbedBuilder().setTitle("AI SOLVER").setColor(BRAND.color).setDescription(truncated).setFooter({ text: "POWERED BY CONTRAIL" });
   return i.editReply({ embeds: [embed] });
 }
 
@@ -662,7 +662,7 @@ async function handleStatus(i: ChatInputCommandInteraction) {
   );
 
   const embed = new EmbedBuilder()
-    .setTitle("🌐 Contrail Status")
+    .setTitle("CONTRAIL STATUS")
     .setColor(BRAND.color)
     .setDescription(statuses.map((s) => `${s.status} ${s.emoji} **${s.name}** — ${(s.rate * 100).toFixed(0)}%`).join("\n"))
     .setTimestamp();
@@ -674,7 +674,7 @@ async function handleReferral(i: ChatInputCommandInteraction) {
   if (!user) return i.reply({ content: "Link your account first with `/link`", ephemeral: true });
 
   const embed = new EmbedBuilder()
-    .setTitle("🎁 Your Referral Code")
+    .setTitle("YOUR REFERRAL CODE")
     .setColor(BRAND.color)
     .setDescription(`Share this code with friends:\n\n\`${user.referralCode}\`\n\nThey get a discount, you get credits off your next month!`);
   return i.reply({ embeds: [embed] });
@@ -699,7 +699,7 @@ async function handleHistory(i: ChatInputCommandInteraction) {
   });
 
   const embed = new EmbedBuilder()
-    .setTitle(`📜 History — Last ${days} Days`)
+    .setTitle(`HISTORY — LAST ${days} DAYS`)
     .setColor(BRAND.color)
     .setDescription(
       `**Hours saved this week:** ${(hoursSaved._sum.hoursSaved ?? 0).toFixed(1)}h\n\n` +
@@ -725,8 +725,8 @@ async function handleAdmin(i: ChatInputCommandInteraction) {
     ]);
 
     const embed = new EmbedBuilder()
-      .setTitle("🛡️ Admin Stats")
-      .setColor(0xff6b6b)
+      .setTitle("ADMIN STATS")
+      .setColor(0x8b0000)
       .addFields(
         { name: "Total Users", value: `${users}`, inline: true },
         { name: "Total Jobs", value: `${jobs}`, inline: true },
@@ -742,8 +742,8 @@ async function handleAdmin(i: ChatInputCommandInteraction) {
     const pct = ((todayJobs / dailyLimit) * 100).toFixed(0);
 
     const embed = new EmbedBuilder()
-      .setTitle("📊 Platform Capacity")
-      .setColor(todayJobs >= 45 ? 0xff0000 : todayJobs >= 35 ? 0xffaa00 : 0x00ff00)
+      .setTitle("PLATFORM CAPACITY")
+      .setColor(todayJobs >= 45 ? 0x8b0000 : todayJobs >= 35 ? 0x8b6914 : BRAND.color)
       .addFields(
         { name: "Today's Jobs", value: `${todayJobs} / ${dailyLimit}`, inline: true },
         { name: "Usage", value: `${progressBar(parseInt(pct))}`, inline: true },
@@ -834,7 +834,7 @@ async function handleSetup(i: ChatInputCommandInteraction) {
     .setColor(BRAND.color);
 
   const infoEmbed = new EmbedBuilder()
-    .setTitle("△ Contrail Learning Platform")
+    .setTitle("CONTRAIL")
     .setDescription(
       "**Join Queue** does your homework now\n" +
       "**My Hub** has your accounts and slots and runs your schedules\n" +
@@ -864,11 +864,11 @@ async function handleSetup(i: ChatInputCommandInteraction) {
 
   // Send status panel
   const statusEmbed = new EmbedBuilder()
-    .setTitle("🌐 Platform Status")
+    .setTitle("PLATFORM STATUS")
     .setDescription(Object.entries(PLATFORMS).map(([, p]) => `🟢 ${p.emoji} **${p.name}** — 100%`).join("\n"))
     .setColor(BRAND.color)
     .setTimestamp()
-    .setFooter({ text: "Auto-updates every 5 minutes" });
+    .setFooter({ text: "AUTO-UPDATES EVERY 5 MINUTES" });
 
   await statusChannel.send({ embeds: [statusEmbed] });
 
@@ -889,7 +889,7 @@ async function handleJoinQueue(i: ButtonInteraction) {
   });
 
   const embed = new EmbedBuilder()
-    .setTitle("→] Join Queue")
+    .setTitle("JOIN QUEUE")
     .setDescription("> Pick one account or more")
     .setColor(BRAND.color);
 
@@ -980,7 +980,7 @@ async function handleQueuePlatformSelect(i: StringSelectMenuInteraction) {
 
   const modal = new ModalBuilder()
     .setCustomId(`login_modal_${platform}`)
-    .setTitle(`Sign in to ${p.name}`);
+    .setTitle(`SIGN IN — ${p.name.toUpperCase()}`);
 
   const usernameInput = new TextInputBuilder()
     .setCustomId("login_username")
@@ -1037,14 +1037,14 @@ async function handleLoginModal(i: ModalSubmitInteraction) {
   const p = PLATFORMS[platform];
 
   const embed = new EmbedBuilder()
-    .setTitle(`${p?.emoji} Account Connected`)
-    .setColor(0x00ff00)
+    .setTitle("ACCOUNT CONNECTED")
+    .setColor(BRAND.color)
     .addFields(
       { name: "Platform", value: p?.name ?? platform, inline: true },
       { name: "Username", value: username.slice(0, 3) + "******", inline: true },
       { name: "Nickname", value: nickname ?? "none", inline: true },
     )
-    .setFooter({ text: "Your credentials are encrypted. Contrail never stores them in plain text." });
+    .setFooter({ text: "YOUR CREDENTIALS ARE ENCRYPTED. CONTRAIL NEVER STORES THEM IN PLAIN TEXT." });
 
   // Show task picker
   const tasks = p?.tasks ?? [{ key: "all", label: "All", emoji: "📁", description: "all tasks" }];
@@ -1135,7 +1135,7 @@ async function handleHubAccounts(i: ButtonInteraction) {
   }
 
   const embed = new EmbedBuilder()
-    .setTitle(`👤 Accounts (${accounts.length})`)
+    .setTitle(`ACCOUNTS (${accounts.length})`)
     .setColor(BRAND.color);
 
   // Platform selector
@@ -1194,7 +1194,7 @@ async function showAccountDetail(i: StringSelectMenuInteraction | ButtonInteract
   const accountsOnPlatform = allAccounts.filter((a) => a.platform === platform);
 
   const embed = new EmbedBuilder()
-    .setTitle(`👤 Accounts (${allAccounts.length})`)
+    .setTitle(`ACCOUNTS (${allAccounts.length})`)
     .setColor(BRAND.color);
 
   const rows: ActionRowBuilder<StringSelectMenuBuilder | ButtonBuilder>[] = [];
@@ -1281,7 +1281,7 @@ async function handleAccountSettingsEdit(i: ButtonInteraction, accountId: string
   const currentBookwork = (ts.bookwork as string) ?? "low";
 
   const embed = new EmbedBuilder()
-    .setTitle(`⚙️ ${p?.name ?? account.platform} Settings`)
+    .setTitle(`${(p?.name ?? account.platform).toUpperCase()} SETTINGS`)
     .setColor(BRAND.color)
     .setDescription(
       `**Current settings:**\n${formatTaskSettings(settings, account.platform)}\n\n` +
@@ -1403,7 +1403,7 @@ async function handleSettingsDropdown(i: StringSelectMenuInteraction) {
   if (settingType === "time" && value === "custom") {
     const modal = new ModalBuilder()
       .setCustomId(`custom_time_modal_${accountId}`)
-      .setTitle("Custom Time");
+      .setTitle("CUSTOM TIME");
 
     const timeInput = new TextInputBuilder()
       .setCustomId("custom_seconds")
@@ -1514,7 +1514,7 @@ async function handleHubSchedules(i: ButtonInteraction) {
   const totalSlots = 46;
 
   const embed = new EmbedBuilder()
-    .setTitle(`🕐 Schedules (${schedules.length} of ${totalSlots})`)
+    .setTitle(`SCHEDULES (${schedules.length} OF ${totalSlots})`)
     .setColor(BRAND.color);
 
   // Show each schedule as a card-like block
@@ -1589,14 +1589,14 @@ async function handleQueuePickTask(i: StringSelectMenuInteraction) {
   const p = PLATFORMS[account.platform];
 
   const embed = new EmbedBuilder()
-    .setTitle(`${p?.emoji} Job Queued`)
+    .setTitle("JOB QUEUED")
     .setColor(BRAND.color)
     .addFields(
       { name: "Platform", value: p?.name ?? account.platform, inline: true },
       { name: "Task", value: task, inline: true },
       { name: "Position", value: "Processing...", inline: true },
     )
-    .setFooter({ text: `Job ID: ${job.id.slice(-8)} • Progress updates in your DMs` });
+    .setFooter({ text: `JOB ID: ${job.id.slice(-8)} / PROGRESS UPDATES IN YOUR DMS` });
 
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder().setCustomId(`job_cancel_${job.id}`).setLabel("Cancel").setStyle(ButtonStyle.Danger),
@@ -1606,7 +1606,7 @@ async function handleQueuePickTask(i: StringSelectMenuInteraction) {
 
   // DM the user
   try {
-    await i.user.send({ embeds: [new EmbedBuilder().setTitle(`${p?.emoji} Job Started`).setColor(BRAND.color).setDescription(`**${p?.name}** — ${task}\nYou'll get progress updates here.`)] });
+    await i.user.send({ embeds: [new EmbedBuilder().setTitle("JOB STARTED").setColor(BRAND.color).setDescription(`**${p?.name}** — ${task}\nYou'll get progress updates here.`)] });
   } catch { /* DMs disabled */ }
 }
 
@@ -1643,7 +1643,7 @@ async function handleQueueMyJobs(i: ButtonInteraction) {
 
   if (!desc) desc = "No jobs yet. Press **Join Queue** to start!";
 
-  const embed = new EmbedBuilder().setTitle("📋 Your Jobs").setColor(BRAND.color).setDescription(desc);
+  const embed = new EmbedBuilder().setTitle("YOUR JOBS").setColor(BRAND.color).setDescription(desc);
   await i.reply({ embeds: [embed], ephemeral: true });
 }
 
@@ -1656,7 +1656,7 @@ async function handleQueueHistory(i: ButtonInteraction) {
   const hoursSaved = await prisma.job.aggregate({ where: { userId: user.id, status: "COMPLETED", createdAt: { gte: since } }, _sum: { hoursSaved: true } });
 
   const embed = new EmbedBuilder()
-    .setTitle("📜 History — Last 7 Days")
+    .setTitle("HISTORY — LAST 7 DAYS")
     .setColor(BRAND.color)
     .setDescription(
       `**Hours saved:** ${(hoursSaved._sum.hoursSaved ?? 0).toFixed(1)}h\n\n` +
@@ -1673,7 +1673,7 @@ async function handleQueueSettings(i: ButtonInteraction) {
   if (!user) return i.reply({ content: "Link your account first.", ephemeral: true });
 
   const embed = new EmbedBuilder()
-    .setTitle("⚙️ Quick Settings")
+    .setTitle("QUICK SETTINGS")
     .setColor(BRAND.color)
     .addFields(
       { name: "Holiday Mode", value: user.holidayMode ? "🏖️ On" : "Off", inline: true },
@@ -1724,7 +1724,7 @@ async function handlePrefixCommand(message: Message) {
 
       case "membercount": {
         if (!message.guild) return;
-        const embed = new EmbedBuilder().setTitle("👥 Member Count").setColor(BRAND.color).setDescription(`**${message.guild.memberCount}** members`);
+        const embed = new EmbedBuilder().setTitle("MEMBER COUNT").setColor(BRAND.color).setDescription(`**${message.guild.memberCount}** members`);
         await message.reply({ embeds: [embed] });
         break;
       }
@@ -1736,7 +1736,7 @@ async function handlePrefixCommand(message: Message) {
         const deltaUser = await getUserByDiscord(target.id);
 
         const embed = new EmbedBuilder()
-          .setTitle(`👤 ${target.username}`)
+          .setTitle(`${target.username.toUpperCase()}`)
           .setColor(BRAND.color)
           .setThumbnail(target.displayAvatarURL())
           .addFields(
@@ -1782,7 +1782,7 @@ async function handlePrefixCommand(message: Message) {
         const hoursSaved = await prisma.job.aggregate({ where: { userId: user.id, status: "COMPLETED" }, _sum: { hoursSaved: true } });
 
         const embed = new EmbedBuilder()
-          .setTitle("📊 Your Usage")
+          .setTitle("YOUR USAGE")
           .setColor(BRAND.color)
           .addFields(
             { name: "Total Jobs", value: `${total}`, inline: true },
@@ -1816,7 +1816,7 @@ async function handlePrefixCommand(message: Message) {
           return `${medal} ${name} — **${u._count.id}** jobs, **${(u._sum.hoursSaved ?? 0).toFixed(1)}h** saved`;
         });
 
-        const embed = new EmbedBuilder().setTitle("🏆 Usage Leaderboard").setColor(BRAND.color).setDescription(lines.join("\n") || "No data yet.");
+        const embed = new EmbedBuilder().setTitle("USAGE LEADERBOARD").setColor(BRAND.color).setDescription(lines.join("\n") || "No data yet.");
         await message.reply({ embeds: [embed] });
         break;
       }
@@ -1874,7 +1874,7 @@ async function handlePrefixCommand(message: Message) {
           }),
         );
 
-        const embed = new EmbedBuilder().setTitle("🌐 Platform Status").setColor(BRAND.color)
+        const embed = new EmbedBuilder().setTitle("PLATFORM STATUS").setColor(BRAND.color)
           .setDescription(statuses.map((s) => `${s.status} ${s.emoji} **${s.name}** — ${(s.rate * 100).toFixed(0)}%`).join("\n"));
         await message.reply({ embeds: [embed] });
         break;
@@ -1890,8 +1890,8 @@ async function handlePrefixCommand(message: Message) {
         const remaining = Math.max(0, dailyLimit - todayJobs);
 
         const embed = new EmbedBuilder()
-          .setTitle("🎰 Slot Status")
-          .setColor(remaining <= 5 ? 0xff0000 : remaining <= 15 ? 0xffaa00 : BRAND.color)
+          .setTitle("SLOT STATUS")
+          .setColor(remaining <= 5 ? 0x8b0000 : remaining <= 15 ? 0x8b6914 : BRAND.color)
           .addFields(
             { name: "Used", value: `${todayJobs} / ${dailyLimit}`, inline: true },
             { name: "Remaining", value: `${remaining}`, inline: true },
@@ -1912,8 +1912,8 @@ async function handlePrefixCommand(message: Message) {
 
         const isActive = deltaUser.tier !== "EXPIRED" && (!deltaUser.tierExpiresAt || deltaUser.tierExpiresAt > new Date());
         const embed = new EmbedBuilder()
-          .setTitle(`🔍 ${target.username}`)
-          .setColor(isActive ? 0x00ff00 : 0xff0000)
+          .setTitle(`${target.username.toUpperCase()}`)
+          .setColor(isActive ? BRAND.color : 0x8b0000)
           .addFields(
             { name: "Tier", value: `${tierEmoji(deltaUser.tier)} ${deltaUser.tier}`, inline: true },
             { name: "Active", value: isActive ? "✅ Yes" : "❌ No", inline: true },
@@ -1950,7 +1950,7 @@ async function handlePrefixCommand(message: Message) {
         const lastJob = await prisma.job.findFirst({ where: { userId: deltaUser.id }, orderBy: { createdAt: "desc" }, select: { createdAt: true, platform: true, status: true } });
 
         const embed = new EmbedBuilder()
-          .setTitle(`🔍 @${target.username}`)
+          .setTitle(`@${target.username.toUpperCase()}`)
           .setColor(BRAND.color)
           .addFields(
             { name: "Tier", value: `${tierEmoji(deltaUser.tier)} ${deltaUser.tier}`, inline: true },
@@ -1975,7 +1975,7 @@ async function handlePrefixCommand(message: Message) {
           if (!deltaUser) return message.reply(`**${target.username}** is not linked.`);
 
           const jobs = await prisma.job.findMany({ where: { userId: deltaUser.id, status: { in: ["QUEUED", "RUNNING"] } }, orderBy: { createdAt: "asc" } });
-          const embed = new EmbedBuilder().setTitle(`📋 ${target.username}'s Queue`).setColor(BRAND.color)
+          const embed = new EmbedBuilder().setTitle(`${target.username.toUpperCase()}'S QUEUE`).setColor(BRAND.color)
             .setDescription(jobs.length ? jobs.map((j) => { const p = PLATFORMS[j.platform]; return `${statusEmoji(j.status)} ${p?.emoji} **${p?.name}** (${j.task})`; }).join("\n") : "No active jobs.");
           await message.reply({ embeds: [embed] });
         } else {
@@ -1988,7 +1988,7 @@ async function handlePrefixCommand(message: Message) {
           const totalQueued = await prisma.job.count({ where: { status: "QUEUED" } });
           const totalRunning = await prisma.job.count({ where: { status: "RUNNING" } });
 
-          const embed = new EmbedBuilder().setTitle("📋 Global Queue").setColor(BRAND.color)
+          const embed = new EmbedBuilder().setTitle("GLOBAL QUEUE").setColor(BRAND.color)
             .setDescription(`**${totalQueued}** queued, **${totalRunning}** running\n\n` +
               (jobs.length ? jobs.map((j) => {
                 const p = PLATFORMS[j.platform];
@@ -2053,8 +2053,8 @@ export async function sendCapacityAlert(channelId: string, usage: { jobs: number
   if (!channel || !channel.isTextBased()) return;
 
   const embed = new EmbedBuilder()
-    .setTitle("⚠️ Capacity Alert")
-    .setColor(0xff0000)
+    .setTitle("CAPACITY ALERT")
+    .setColor(0x8b0000)
     .setDescription(`Daily jobs: **${usage.jobs}/${usage.limit}** (${progressBar(Math.round((usage.jobs / usage.limit) * 100))})\nConsider buying more capacity.`)
     .setTimestamp();
 
@@ -2117,7 +2117,7 @@ client.on("interactionCreate", async (interaction) => {
         if (!user) return interaction.reply({ content: "Link your account first.", ephemeral: true });
         const schedules = await prisma.schedule.findMany({ where: { userId: user.id } });
         const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-        const embed = new EmbedBuilder().setTitle("📅 Your Schedules").setColor(BRAND.color)
+        const embed = new EmbedBuilder().setTitle("YOUR SCHEDULES").setColor(BRAND.color)
           .setDescription(schedules.length ? schedules.map((s) => {
             const p = PLATFORMS[s.platform];
             return `${s.enabled ? "🟢" : "🔴"} ${p?.emoji} **${p?.name}** — ${days[s.dayOfWeek]} at ${s.timeOfDay}`;

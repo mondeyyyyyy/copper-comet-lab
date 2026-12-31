@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Button } from "@/components/ui/button";
 import { PLATFORMS } from "@/lib/platforms";
 
 interface Job {
@@ -18,13 +17,13 @@ interface Job {
   account: { platform: string; nickname: string | null };
 }
 
-const statusConfig: Record<string, { color: string; emoji: string }> = {
-  QUEUED: { color: "bg-zinc-500/10 text-zinc-400", emoji: "⏳" },
-  RUNNING: { color: "bg-blue-500/10 text-blue-400", emoji: "🔄" },
-  PAUSED: { color: "bg-yellow-500/10 text-yellow-400", emoji: "⏸️" },
-  COMPLETED: { color: "bg-green-500/10 text-green-400", emoji: "✅" },
-  FAILED: { color: "bg-red-500/10 text-red-400", emoji: "❌" },
-  CANCELLED: { color: "bg-zinc-500/10 text-zinc-500", emoji: "🚫" },
+const statusStyle: Record<string, string> = {
+  QUEUED: "border-muted-foreground text-muted-foreground",
+  RUNNING: "border-blue-800 text-blue-800",
+  PAUSED: "border-yellow-800 text-yellow-800",
+  COMPLETED: "border-green-800 text-green-800",
+  FAILED: "border-red-800 text-red-800",
+  CANCELLED: "border-muted-foreground text-muted-foreground",
 };
 
 export default function JobsPage() {
@@ -57,29 +56,27 @@ export default function JobsPage() {
   }
 
   if (loading) {
-    return <div className="text-sm text-muted-foreground">Loading...</div>;
+    return <div className="font-mono text-sm text-muted-foreground">Loading...</div>;
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">📋 Jobs</h1>
-          <p className="text-sm text-muted-foreground">
-            Track your homework automation jobs
-          </p>
-        </div>
+      <div>
+        <h1 className="font-mono text-xl font-bold uppercase tracking-wide">Jobs</h1>
+        <p className="mt-1 font-mono text-xs text-muted-foreground">
+          Track your homework automation jobs
+        </p>
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex gap-1">
         {["", "QUEUED", "RUNNING", "COMPLETED", "FAILED"].map((s) => (
           <button
             key={s}
             onClick={() => setFilter(s)}
-            className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
+            className={`border-2 px-3 py-1.5 font-mono text-xs uppercase tracking-wide transition-colors ${
               filter === s
-                ? "bg-primary text-primary-foreground"
-                : "bg-muted text-muted-foreground hover:text-foreground"
+                ? "border-foreground bg-foreground text-background"
+                : "border-transparent text-muted-foreground hover:border-foreground hover:text-foreground"
             }`}
           >
             {s || "All"}
@@ -88,9 +85,9 @@ export default function JobsPage() {
       </div>
 
       {jobs.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border p-12 text-center">
-          <p className="text-muted-foreground">No jobs yet</p>
-          <p className="mt-1 text-sm text-muted-foreground">
+        <div className="border-2 border-dashed border-muted-foreground/30 p-12 text-center">
+          <p className="font-mono text-sm text-muted-foreground">No jobs yet</p>
+          <p className="mt-1 font-mono text-xs text-muted-foreground">
             Start a job from your connected accounts
           </p>
         </div>
@@ -99,56 +96,51 @@ export default function JobsPage() {
           {jobs.map((job) => {
             const platformInfo = PLATFORMS.find((p) => p.key === job.platform);
             const platformLabel = platformInfo?.label ?? job.platform;
-            const platformEmoji = platformInfo?.emoji ?? "📦";
-            const cfg = statusConfig[job.status] ?? { color: "", emoji: "❓" };
+            const style = statusStyle[job.status] ?? "border-muted-foreground text-muted-foreground";
             return (
               <div
                 key={job.id}
-                className="flex items-center justify-between rounded-lg border border-border bg-card p-4"
+                className="flex items-center justify-between border-2 border-border p-4"
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span>{platformEmoji}</span>
-                    <span className="font-medium">{platformLabel}</span>
+                    <span className="font-mono text-sm font-bold uppercase">{platformLabel}</span>
                     {job.rush && (
-                      <span className="rounded bg-orange-500/10 px-1.5 py-0.5 text-xs text-orange-500">
+                      <span className="border border-orange-800 px-1.5 py-0.5 font-mono text-xs text-orange-800">
                         RUSH
                       </span>
                     )}
-                    <span
-                      className={`rounded px-2 py-0.5 text-xs font-medium ${cfg.color}`}
-                    >
-                      {cfg.emoji} {job.status}
+                    <span className={`border px-2 py-0.5 font-mono text-xs font-bold ${style}`}>
+                      {job.status}
                     </span>
                   </div>
                   {job.progress?.message && (
-                    <p className="text-sm text-muted-foreground">
+                    <p className="font-mono text-xs text-muted-foreground">
                       {job.progress.message}
                     </p>
                   )}
                   {job.progress?.percent !== undefined && (
-                    <div className="h-1.5 w-48 overflow-hidden rounded-full bg-muted">
+                    <div className="h-1.5 w-48 border border-foreground">
                       <div
-                        className="h-full rounded-full bg-primary transition-all"
+                        className="h-full bg-foreground transition-all"
                         style={{ width: `${job.progress.percent}%` }}
                       />
                     </div>
                   )}
-                  <p className="text-xs text-muted-foreground">
+                  <p className="font-mono text-xs text-muted-foreground">
                     {new Date(job.createdAt).toLocaleString("en-GB")}
-                    {job.hoursSaved > 0 && ` · ${job.hoursSaved}h saved`}
+                    {job.hoursSaved > 0 && ` / ${job.hoursSaved}h saved`}
                   </p>
                 </div>
 
                 <div className="flex gap-2">
                   {(job.status === "QUEUED" || job.status === "RUNNING") && (
-                    <Button
-                      variant="outline"
-                      size="sm"
+                    <button
                       onClick={() => cancelJob(job.id)}
+                      className="border-2 border-foreground px-3 py-1 font-mono text-xs font-bold uppercase tracking-wide transition-colors hover:bg-foreground hover:text-background"
                     >
                       Cancel
-                    </Button>
+                    </button>
                   )}
                 </div>
               </div>

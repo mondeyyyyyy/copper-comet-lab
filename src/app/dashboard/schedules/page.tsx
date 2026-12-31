@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Button } from "@/components/ui/button";
 import { PLATFORMS } from "@/lib/platforms";
 
 interface Schedule {
@@ -100,89 +99,78 @@ export default function SchedulesPage() {
     .map((a) => PLATFORMS.find((p) => p.key === a.platform))
     .filter(Boolean);
 
+  const selectClass = "flex h-10 w-full border-2 border-foreground bg-background px-3 py-2 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 focus:ring-offset-background";
+
   if (loading) {
-    return <div className="text-sm text-muted-foreground">Loading...</div>;
+    return <div className="font-mono text-sm text-muted-foreground">Loading...</div>;
   }
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">📅 Schedules</h1>
-          <p className="text-sm text-muted-foreground">
+          <h1 className="font-mono text-xl font-bold uppercase tracking-wide">Schedules</h1>
+          <p className="mt-1 font-mono text-xs text-muted-foreground">
             Automate your homework on a weekly schedule
           </p>
         </div>
         {availablePlatforms.length > 0 && (
-          <Button onClick={() => setShowAdd(!showAdd)}>
+          <button
+            onClick={() => setShowAdd(!showAdd)}
+            className="border-2 border-foreground bg-foreground px-4 py-2 font-mono text-xs font-bold uppercase tracking-wide text-background transition-colors hover:bg-background hover:text-foreground"
+          >
             {showAdd ? "Cancel" : "Add schedule"}
-          </Button>
+          </button>
         )}
       </div>
 
       {showAdd && (
-        <form
-          onSubmit={handleAdd}
-          className="rounded-lg border border-border bg-card p-6 space-y-4"
-        >
+        <form onSubmit={handleAdd} className="border-2 border-border p-6 space-y-4">
           {error && (
-            <div className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+            <div className="border-2 border-destructive p-3 font-mono text-sm text-destructive">
               {error}
             </div>
           )}
 
           <div className="grid gap-4 sm:grid-cols-3">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Platform</label>
-              <select
-                value={platform}
-                onChange={(e) => setPlatform(e.target.value)}
-                required
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              >
+            <div className="space-y-1">
+              <label className="font-mono text-xs font-bold uppercase tracking-wide">Platform</label>
+              <select value={platform} onChange={(e) => setPlatform(e.target.value)} required className={selectClass}>
                 <option value="">Select...</option>
                 {availablePlatforms.map((p) => (
-                  <option key={p!.key} value={p!.key}>
-                    {p!.emoji} {p!.label}
-                  </option>
+                  <option key={p!.key} value={p!.key}>{p!.label}</option>
                 ))}
               </select>
             </div>
 
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Day</label>
-              <select
-                value={dayOfWeek}
-                onChange={(e) => setDayOfWeek(parseInt(e.target.value))}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              >
+            <div className="space-y-1">
+              <label className="font-mono text-xs font-bold uppercase tracking-wide">Day</label>
+              <select value={dayOfWeek} onChange={(e) => setDayOfWeek(parseInt(e.target.value))} className={selectClass}>
                 {DAYS.map((d, i) => (
-                  <option key={i} value={i}>
-                    {d}
-                  </option>
+                  <option key={i} value={i}>{d}</option>
                 ))}
               </select>
             </div>
 
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Time</label>
-              <input
-                type="time"
-                value={timeOfDay}
-                onChange={(e) => setTimeOfDay(e.target.value)}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              />
+            <div className="space-y-1">
+              <label className="font-mono text-xs font-bold uppercase tracking-wide">Time</label>
+              <input type="time" value={timeOfDay} onChange={(e) => setTimeOfDay(e.target.value)} className={selectClass} />
             </div>
           </div>
 
-          <Button type="submit">Create schedule</Button>
+          <button
+            type="submit"
+            className="border-2 border-foreground bg-foreground px-4 py-2 font-mono text-xs font-bold uppercase tracking-wide text-background transition-colors hover:bg-background hover:text-foreground"
+          >
+            Create schedule
+          </button>
         </form>
       )}
 
       {schedules.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border p-12 text-center">
-          <p className="text-muted-foreground">No schedules set up</p>
-          <p className="mt-1 text-sm text-muted-foreground">
+        <div className="border-2 border-dashed border-muted-foreground/30 p-12 text-center">
+          <p className="font-mono text-sm text-muted-foreground">No schedules set up</p>
+          <p className="mt-1 font-mono text-xs text-muted-foreground">
             Connect an account first, then set up a weekly schedule
           </p>
         </div>
@@ -191,40 +179,31 @@ export default function SchedulesPage() {
           {schedules.map((schedule) => {
             const platformInfo = PLATFORMS.find((p) => p.key === schedule.platform);
             const platformLabel = platformInfo?.label ?? schedule.platform;
-            const platformEmoji = platformInfo?.emoji ?? "📦";
             return (
-              <div
-                key={schedule.id}
-                className="flex items-center justify-between rounded-lg border border-border bg-card p-4"
-              >
+              <div key={schedule.id} className="flex items-center justify-between border-2 border-border p-4">
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span>{schedule.enabled ? "🟢" : "🔴"}</span>
-                    <span>{platformEmoji}</span>
-                    <span className="font-medium">{platformLabel}</span>
+                  <div className="flex items-center gap-3">
+                    <span className={`inline-block h-2 w-2 ${schedule.enabled ? "bg-green-800" : "bg-red-800"}`} />
+                    <span className="font-mono text-sm font-bold uppercase">{platformLabel}</span>
                   </div>
-                  <p className="text-sm text-muted-foreground">
+                  <p className="mt-1 font-mono text-xs text-muted-foreground">
                     Every {DAYS[schedule.dayOfWeek]} at {schedule.timeOfDay}
                   </p>
                 </div>
 
                 <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      toggleSchedule(schedule.id, schedule.enabled)
-                    }
+                  <button
+                    onClick={() => toggleSchedule(schedule.id, schedule.enabled)}
+                    className="border-2 border-foreground px-3 py-1 font-mono text-xs font-bold uppercase tracking-wide transition-colors hover:bg-foreground hover:text-background"
                   >
                     {schedule.enabled ? "Pause" : "Enable"}
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    size="sm"
+                  </button>
+                  <button
                     onClick={() => deleteSchedule(schedule.id)}
+                    className="border-2 border-destructive px-3 py-1 font-mono text-xs font-bold uppercase tracking-wide text-destructive transition-colors hover:bg-destructive hover:text-background"
                   >
                     Delete
-                  </Button>
+                  </button>
                 </div>
               </div>
             );

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { PLATFORMS } from "@/lib/platforms";
-import { DeltaMark } from "@/components/logo";
+import { TrailMark } from "@/components/logo";
 
 type Step = "welcome" | "accounts" | "schedule" | "done";
 
@@ -13,6 +13,8 @@ export default function OnboardingPage() {
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
   const [credentials, setCredentials] = useState<Record<string, { username: string; password: string }>>({});
   const [saving, setSaving] = useState(false);
+
+  const inputClass = "w-full border-2 border-foreground bg-background px-3 py-2 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 focus:ring-offset-background";
 
   async function saveAccounts() {
     setSaving(true);
@@ -39,16 +41,16 @@ export default function OnboardingPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#09090b] px-4">
+    <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-lg">
         {step === "welcome" && (
           <div className="text-center">
-            <DeltaMark size={48} className="mx-auto mb-6" />
-            <h1 className="mb-2 text-2xl font-bold text-white">Welcome to Contrail</h1>
-            <p className="mb-8 text-zinc-500">Let&apos;s get your homework platforms connected. This takes about 2 minutes.</p>
+            <TrailMark size={48} className="mx-auto mb-6" />
+            <h1 className="mb-2 font-mono text-xl font-bold uppercase tracking-wide">Welcome to Contrail</h1>
+            <p className="mb-8 font-mono text-xs text-muted-foreground">Let&apos;s get your homework platforms connected. This takes about 2 minutes.</p>
             <button
               onClick={() => setStep("accounts")}
-              className="rounded-lg bg-indigo-500 px-8 py-3 text-sm font-semibold text-white transition hover:bg-indigo-400"
+              className="border-2 border-foreground bg-foreground px-8 py-3 font-mono text-xs font-bold uppercase tracking-wide text-background transition-colors hover:bg-background hover:text-foreground"
             >
               Get started
             </button>
@@ -57,8 +59,8 @@ export default function OnboardingPage() {
 
         {step === "accounts" && (
           <div>
-            <h2 className="mb-2 text-xl font-bold text-white">Connect your platforms</h2>
-            <p className="mb-6 text-sm text-zinc-500">Select the platforms you use, then enter your login details. Everything is encrypted.</p>
+            <h2 className="mb-2 font-mono text-lg font-bold uppercase tracking-wide">Connect your platforms</h2>
+            <p className="mb-6 font-mono text-xs text-muted-foreground">Select the platforms you use, then enter your login details. Everything is encrypted.</p>
 
             <div className="mb-6 grid grid-cols-2 gap-2">
               {PLATFORMS.map((p) => (
@@ -69,10 +71,10 @@ export default function OnboardingPage() {
                       prev.includes(p.key) ? prev.filter((k) => k !== p.key) : [...prev, p.key]
                     )
                   }
-                  className={`rounded-lg border px-3 py-2 text-left text-sm transition ${
+                  className={`border-2 px-3 py-2 text-left font-mono text-xs transition ${
                     selectedPlatforms.includes(p.key)
-                      ? "border-indigo-500 bg-indigo-500/10 text-white"
-                      : "border-white/5 bg-zinc-900/50 text-zinc-400 hover:border-white/10"
+                      ? "border-foreground bg-foreground/5 font-bold"
+                      : "border-border text-muted-foreground hover:border-foreground hover:text-foreground"
                   }`}
                 >
                   {p.label}
@@ -85,8 +87,8 @@ export default function OnboardingPage() {
                 {selectedPlatforms.map((key) => {
                   const p = PLATFORMS.find((pl) => pl.key === key)!;
                   return (
-                    <div key={key} className="rounded-lg border border-white/5 bg-zinc-900/50 p-4">
-                      <p className="mb-3 text-sm font-medium text-white">{p.label}</p>
+                    <div key={key} className="border-2 border-border p-4">
+                      <p className="mb-3 font-mono text-xs font-bold uppercase">{p.label}</p>
                       <div className="space-y-2">
                         <input
                           type="text"
@@ -98,7 +100,7 @@ export default function OnboardingPage() {
                               [key]: { ...prev[key], username: e.target.value, password: prev[key]?.password ?? "" },
                             }))
                           }
-                          className="w-full rounded-lg border border-white/10 bg-zinc-800 px-3 py-2 text-sm text-white outline-none focus:border-indigo-500"
+                          className={inputClass}
                         />
                         <input
                           type="password"
@@ -110,7 +112,7 @@ export default function OnboardingPage() {
                               [key]: { username: prev[key]?.username ?? "", password: e.target.value },
                             }))
                           }
-                          className="w-full rounded-lg border border-white/10 bg-zinc-800 px-3 py-2 text-sm text-white outline-none focus:border-indigo-500"
+                          className={inputClass}
                         />
                       </div>
                     </div>
@@ -120,13 +122,13 @@ export default function OnboardingPage() {
             )}
 
             <div className="flex gap-3">
-              <button onClick={() => setStep("welcome")} className="rounded-lg border border-white/10 px-6 py-2.5 text-sm text-zinc-400 transition hover:text-white">
+              <button onClick={() => setStep("welcome")} className="border-2 border-foreground px-6 py-2.5 font-mono text-xs uppercase tracking-wide transition-colors hover:bg-foreground hover:text-background">
                 Back
               </button>
               <button
                 onClick={saveAccounts}
                 disabled={saving || selectedPlatforms.length === 0}
-                className="flex-1 rounded-lg bg-indigo-500 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-400 disabled:opacity-50"
+                className="flex-1 border-2 border-foreground bg-foreground py-2.5 font-mono text-xs font-bold uppercase tracking-wide text-background transition-colors hover:bg-background hover:text-foreground disabled:opacity-50"
               >
                 {saving ? "Saving..." : "Connect & Continue"}
               </button>
@@ -136,29 +138,26 @@ export default function OnboardingPage() {
 
         {step === "schedule" && (
           <div className="text-center">
-            <h2 className="mb-2 text-xl font-bold text-white">You&apos;re all set!</h2>
-            <p className="mb-4 text-sm text-zinc-500">
-              Your accounts are connected. You can set up weekly schedules from the dashboard, or run tasks on demand anytime.
-            </p>
-            <p className="mb-8 text-xs text-zinc-600">
-              Pro tip: Set up a schedule for each platform so Contrail handles everything automatically.
+            <h2 className="mb-2 font-mono text-lg font-bold uppercase tracking-wide">You&apos;re all set</h2>
+            <p className="mb-4 font-mono text-xs text-muted-foreground">
+              Your accounts are connected. Set up weekly schedules from the dashboard, or run tasks on demand.
             </p>
             <button
               onClick={finish}
-              className="rounded-lg bg-indigo-500 px-8 py-3 text-sm font-semibold text-white transition hover:bg-indigo-400"
+              className="border-2 border-foreground bg-foreground px-8 py-3 font-mono text-xs font-bold uppercase tracking-wide text-background transition-colors hover:bg-background hover:text-foreground"
             >
               Go to Dashboard
             </button>
           </div>
         )}
 
-        {/* Progress dots */}
+        {/* Progress indicators */}
         <div className="mt-8 flex justify-center gap-2">
           {(["welcome", "accounts", "schedule"] as const).map((s) => (
             <div
               key={s}
-              className={`h-1.5 w-8 rounded-full transition ${
-                step === s ? "bg-indigo-500" : "bg-zinc-800"
+              className={`h-1 w-8 transition ${
+                step === s ? "bg-foreground" : "bg-border"
               }`}
             />
           ))}

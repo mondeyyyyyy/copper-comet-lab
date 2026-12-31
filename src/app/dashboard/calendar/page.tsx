@@ -67,55 +67,54 @@ export default function CalendarPage() {
   }
 
   const today = new Date();
+  const inputClass = "w-full border-2 border-foreground bg-background px-3 py-2 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 focus:ring-offset-background";
 
   return (
-    <div className="p-6">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Homework Calendar</h1>
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h1 className="font-mono text-xl font-bold uppercase tracking-wide">Homework Calendar</h1>
         <div className="flex items-center gap-3">
           {icalUrl && (
             <button
               onClick={() => navigator.clipboard.writeText(icalUrl)}
-              className="rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-400 transition hover:text-white"
+              className="border-2 border-foreground px-3 py-2 font-mono text-xs uppercase tracking-wide transition-colors hover:bg-foreground hover:text-background"
             >
               Copy iCal URL
             </button>
           )}
           <button
             onClick={() => setAdding(true)}
-            className="rounded-lg bg-indigo-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-400"
+            className="border-2 border-foreground bg-foreground px-4 py-2 font-mono text-xs font-bold uppercase tracking-wide text-background transition-colors hover:bg-background hover:text-foreground"
           >
             Add Event
           </button>
         </div>
       </div>
 
-      {/* Month nav */}
-      <div className="mb-4 flex items-center justify-between">
+      <div className="flex items-center justify-between">
         <button
           onClick={() => setCurrentDate(new Date(year, month - 1, 1))}
-          className="rounded-lg border border-white/10 px-3 py-1.5 text-sm text-zinc-400 hover:text-white"
+          className="border-2 border-foreground px-3 py-1.5 font-mono text-xs uppercase tracking-wide transition-colors hover:bg-foreground hover:text-background"
         >
           Prev
         </button>
-        <h2 className="text-lg font-semibold">{MONTHS[month]} {year}</h2>
+        <h2 className="font-mono text-lg font-bold uppercase tracking-wide">{MONTHS[month]} {year}</h2>
         <button
           onClick={() => setCurrentDate(new Date(year, month + 1, 1))}
-          className="rounded-lg border border-white/10 px-3 py-1.5 text-sm text-zinc-400 hover:text-white"
+          className="border-2 border-foreground px-3 py-1.5 font-mono text-xs uppercase tracking-wide transition-colors hover:bg-foreground hover:text-background"
         >
           Next
         </button>
       </div>
 
-      {/* Calendar grid */}
-      <div className="grid grid-cols-7 gap-px rounded-xl border border-white/5 bg-white/5 overflow-hidden">
+      <div className="grid grid-cols-7 border-2 border-foreground">
         {DAYS.map((d) => (
-          <div key={d} className="bg-zinc-900 p-2 text-center text-xs font-medium text-zinc-500">
+          <div key={d} className="border-b-2 border-r border-foreground bg-foreground/5 p-2 text-center font-mono text-xs font-bold uppercase tracking-wide last:border-r-0">
             {d}
           </div>
         ))}
         {Array.from({ length: firstDay }).map((_, i) => (
-          <div key={`empty-${i}`} className="min-h-[80px] bg-zinc-900/50 p-2" />
+          <div key={`empty-${i}`} className="min-h-[80px] border-b border-r border-border p-2 last:border-r-0" />
         ))}
         {Array.from({ length: daysInMonth }).map((_, i) => {
           const day = i + 1;
@@ -124,21 +123,17 @@ export default function CalendarPage() {
           return (
             <div
               key={day}
-              className={`min-h-[80px] bg-zinc-900/50 p-2 ${isToday ? "ring-1 ring-inset ring-indigo-500" : ""}`}
+              className={`min-h-[80px] border-b border-r border-border p-2 last:border-r-0 ${isToday ? "bg-foreground/5" : ""}`}
             >
-              <span className={`text-xs ${isToday ? "font-bold text-indigo-400" : "text-zinc-500"}`}>{day}</span>
+              <span className={`font-mono text-xs ${isToday ? "font-bold" : "text-muted-foreground"}`}>{day}</span>
               <div className="mt-1 space-y-0.5">
                 {dayEvents.slice(0, 3).map((e) => (
-                  <div
-                    key={e.id}
-                    className="truncate rounded px-1 py-0.5 text-[10px] font-medium"
-                    style={{ backgroundColor: e.color ? `${e.color}20` : "rgba(99,102,241,0.15)", color: e.color ?? "#818cf8" }}
-                  >
+                  <div key={e.id} className="truncate border border-foreground/20 px-1 py-0.5 font-mono text-[10px] font-bold">
                     {e.title}
                   </div>
                 ))}
                 {dayEvents.length > 3 && (
-                  <span className="text-[10px] text-zinc-600">+{dayEvents.length - 3} more</span>
+                  <span className="font-mono text-[10px] text-muted-foreground">+{dayEvents.length - 3} more</span>
                 )}
               </div>
             </div>
@@ -146,26 +141,25 @@ export default function CalendarPage() {
         })}
       </div>
 
-      {/* Upcoming */}
-      <div className="mt-6">
-        <h3 className="mb-3 text-sm font-semibold text-zinc-400">Upcoming</h3>
+      <div>
+        <h3 className="mb-3 font-mono text-sm font-bold uppercase tracking-wide">Upcoming</h3>
         <div className="space-y-2">
           {events
             .filter((e) => new Date(e.dueDate) >= new Date())
             .slice(0, 10)
             .map((e) => (
-              <div key={e.id} className="flex items-center justify-between rounded-lg border border-white/5 bg-zinc-900/50 px-4 py-3">
+              <div key={e.id} className="flex items-center justify-between border-2 border-border px-4 py-3">
                 <div>
-                  <p className="text-sm font-medium text-white">{e.title}</p>
-                  <p className="text-xs text-zinc-500">
+                  <p className="font-mono text-sm font-bold">{e.title}</p>
+                  <p className="font-mono text-xs text-muted-foreground">
                     {new Date(e.dueDate).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}
-                    {e.platform && ` • ${e.platform}`}
+                    {e.platform && ` / ${e.platform}`}
                   </p>
                 </div>
-                <span className={`rounded px-2 py-0.5 text-[10px] font-medium ${
-                  e.source === "MANUAL" ? "bg-zinc-800 text-zinc-400" :
-                  e.source === "PLATFORM" ? "bg-indigo-500/20 text-indigo-400" :
-                  "bg-violet-500/20 text-violet-400"
+                <span className={`border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                  e.source === "MANUAL" ? "border-muted-foreground text-muted-foreground" :
+                  e.source === "PLATFORM" ? "border-foreground text-foreground" :
+                  "border-foreground/50 text-foreground/70"
                 }`}>
                   {e.source}
                 </span>
@@ -174,37 +168,19 @@ export default function CalendarPage() {
         </div>
       </div>
 
-      {/* Add event modal */}
       {adding && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-          <div className="w-full max-w-sm rounded-xl border border-white/10 bg-zinc-900 p-6">
-            <h3 className="mb-4 text-lg font-semibold">Add Event</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40">
+          <div className="w-full max-w-sm border-2 border-foreground bg-background p-6">
+            <h3 className="mb-4 font-mono text-lg font-bold uppercase tracking-wide">Add Event</h3>
             <div className="space-y-3">
-              <input
-                type="text"
-                placeholder="Event title"
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-zinc-800 px-3 py-2 text-sm text-white outline-none focus:border-indigo-500"
-              />
-              <input
-                type="datetime-local"
-                value={newDate}
-                onChange={(e) => setNewDate(e.target.value)}
-                className="w-full rounded-lg border border-white/10 bg-zinc-800 px-3 py-2 text-sm text-white outline-none focus:border-indigo-500"
-              />
+              <input type="text" placeholder="Event title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} className={inputClass} />
+              <input type="datetime-local" value={newDate} onChange={(e) => setNewDate(e.target.value)} className={inputClass} />
             </div>
             <div className="mt-4 flex gap-3">
-              <button
-                onClick={() => setAdding(false)}
-                className="flex-1 rounded-lg border border-white/10 py-2 text-sm text-zinc-400 hover:text-white"
-              >
+              <button onClick={() => setAdding(false)} className="flex-1 border-2 border-foreground py-2 font-mono text-xs uppercase tracking-wide transition-colors hover:bg-foreground hover:text-background">
                 Cancel
               </button>
-              <button
-                onClick={addEvent}
-                className="flex-1 rounded-lg bg-indigo-500 py-2 text-sm font-medium text-white hover:bg-indigo-400"
-              >
+              <button onClick={addEvent} className="flex-1 border-2 border-foreground bg-foreground py-2 font-mono text-xs font-bold uppercase tracking-wide text-background transition-colors hover:bg-background hover:text-foreground">
                 Add
               </button>
             </div>

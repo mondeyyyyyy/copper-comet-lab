@@ -89,10 +89,10 @@ export default function SolverPage() {
   return (
     <div className="flex h-[calc(100vh-64px)]">
       {/* Sidebar */}
-      <div className="w-64 flex-shrink-0 border-r border-white/5 bg-zinc-900/30 p-3">
+      <div className="w-56 flex-shrink-0 border-r-2 border-border p-3">
         <button
           onClick={newChat}
-          className="mb-3 w-full rounded-lg bg-indigo-500 py-2 text-sm font-medium text-white hover:bg-indigo-400"
+          className="mb-3 w-full border-2 border-foreground bg-foreground py-2 font-mono text-xs font-bold uppercase tracking-wide text-background transition-colors hover:bg-background hover:text-foreground"
         >
           New Chat
         </button>
@@ -101,8 +101,10 @@ export default function SolverPage() {
             <button
               key={c.id}
               onClick={() => setActiveChatId(c.id)}
-              className={`w-full truncate rounded-lg px-3 py-2 text-left text-sm transition ${
-                activeChatId === c.id ? "bg-indigo-500/20 text-white" : "text-zinc-400 hover:bg-white/5 hover:text-white"
+              className={`w-full truncate px-3 py-2 text-left font-mono text-xs transition ${
+                activeChatId === c.id
+                  ? "border-2 border-foreground bg-foreground/5 font-bold"
+                  : "border-2 border-transparent text-muted-foreground hover:border-border hover:text-foreground"
               }`}
             >
               {c.preview}
@@ -114,13 +116,13 @@ export default function SolverPage() {
       {/* Chat area */}
       <div className="flex flex-1 flex-col">
         {!activeChatId ? (
-          <div className="flex flex-1 items-center justify-center text-zinc-600">
+          <div className="flex flex-1 items-center justify-center">
             <div className="text-center">
-              <p className="text-lg font-medium">AI Solver</p>
-              <p className="mt-1 text-sm">Upload a photo or type a question</p>
+              <p className="font-mono text-lg font-bold uppercase tracking-wide">AI Solver</p>
+              <p className="mt-1 font-mono text-xs text-muted-foreground">Upload a photo or type a question</p>
               <button
                 onClick={newChat}
-                className="mt-4 rounded-lg bg-indigo-500 px-6 py-2 text-sm font-medium text-white hover:bg-indigo-400"
+                className="mt-4 border-2 border-foreground bg-foreground px-6 py-2 font-mono text-xs font-bold uppercase tracking-wide text-background transition-colors hover:bg-background hover:text-foreground"
               >
                 Start Chat
               </button>
@@ -132,23 +134,25 @@ export default function SolverPage() {
             <div className="flex-1 overflow-y-auto p-6 space-y-4">
               {messages.map((m) => (
                 <div key={m.id} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-                  <div className={`max-w-[80%] rounded-xl px-4 py-3 ${
-                    m.role === "user" ? "bg-indigo-500 text-white" : "bg-zinc-800 text-zinc-200"
+                  <div className={`max-w-[80%] border-2 px-4 py-3 ${
+                    m.role === "user"
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border bg-secondary"
                   }`}>
                     {m.imageUrl && (
-                      <div className="mb-2 overflow-hidden rounded-lg">
+                      <div className="mb-2 overflow-hidden border border-border">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={m.imageUrl} alt="Uploaded" className="max-h-64 max-w-full" />
                       </div>
                     )}
-                    <p className="whitespace-pre-wrap text-sm">{m.content}</p>
+                    <p className="whitespace-pre-wrap font-mono text-sm">{m.content}</p>
                   </div>
                 </div>
               ))}
               {sending && (
                 <div className="flex justify-start">
-                  <div className="rounded-xl bg-zinc-800 px-4 py-3">
-                    <p className="text-sm text-zinc-400">Thinking...</p>
+                  <div className="border-2 border-border bg-secondary px-4 py-3">
+                    <p className="font-mono text-sm text-muted-foreground">Thinking...</p>
                   </div>
                 </div>
               )}
@@ -156,11 +160,11 @@ export default function SolverPage() {
             </div>
 
             {/* Input */}
-            <div className="border-t border-white/5 p-4">
+            <div className="border-t-2 border-border p-4">
               {imageUrl && (
-                <div className="mb-2 flex items-center gap-2 rounded-lg bg-zinc-800 px-3 py-2 text-sm">
-                  <span className="text-zinc-400">Image attached</span>
-                  <button onClick={() => setImageUrl("")} className="text-red-400 hover:text-red-300">Remove</button>
+                <div className="mb-2 flex items-center gap-2 border-2 border-border px-3 py-2 font-mono text-xs">
+                  <span className="text-muted-foreground">Image attached</span>
+                  <button onClick={() => setImageUrl("")} className="font-bold text-destructive hover:underline">Remove</button>
                 </div>
               )}
               <div className="flex gap-2">
@@ -178,12 +182,12 @@ export default function SolverPage() {
                     }
                   }}
                   onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && send()}
-                  className="flex-1 rounded-lg border border-white/10 bg-zinc-800 px-4 py-2.5 text-sm text-white outline-none focus:border-indigo-500"
+                  className="flex-1 border-2 border-foreground bg-background px-4 py-2.5 font-mono text-sm outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 focus:ring-offset-background"
                 />
                 <button
                   onClick={send}
                   disabled={sending || (!input.trim() && !imageUrl)}
-                  className="rounded-lg bg-indigo-500 px-6 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-400 disabled:opacity-50"
+                  className="border-2 border-foreground bg-foreground px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-wide text-background transition-colors hover:bg-background hover:text-foreground disabled:opacity-50"
                 >
                   Send
                 </button>

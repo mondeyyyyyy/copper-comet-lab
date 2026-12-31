@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
 
 export default function RedeemPage() {
   const router = useRouter();
@@ -37,9 +36,7 @@ export default function RedeemPage() {
       year: "numeric",
     });
 
-    setSuccess(
-      `${data.tier} tier activated until ${expiry}`
-    );
+    setSuccess(`${data.tier} tier activated until ${expiry}`);
 
     setTimeout(() => {
       router.push("/dashboard");
@@ -51,27 +48,25 @@ export default function RedeemPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center">
-          <h1 className="text-2xl font-bold tracking-tight">Contrail</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Redeem an access code
-          </p>
+          <h1 className="font-mono text-xl font-bold uppercase tracking-wide">Contrail</h1>
+          <p className="mt-1 font-mono text-xs text-muted-foreground">Redeem an access code</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
-            <div className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+            <div className="border-2 border-destructive p-3 font-mono text-sm text-destructive">
               {error}
             </div>
           )}
 
           {success && (
-            <div className="rounded-md border border-green-500/50 bg-green-500/10 p-3 text-sm text-green-700 dark:text-green-400">
+            <div className="border-2 border-green-800 p-3 font-mono text-sm text-green-800">
               {success}
             </div>
           )}
 
           <div className="space-y-2">
-            <label htmlFor="code" className="text-sm font-medium">
+            <label htmlFor="code" className="font-mono text-xs font-bold uppercase tracking-wide">
               Access code
             </label>
             <input
@@ -80,20 +75,24 @@ export default function RedeemPage() {
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
               required
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-mono tracking-widest ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex h-10 w-full border-2 border-foreground bg-background px-3 py-2 font-mono text-sm tracking-widest focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 focus:ring-offset-background"
               placeholder="XXXXXXXXXXXX"
               maxLength={12}
             />
           </div>
 
-          <Button type="submit" className="w-full" disabled={loading}>
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full border-2 border-foreground bg-foreground px-4 py-2.5 font-mono text-sm font-bold uppercase tracking-wide text-background transition-colors hover:bg-background hover:text-foreground disabled:opacity-50"
+          >
             {loading ? "Redeeming..." : "Redeem code"}
-          </Button>
+          </button>
         </form>
 
         <button
           onClick={() => router.push("/dashboard")}
-          className="block w-full text-center text-sm text-muted-foreground underline-offset-4 hover:underline"
+          className="block w-full text-center font-mono text-xs text-muted-foreground underline-offset-4 hover:underline"
         >
           Back to dashboard
         </button>
