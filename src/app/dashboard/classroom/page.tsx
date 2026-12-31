@@ -72,8 +72,8 @@ export default function ClassroomPage() {
     <div className="mx-auto max-w-5xl p-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="font-mono text-lg font-bold uppercase tracking-wide">Classroom Engine</h1>
-          <p className="font-mono text-xs text-muted-foreground">Google Classroom automation</p>
+          <h1 className="font-mono text-lg font-bold uppercase tracking-wide">Classroom</h1>
+          <p className="font-mono text-xs text-muted-foreground">your google classroom on autopilot</p>
         </div>
         <div className="flex items-center gap-3">
           <button
@@ -117,7 +117,7 @@ export default function ClassroomPage() {
       {/* Per-class toggles */}
       {showClassSettings && (
         <div className="mt-4 border-2 border-border p-4">
-          <h3 className="font-mono text-xs font-bold uppercase tracking-wide mb-3">Per-Class Automation</h3>
+          <h3 className="font-mono text-xs font-bold uppercase tracking-wide mb-3">pick which classes to automate</h3>
           <div className="space-y-2">
             {classToggles.map((c) => (
               <div key={c.courseId} className="flex items-center justify-between py-1">
@@ -141,13 +141,13 @@ export default function ClassroomPage() {
       {/* Quick settings */}
       <div className="mt-4 grid grid-cols-4 gap-4">
         <div className="border-2 border-border p-4">
-          <div className="font-mono text-xs font-bold uppercase text-muted-foreground">Auto-Submit</div>
+          <div className="font-mono text-xs font-bold uppercase text-muted-foreground">auto-submit</div>
           <button onClick={() => setAutoSubmit(!autoSubmit)} className="mt-2 font-mono text-sm font-bold">
             {autoSubmit ? "ON" : "OFF — REVIEW FIRST"}
           </button>
         </div>
         <div className="border-2 border-border p-4">
-          <div className="font-mono text-xs font-bold uppercase text-muted-foreground">SPaG Level</div>
+          <div className="font-mono text-xs font-bold uppercase text-muted-foreground">spag level</div>
           <select
             value={spagLevel}
             onChange={(e) => setSpagLevel(e.target.value)}
@@ -160,11 +160,11 @@ export default function ClassroomPage() {
           </select>
         </div>
         <div className="border-2 border-border p-4">
-          <div className="font-mono text-xs font-bold uppercase text-muted-foreground">Platform Handoff</div>
+          <div className="font-mono text-xs font-bold uppercase text-muted-foreground">platform handoff</div>
           <div className="mt-2 font-mono text-sm font-bold">AUTO</div>
         </div>
         <div className="border-2 border-border p-4">
-          <div className="font-mono text-xs font-bold uppercase text-muted-foreground">Late Work</div>
+          <div className="font-mono text-xs font-bold uppercase text-muted-foreground">late work</div>
           <select
             value={latePolicy}
             onChange={(e) => setLatePolicy(e.target.value)}
@@ -178,7 +178,7 @@ export default function ClassroomPage() {
       </div>
 
       {/* Assignments */}
-      <h2 className="mt-8 font-mono text-sm font-bold uppercase tracking-wide">Assignments</h2>
+      <h2 className="mt-8 font-mono text-sm font-bold uppercase tracking-wide">assignments</h2>
       <div className="mt-3 space-y-2">
         {mockAssignments.map((a) => {
           const urgency = getUrgency(a.dueDate);
@@ -235,7 +235,7 @@ export default function ClassroomPage() {
               {/* Side-by-side review panel */}
               {isReviewing && a.draft && (
                 <div className="border-2 border-t-0 border-border p-4">
-                  <h3 className="font-mono text-xs font-bold uppercase tracking-wide mb-3">Review — Side by Side</h3>
+                  <h3 className="font-mono text-xs font-bold uppercase tracking-wide mb-3">review — side by side</h3>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <div className="font-mono text-[10px] font-bold uppercase text-muted-foreground mb-2">Original Task</div>
@@ -269,9 +269,9 @@ export default function ClassroomPage() {
       </div>
 
       {/* Style samples — categorised */}
-      <h2 className="mt-8 font-mono text-sm font-bold uppercase tracking-wide">Writing Style Samples</h2>
+      <h2 className="mt-8 font-mono text-sm font-bold uppercase tracking-wide">your writing style</h2>
       <p className="mt-1 font-mono text-xs text-muted-foreground">
-        Auto-categorised by subject. The engine matches your style per class.
+        sorted by subject automatically. the engine matches how you write for each class.
       </p>
       <div className="mt-3 grid grid-cols-4 gap-3">
         {["English", "History", "Science", "Geography", "RE", "DT", "French", "Business"].map((subject) => (
