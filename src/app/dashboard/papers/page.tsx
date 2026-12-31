@@ -6,25 +6,29 @@ interface Paper {
   id: string;
   examBoard: string;
   subject: string;
+  level: string;
   year: number;
   paperNumber: string;
   topicTags: string[];
   _count: { solutions: number };
 }
 
-const EXAM_BOARDS = ["AQA", "Edexcel", "OCR", "WJEC"];
+const EXAM_BOARDS = ["AQA", "Edexcel", "OCR", "WJEC", "Eduqas", "CCEA"];
+const LEVELS = ["GCSE", "AS", "A2"];
 
 export default function PapersPage() {
   const [papers, setPapers] = useState<Paper[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [board, setBoard] = useState("");
+  const [level, setLevel] = useState("");
   const [subject, setSubject] = useState("");
   const [year, setYear] = useState("");
 
   useEffect(() => {
     const params = new URLSearchParams();
     if (board) params.set("examBoard", board);
+    if (level) params.set("level", level);
     if (subject) params.set("subject", subject);
     if (year) params.set("year", year);
     params.set("page", String(page));
@@ -33,15 +37,23 @@ export default function PapersPage() {
       setPapers(data.papers);
       setTotal(data.total);
     });
-  }, [board, subject, year, page]);
+  }, [board, level, subject, year, page]);
 
   return (
     <div className="p-6">
-      <h1 className="mb-2 text-2xl font-bold">GCSE Past Papers</h1>
-      <p className="mb-6 text-sm text-zinc-500">Every past paper with AI-solved answers and full working</p>
+      <h1 className="mb-2 text-2xl font-bold">Past Papers & Marking Schemes</h1>
+      <p className="mb-6 text-sm text-zinc-500">GCSE and A-level papers with AI-solved answers, marking schemes, and full working</p>
 
       {/* Filters */}
       <div className="mb-6 flex flex-wrap gap-3">
+        <select
+          value={level}
+          onChange={(e) => { setLevel(e.target.value); setPage(1); }}
+          className="rounded-lg border border-white/10 bg-zinc-800 px-3 py-2 text-sm text-white outline-none"
+        >
+          <option value="">All Levels</option>
+          {LEVELS.map((l) => <option key={l} value={l}>{l === "A2" ? "A-Level" : l}</option>)}
+        </select>
         <select
           value={board}
           onChange={(e) => { setBoard(e.target.value); setPage(1); }}
@@ -77,6 +89,7 @@ export default function PapersPage() {
           >
             <div>
               <p className="font-medium text-white">
+                <span className="mr-2 rounded bg-indigo-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-400">{p.level === "A2" ? "A-Level" : p.level}</span>
                 {p.examBoard} {p.subject} — {p.year} Paper {p.paperNumber}
               </p>
               {p.topicTags.length > 0 && (

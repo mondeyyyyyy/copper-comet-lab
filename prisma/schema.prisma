@@ -299,13 +299,16 @@ model PastPaper {
   id          String             @id @default(cuid())
   examBoard   String
   subject     String
+  level       String             @default("GCSE") // GCSE, AS, A2
   year        Int
   paperNumber String
+  pdfUrl      String?
+  markSchemeUrl String?
   topicTags   String[]
   createdAt   DateTime           @default(now())
   solutions   PastPaperSolution[]
 
-  @@unique([examBoard, subject, year, paperNumber])
+  @@unique([examBoard, subject, level, year, paperNumber])
 }
 
 model PastPaperSolution {
