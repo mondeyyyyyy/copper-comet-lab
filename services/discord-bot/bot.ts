@@ -27,7 +27,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
 const prisma = new PrismaClient({ adapter });
 
-const BRAND = { color: 0x6366f1 as const, name: "Delta", icon: "https://getdelta.uk/icon.png" };
+const BRAND = { color: 0x6366f1 as const, name: "Contrail", icon: "https://getdelta.uk/icon.png" };
 const PREFIX = process.env.BOT_PREFIX ?? "?";
 const ADMIN_IDS = (process.env.ADMIN_DISCORD_IDS ?? "").split(",").map((s) => s.trim());
 const BRIDGE_URL = process.env.SENAI_BRIDGE_URL ?? "http://localhost:3001";
@@ -290,8 +290,8 @@ function randomFact(): string {
 // ══════════════════════════════════════════════════════════
 
 const commands = [
-  new SlashCommandBuilder().setName("link").setDescription("Link your Discord to your Delta account").addStringOption((o) => o.setName("email").setDescription("Your Delta email").setRequired(true)).addStringOption((o) => o.setName("password").setDescription("Your Delta password").setRequired(true)),
-  new SlashCommandBuilder().setName("dashboard").setDescription("View your Delta dashboard"),
+  new SlashCommandBuilder().setName("link").setDescription("Link your Discord to your Contrail account").addStringOption((o) => o.setName("email").setDescription("Your Contrail email").setRequired(true)).addStringOption((o) => o.setName("password").setDescription("Your Contrail password").setRequired(true)),
+  new SlashCommandBuilder().setName("dashboard").setDescription("View your Contrail dashboard"),
   new SlashCommandBuilder().setName("accounts").setDescription("List your connected platform accounts"),
   new SlashCommandBuilder().setName("jobs").setDescription("View recent jobs"),
   new SlashCommandBuilder().setName("run").setDescription("Start a job on a platform").addStringOption((o) => o.setName("platform").setDescription("Platform key (e.g. maths)").setRequired(true)).addStringOption((o) => o.setName("task").setDescription("Task type").setRequired(false)),
@@ -302,10 +302,10 @@ const commands = [
   new SlashCommandBuilder().setName("settings").setDescription("View or toggle settings").addStringOption((o) => o.setName("toggle").setDescription("Toggle a setting (holiday, exam, classroom)").setRequired(false)),
   new SlashCommandBuilder().setName("redeem").setDescription("Redeem an access code").addStringOption((o) => o.setName("code").setDescription("Access code").setRequired(true)),
   new SlashCommandBuilder().setName("solver").setDescription("Ask the AI solver a question").addStringOption((o) => o.setName("question").setDescription("Your question").setRequired(true)).addAttachmentOption((o) => o.setName("photo").setDescription("Upload a photo of the question").setRequired(false)),
-  new SlashCommandBuilder().setName("status").setDescription("View Delta platform status"),
+  new SlashCommandBuilder().setName("status").setDescription("View Contrail platform status"),
   new SlashCommandBuilder().setName("referral").setDescription("Get your referral code"),
   new SlashCommandBuilder().setName("history").setDescription("View your job history").addIntegerOption((o) => o.setName("days").setDescription("How many days back (default 7)").setRequired(false)),
-  new SlashCommandBuilder().setName("setup").setDescription("Set up the Delta channels in this server (admin only)"),
+  new SlashCommandBuilder().setName("setup").setDescription("Set up the Contrail channels in this server (admin only)"),
   new SlashCommandBuilder().setName("admin").setDescription("Admin commands").addSubcommand((s) => s.setName("stats").setDescription("Platform stats")).addSubcommand((s) => s.setName("capacity").setDescription("Platform capacity")).addSubcommand((s) => s.setName("codes").setDescription("Generate access codes").addStringOption((o) => o.setName("tier").setDescription("BASIC or PRO").setRequired(true)).addIntegerOption((o) => o.setName("days").setDescription("Duration in days").setRequired(true)).addIntegerOption((o) => o.setName("count").setDescription("Number of codes").setRequired(false))),
 ];
 
@@ -317,7 +317,7 @@ async function handleLink(i: ChatInputCommandInteraction) {
   const password = i.options.getString("password", true);
 
   const user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
-  if (!user) return i.editReply("No Delta account found with that email.");
+  if (!user) return i.editReply("No Contrail account found with that email.");
 
   const bcrypt = await import("bcryptjs");
   const valid = await bcrypt.compare(password, user.passwordHash);
@@ -343,7 +343,7 @@ async function handleDashboard(i: ChatInputCommandInteraction) {
   const hoursSaved = await prisma.job.aggregate({ where: { userId: user.id, status: "COMPLETED" }, _sum: { hoursSaved: true } });
 
   const embed = new EmbedBuilder()
-    .setTitle("📊 Delta Dashboard")
+    .setTitle("📊 Contrail Dashboard")
     .setColor(BRAND.color)
     .addFields(
       { name: "Tier", value: `${tierEmoji(user.tier)} ${user.tier}`, inline: true },
@@ -647,7 +647,7 @@ async function handleSolver(i: ChatInputCommandInteraction) {
   const answer = data.content?.find((b: { type: string }) => b.type === "text")?.text ?? "No answer generated.";
   const truncated = answer.length > 4000 ? answer.slice(0, 4000) + "..." : answer;
 
-  const embed = new EmbedBuilder().setTitle("🧠 AI Solver").setColor(BRAND.color).setDescription(truncated).setFooter({ text: "Powered by Delta" });
+  const embed = new EmbedBuilder().setTitle("🧠 AI Solver").setColor(BRAND.color).setDescription(truncated).setFooter({ text: "Powered by Contrail" });
   return i.editReply({ embeds: [embed] });
 }
 
@@ -662,7 +662,7 @@ async function handleStatus(i: ChatInputCommandInteraction) {
   );
 
   const embed = new EmbedBuilder()
-    .setTitle("🌐 Delta Status")
+    .setTitle("🌐 Contrail Status")
     .setColor(BRAND.color)
     .setDescription(statuses.map((s) => `${s.status} ${s.emoji} **${s.name}** — ${(s.rate * 100).toFixed(0)}%`).join("\n"))
     .setTimestamp();
@@ -781,12 +781,12 @@ async function handleSetup(i: ChatInputCommandInteraction) {
   if (!guild) return i.editReply("Must be used in a server.");
 
   const category = await guild.channels.create({
-    name: "Delta",
+    name: "Contrail",
     type: ChannelType.GuildCategory,
   });
 
   const queueChannel = await guild.channels.create({
-    name: "🔄﹕delta-queue",
+    name: "🔄﹕contrail-queue",
     type: ChannelType.GuildText,
     parent: category.id,
   });
@@ -834,7 +834,7 @@ async function handleSetup(i: ChatInputCommandInteraction) {
     .setColor(BRAND.color);
 
   const infoEmbed = new EmbedBuilder()
-    .setTitle("△ Delta Learning Platform")
+    .setTitle("△ Contrail Learning Platform")
     .setDescription(
       "**Join Queue** does your homework now\n" +
       "**My Hub** has your accounts and slots and runs your schedules\n" +
@@ -872,14 +872,14 @@ async function handleSetup(i: ChatInputCommandInteraction) {
 
   await statusChannel.send({ embeds: [statusEmbed] });
 
-  await i.editReply(`✅ Delta channels created!\n- ${queueChannel}\n- ${statusChannel}\n- ${logsChannel}`);
+  await i.editReply(`✅ Contrail channels created!\n- ${queueChannel}\n- ${statusChannel}\n- ${logsChannel}`);
 }
 
 // ── Queue button handlers ──
 
 async function handleJoinQueue(i: ButtonInteraction) {
   const user = await getUserByDiscord(i.user.id);
-  if (!user) return i.reply({ content: "Link your Delta account first with `/link`", ephemeral: true });
+  if (!user) return i.reply({ content: "Link your Contrail account first with `/link`", ephemeral: true });
   if (user.tier === "EXPIRED") return i.reply({ content: "❌ Your subscription has expired. Redeem a code with `/redeem`", ephemeral: true });
   if (user.holidayMode) return i.reply({ content: "🏖️ Holiday mode is on. Turn it off in My Hub > Settings.", ephemeral: true });
 
@@ -956,7 +956,7 @@ async function handleJoinQueue(i: ButtonInteraction) {
 
 async function handleNewLogin(i: ButtonInteraction) {
   const user = await getUserByDiscord(i.user.id);
-  if (!user) return i.reply({ content: "Link your Delta account first with `/link`", ephemeral: true });
+  if (!user) return i.reply({ content: "Link your Contrail account first with `/link`", ephemeral: true });
   if (user.tier === "EXPIRED") return i.reply({ content: "❌ Your subscription has expired. Redeem a code with `/redeem`", ephemeral: true });
 
   const platformOptions = Object.entries(PLATFORMS).map(([key, p]) =>
@@ -1044,7 +1044,7 @@ async function handleLoginModal(i: ModalSubmitInteraction) {
       { name: "Username", value: username.slice(0, 3) + "******", inline: true },
       { name: "Nickname", value: nickname ?? "none", inline: true },
     )
-    .setFooter({ text: "Your credentials are encrypted. Delta never stores them in plain text." });
+    .setFooter({ text: "Your credentials are encrypted. Contrail never stores them in plain text." });
 
   // Show task picker
   const tasks = p?.tasks ?? [{ key: "all", label: "All", emoji: "📁", description: "all tasks" }];
@@ -1070,7 +1070,7 @@ async function handleLoginModal(i: ModalSubmitInteraction) {
 
 async function handleMyHub(i: ButtonInteraction) {
   const user = await getUserByDiscord(i.user.id);
-  if (!user) return i.reply({ content: "Link your Delta account first with `/link`", ephemeral: true });
+  if (!user) return i.reply({ content: "Link your Contrail account first with `/link`", ephemeral: true });
 
   const [jobCount, accountCount, scheduleCount, hoursSaved, groupCount] = await Promise.all([
     prisma.job.count({ where: { userId: user.id, status: "COMPLETED" } }),
@@ -1081,7 +1081,7 @@ async function handleMyHub(i: ButtonInteraction) {
   ]);
   const todaySlots = await prisma.job.count({ where: { userId: user.id, createdAt: { gte: new Date(new Date().setHours(0, 0, 0, 0)) } } });
 
-  const tierLabel = user.tier === "PLUS" ? "Delta Pro" : user.tier === "STARTER" ? "Delta Basic" : user.tier === "TRIAL" ? "Delta Trial" : "Expired";
+  const tierLabel = user.tier === "PLUS" ? "Contrail Pro" : user.tier === "STARTER" ? "Contrail Basic" : user.tier === "TRIAL" ? "Contrail Trial" : "Expired";
 
   // Profile banner embed
   const profileEmbed = new EmbedBuilder()
@@ -1752,7 +1752,7 @@ async function handlePrefixCommand(message: Message) {
             { name: "Credits", value: `${deltaUser.credits}`, inline: true },
           );
         } else {
-          embed.addFields({ name: "Delta", value: "Not linked", inline: true });
+          embed.addFields({ name: "Contrail", value: "Not linked", inline: true });
         }
 
         await message.reply({ embeds: [embed] });
@@ -1908,7 +1908,7 @@ async function handlePrefixCommand(message: Message) {
         const target = message.mentions.users.first() ?? (args ? await client.users.fetch(args).catch(() => null) : null);
         if (!target) return message.reply("Mention a user or provide their ID.");
         const deltaUser = await getUserByDiscord(target.id);
-        if (!deltaUser) return message.reply(`**${target.username}** is not linked to Delta.`);
+        if (!deltaUser) return message.reply(`**${target.username}** is not linked to Contrail.`);
 
         const isActive = deltaUser.tier !== "EXPIRED" && (!deltaUser.tierExpiresAt || deltaUser.tierExpiresAt > new Date());
         const embed = new EmbedBuilder()
@@ -2234,7 +2234,7 @@ async function registerCommands() {
 }
 
 client.once("ready", () => {
-  console.log(`Delta bot online as ${client.user?.tag}`);
+  console.log(`Contrail bot online as ${client.user?.tag}`);
 });
 
 async function start() {

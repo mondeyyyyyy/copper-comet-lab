@@ -22,10 +22,10 @@ export async function GET(req: NextRequest) {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Delta//Homework Calendar//EN",
+    "PRODID:-//Contrail//Homework Calendar//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
-    "X-WR-CALNAME:Delta Homework",
+    "X-WR-CALNAME:Contrail Homework",
   ];
 
   for (const event of events) {

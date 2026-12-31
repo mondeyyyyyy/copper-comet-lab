@@ -8,7 +8,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { subject, year, paper } = await params;
   const formatted = subject.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
   return {
-    title: `${formatted} ${year} Paper ${paper} | GCSE Past Papers | Delta`,
+    title: `${formatted} ${year} Paper ${paper} | GCSE Past Papers | Contrail`,
     description: `${formatted} GCSE ${year} Paper ${paper} with full AI-generated worked solutions. Step-by-step answers for every question.`,
   };
 }
@@ -108,7 +108,7 @@ export default async function PaperDetailPage({ params }: Props) {
         <div className="mt-12 p-6 rounded-lg bg-[#6366f1]/10 border border-[#6366f1]/20 text-center">
           <h3 className="text-lg font-semibold mb-2">Want clear, unblurred solutions?</h3>
           <p className="text-white/60 mb-4">
-            Sign up for Delta to get full worked solutions, the AI solver, and homework automation.
+            Sign up for Contrail to get full worked solutions, the AI solver, and homework automation.
           </p>
           <Link
             href="/register"

@@ -102,7 +102,7 @@ async function fetchDeltaStatus(): Promise<LiveStatus | null> {
 
     return cachedStatus;
   } catch (err) {
-    console.error("Failed to fetch Delta status:", err);
+    console.error("Failed to fetch Contrail status:", err);
     return cachedStatus;
   }
 }

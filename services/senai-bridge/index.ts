@@ -16,7 +16,7 @@ async function ensureClient(): Promise<Client> {
     env: { ...process.env },
   });
 
-  const client = new Client({ name: "delta-bridge", version: "1.0.0" }, { capabilities: {} });
+  const client = new Client({ name: "contrail-bridge", version: "1.0.0" }, { capabilities: {} });
   await client.connect(transport);
   mcpClient = client;
   return client;

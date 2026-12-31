@@ -8,7 +8,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { subject } = await params;
   const formatted = subject.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
   return {
-    title: `${formatted} GCSE Past Papers | Delta`,
+    title: `${formatted} GCSE Past Papers | Contrail`,
     description: `Free ${formatted} GCSE past papers with AI-generated worked solutions. All exam boards: AQA, Edexcel, OCR, WJEC.`,
   };
 }
@@ -72,7 +72,7 @@ export default async function SubjectPapersPage({ params }: Props) {
 
         <div className="mt-12 p-6 rounded-lg bg-[#6366f1]/10 border border-[#6366f1]/20 text-center">
           <h3 className="text-lg font-semibold mb-2">Want AI-solved answers?</h3>
-          <p className="text-white/60 mb-4">Sign up for Delta to get full worked solutions for every question.</p>
+          <p className="text-white/60 mb-4">Sign up for Contrail to get full worked solutions for every question.</p>
           <Link href="/register" className="inline-block bg-[#6366f1] text-white px-6 py-2 rounded-lg font-medium hover:bg-[#4f46e5] transition-colors">
             Get Started
           </Link>

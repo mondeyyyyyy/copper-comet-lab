@@ -186,7 +186,8 @@ export async function handoffToplatformEngine(
       status: "QUEUED",
       priority: 0,
       rush: false,
-      progress: JSON.stringify({
+      progress: 0,
+      result: {
         source: "classroom",
         assignmentId: assignment.id,
         assignmentTitle: assignment.title,
@@ -195,7 +196,7 @@ export async function handoffToplatformEngine(
           timing: settings.timing,
           antiDetection: settings.antiDetection,
         },
-      }),
+      },
     },
   });
 

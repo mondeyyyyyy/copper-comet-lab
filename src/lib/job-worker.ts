@@ -1,7 +1,7 @@
 import { prisma } from "./db";
-import { decrypt } from "./crypto";
 import { getResolvedSettings, PlatformSettingsData } from "./settings";
 import { publishJobUpdate, publishAdminAlert } from "./events";
+import * as senai from "./senai";
 
 const PROXY_LIST = (process.env.PROXY_LIST ?? "").split(",").filter(Boolean);
 const MAX_CONCURRENT = parseInt(process.env.MAX_CONCURRENT_JOBS ?? "3", 10);
@@ -107,89 +107,122 @@ async function executeJob(jobId: string) {
 
     publishJobUpdate(job.userId, jobId, { status: "RUNNING", progress: 0 });
 
-    const username = decrypt(job.account.encryptedUsername, job.userId);
-    const password = decrypt(job.account.encryptedPassword, job.userId);
-
-    // SenAI MCP bridge call
-    const bridgeUrl = process.env.SENAI_BRIDGE_URL ?? "http://localhost:3001";
-    const response = await fetch(`${bridgeUrl}/execute`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        platform: job.platform,
-        username,
-        password,
-        task: job.task,
-        settings,
-        proxy: proxyIp,
-      }),
-    });
-
-    if (!response.ok) {
-      throw new Error(`Bridge returned ${response.status}`);
+    // Apply user's settings to the SenAI account before running
+    if (settings.accuracy || settings.timing) {
+      const senaiSettings: Record<string, unknown> = {};
+      if (settings.accuracy?.min !== undefined) senaiSettings.accuracy_min = settings.accuracy.min;
+      if (settings.accuracy?.max !== undefined) senaiSettings.accuracy_max = settings.accuracy.max;
+      if (settings.timing?.minDelay !== undefined) senaiSettings.min_delay = settings.timing.minDelay;
+      if (settings.timing?.maxDelay !== undefined) senaiSettings.max_delay = settings.timing.maxDelay;
+      await senai.updateSettings(senaiSettings, { accountId: job.accountId }).catch(() => {});
     }
 
-    const reader = response.body?.getReader();
-    if (reader) {
-      const decoder = new TextDecoder();
-      let done = false;
-      while (!done) {
-        const { value, done: streamDone } = await reader.read();
-        done = streamDone;
-        if (value) {
-          const text = decoder.decode(value, { stream: true });
-          const lines = text.split("\n").filter(Boolean);
-          for (const line of lines) {
-            try {
-              const update = JSON.parse(line);
-              publishJobUpdate(job.userId, jobId, update);
+    publishJobUpdate(job.userId, jobId, { status: "RUNNING", progress: 5, message: "Signing in..." });
 
-              if (update.answer) {
-                await prisma.answerMemory.upsert({
-                  where: {
-                    userId_platform_questionHash: {
-                      userId: job.userId,
-                      platform: job.platform,
-                      questionHash: update.questionHash,
-                    },
-                  },
-                  update: { answer: update.answer, questionText: update.questionText ?? "" },
-                  create: {
-                    userId: job.userId,
-                    platform: job.platform,
-                    questionHash: update.questionHash,
-                    questionText: update.questionText ?? "",
-                    answer: update.answer,
-                  },
-                });
-              }
-            } catch {
-              /* ignore malformed stream lines */
-            }
-          }
+    // Sign in via SenAI API
+    const signInResult = await senai.signIn(job.accountId) as Record<string, unknown>;
+    const signInId = (signInResult.sign_in_id ?? signInResult.id) as string | undefined;
+
+    if (!signInId) {
+      throw new Error("SenAI sign-in failed: no sign_in_id returned");
+    }
+
+    publishJobUpdate(job.userId, jobId, { status: "RUNNING", progress: 20, message: "Signed in, loading tasks..." });
+
+    // Determine which tasks to run
+    const availableTasks = (signInResult.tasks ?? []) as Array<{ id: string; name: string; status?: string }>;
+    let taskIds: string[] = [];
+
+    if (job.task === "all") {
+      taskIds = availableTasks
+        .filter((t) => t.status !== "completed")
+        .slice(0, 5)
+        .map((t) => t.id);
+    } else {
+      taskIds = [job.task];
+    }
+
+    if (taskIds.length === 0) {
+      publishJobUpdate(job.userId, jobId, { status: "COMPLETED", progress: 100, message: "No tasks to complete" });
+      await prisma.job.update({
+        where: { id: jobId },
+        data: { status: "COMPLETED", completedAt: new Date(), progress: 100, hoursSaved: 0 },
+      });
+      return;
+    }
+
+    publishJobUpdate(job.userId, jobId, { status: "RUNNING", progress: 30, message: `Starting ${taskIds.length} task(s)...` });
+
+    // Start tasks via SenAI API (no Discord DMs — we handle notifications ourselves)
+    const startResult = await senai.startTasks(signInId, taskIds, false) as Record<string, unknown>;
+    const senaiJobId = startResult.id as string | undefined;
+
+    if (senaiJobId) {
+      await prisma.job.update({ where: { id: jobId }, data: { senaiJobId } });
+    }
+
+    // Poll for completion
+    let progress = 30;
+    let completed = false;
+    let pollAttempts = 0;
+    const maxPollAttempts = 120; // 10 minutes at 5s intervals
+
+    while (!completed && pollAttempts < maxPollAttempts) {
+      await new Promise((r) => setTimeout(r, 5000));
+      pollAttempts++;
+
+      if (senaiJobId) {
+        const jobStatus = await senai.getJob(senaiJobId) as Record<string, unknown>;
+        const newProgress = (jobStatus.progress as number) ?? progress;
+        const status = jobStatus.status as string;
+
+        if (newProgress > progress) {
+          progress = newProgress;
+          publishJobUpdate(job.userId, jobId, { status: "RUNNING", progress, message: `Working... ${progress}%` });
+          await prisma.job.update({ where: { id: jobId }, data: { progress } });
         }
+
+        if (status === "completed" || status === "done") {
+          completed = true;
+        } else if (status === "failed" || status === "error") {
+          throw new Error(`SenAI job failed: ${jobStatus.error ?? "unknown error"}`);
+        }
+      } else {
+        // No job ID returned — check via list_jobs
+        const allJobs = await senai.listJobs() as { jobs?: Array<Record<string, unknown>> };
+        const latest = allJobs.jobs?.[0];
+        if (latest?.status === "completed" || latest?.status === "done") {
+          completed = true;
+          progress = 100;
+        }
+        pollAttempts += 4; // listJobs is heavier, skip ahead
       }
     }
 
-    const result = await response.json().catch(() => ({}));
+    if (!completed) {
+      throw new Error("Job timed out after 10 minutes");
+    }
+
+    const result = { completed: true, tasksRun: taskIds.length, hoursSaved: taskIds.length * 0.3 } as Record<string, unknown>;
 
     await prisma.job.update({
       where: { id: jobId },
       data: {
         status: "COMPLETED",
         completedAt: new Date(),
+        progress: 100,
         result: result as object,
-        hoursSaved: result.hoursSaved ?? 0.5,
+        hoursSaved: (result.hoursSaved as number) ?? 0.5,
       },
     });
 
-    publishJobUpdate(job.userId, jobId, { status: "COMPLETED", result });
+    publishJobUpdate(job.userId, jobId, { status: "COMPLETED", progress: 100, result });
 
     await prisma.activityLog.create({
       data: {
         userId: job.userId,
         action: "job:completed",
-        details: { jobId, platform: job.platform, hoursSaved: result.hoursSaved ?? 0.5 },
+        details: { jobId, platform: job.platform, hoursSaved: (result.hoursSaved as number) ?? 0.5 },
       },
     });
   } catch (error) {

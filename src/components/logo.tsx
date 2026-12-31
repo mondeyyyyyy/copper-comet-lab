@@ -33,7 +33,7 @@ export function DeltaLogo({
       <span
         className={`${s.text} tracking-tight text-foreground`}
       >
-        Delta
+        Contrail
       </span>
     </div>
   );
@@ -42,7 +42,7 @@ export function DeltaLogo({
 export function DeltaWordmark({ className }: { className?: string }) {
   return (
     <span className={`font-semibold tracking-tight ${className ?? ""}`}>
-      Delta
+      Contrail
     </span>
   );
 }

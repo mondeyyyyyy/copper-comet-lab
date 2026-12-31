@@ -28,8 +28,8 @@ export async function POST(req: NextRequest) {
       if (!event.dueDate) continue;
 
       const gcalEvent = {
-        summary: `[Delta] ${event.title}`,
-        description: `Platform: ${event.platform ?? "General"}\nSource: ${event.source}\n\nManaged by Delta`,
+        summary: `[Contrail] ${event.title}`,
+        description: `Platform: ${event.platform ?? "General"}\nSource: ${event.source}\n\nManaged by Contrail`,
         start: {
           dateTime: event.dueDate.toISOString(),
           timeZone: "Europe/London",

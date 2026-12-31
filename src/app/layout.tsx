@@ -7,11 +7,11 @@ import { Providers } from "@/components/providers";
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
-  title: "Delta",
+  title: "Contrail",
   description: "Automated homework, revision, and more",
   manifest: "/manifest.json",
   themeColor: "#6366f1",
-  appleWebApp: { capable: true, title: "Delta", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "Contrail", statusBarStyle: "black-translucent" },
 };
 
 export default function RootLayout({

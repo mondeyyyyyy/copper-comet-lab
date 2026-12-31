@@ -27,5 +27,5 @@ export function verifyTOTP(secret: string, token: string): boolean {
 
 export function getOtpAuthUrl(secret: string, email: string): string {
   const b32 = Buffer.from(secret, "hex").toString("base64").replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
-  return `otpauth://totp/Delta:${encodeURIComponent(email)}?secret=${b32}&issuer=Delta&algorithm=SHA1&digits=6&period=30`;
+  return `otpauth://totp/Contrail:${encodeURIComponent(email)}?secret=${b32}&issuer=Contrail&algorithm=SHA1&digits=6&period=30`;
 }

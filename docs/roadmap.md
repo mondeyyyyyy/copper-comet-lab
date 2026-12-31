@@ -1,4 +1,4 @@
-# Delta — Product Roadmap
+# Contrail — Product Roadmap
 
 ## Phase 1: Core Platform (Weeks 1-4)
 *Ship a working product that does the core job: automate homework on school platforms.*
@@ -72,10 +72,10 @@
 - Conflict detection (don't run if student is logged in)
 - Answer memory (consistency on repeated questions)
 - Bookwork check lookup (searchable answer log)
-- 2FA (optional for Delta account)
+- 2FA (optional for Contrail account)
 - Activity wipe (one-click delete all data)
 
-**Phase 3 delivers:** Students can use Delta without raising teacher suspicion.
+**Phase 3 delivers:** Students can use Contrail without raising teacher suspicion.
 
 ---
 
@@ -84,7 +84,7 @@
 
 ### Milestone 4.1: Bot Core (Week 8)
 - Discord.js bot setup
-- Auth linking (connect Discord account to Delta account)
+- Auth linking (connect Discord account to Contrail account)
 - Commands: manage accounts, start tasks, check status, view settings
 - Job notifications (DM: started, progress, completed)
 - Deadline reminders

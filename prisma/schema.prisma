@@ -124,8 +124,10 @@ model Job {
   status      JobStatus @default(QUEUED)
   priority    Int       @default(0)
   rush        Boolean   @default(false)
-  progress    Json?
+  progress    Int       @default(0)
   result      Json?
+  error       String?
+  senaiJobId  String?
   proxyIp     String?
   hoursSaved  Float     @default(0)
   startedAt   DateTime?

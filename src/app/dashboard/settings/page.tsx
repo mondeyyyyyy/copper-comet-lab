@@ -89,7 +89,7 @@ export default function SettingsPage() {
           />
           <ToggleRow
             label="Exam Mode"
-            description="Pause all automation — study without Delta running anything"
+            description="Pause all automation — study without Contrail running anything"
             checked={user.examMode}
             onChange={(v) => toggle("examMode", v)}
             disabled={saving}

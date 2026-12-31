@@ -1,4 +1,4 @@
-# Delta — Design Spec v3 (Final)
+# Contrail — Design Spec v3 (Final)
 
 ## What It Is
 
@@ -162,7 +162,7 @@ Settings cascade: global defaults → platform defaults → per-account override
 - **Hours saved counter** — Running total, displayed prominently
 - **Weekly report** — Auto-generated summary: tasks completed, hours saved, average scores
 - **Completion heatmap** — GitHub-style calendar of homework completion over weeks/months
-- **Activity log** — Detailed log of every action Delta took
+- **Activity log** — Detailed log of every action Contrail took
 
 ---
 
@@ -240,7 +240,7 @@ If the student got a C last week, this week shouldn't suddenly be an A. Gradual 
 
 ### Duplicate Detection
 
-If two Delta customers are in the same class (matched by assignment title + due date + teacher name), their submissions must be completely different.
+If two Contrail customers are in the same class (matched by assignment title + due date + teacher name), their submissions must be completely different.
 
 ### Smart Submission Timing
 
@@ -451,7 +451,7 @@ No payment processor (owner under 18). Tiers managed via:
 
 - All platform credentials encrypted AES-256-GCM, decrypted only at execution time
 - Google OAuth tokens encrypted at rest
-- **2FA** — Optional two-factor auth for Delta account
+- **2FA** — Optional two-factor auth for Contrail account
 - **Activity wipe** — One-click delete all history and stored data
 - Admin access via ADMIN_EMAILS env var
 - All admin routes protected server-side (403, not redirect)
@@ -497,7 +497,7 @@ No payment processor (owner under 18). Tiers managed via:
 - How it works (3 steps)
 - Feature highlights (all 4 engines)
 - Pricing table
-- **User counter** — "X students trust Delta"
+- **User counter** — "X students trust Contrail"
 - Testimonials section (can be populated later)
 - FAQ
 - CTA to sign up (free trial)

@@ -43,7 +43,7 @@ export default function ReportPage() {
       <div className="mb-8 rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-6">
         <h3 className="mb-1 text-sm font-semibold text-indigo-400">Value This Week</h3>
         <p className="text-sm text-zinc-400">
-          Delta saved you <span className="font-semibold text-white">{report.hoursSaved} hours</span> across{" "}
+          Contrail saved you <span className="font-semibold text-white">{report.hoursSaved} hours</span> across{" "}
           <span className="font-semibold text-white">{report.tasksCompleted} tasks</span>.
           {report.hoursSaved > 0 && (
             <> That&apos;s worth about <span className="font-semibold text-indigo-400">£{(report.hoursSaved * 12).toFixed(0)}</span> at minimum wage.</>

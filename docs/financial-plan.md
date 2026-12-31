@@ -1,4 +1,4 @@
-# Delta — Financial Plan
+# Contrail — Financial Plan
 
 ## Monthly Costs
 
@@ -98,8 +98,8 @@ No free tier means every active user is either on trial or paying. Trial convers
 ### Why £5/£10 works:
 
 - **Pocket money range** — UK students typically get £5-15/week. £5/mo is one week's pocket money
-- **Value comparison** — Private tutor costs £25-40/hour. Delta saves 4+ hours/week of homework
-- **Competitor pricing** — SenAI itself charges for premium. Delta bundles more for similar prices
+- **Value comparison** — Private tutor costs £25-40/hour. Contrail saves 4+ hours/week of homework
+- **Competitor pricing** — SenAI itself charges for premium. Contrail bundles more for similar prices
 - **No payment friction** — Manual payment means flexible: bank transfer, Revolut, crypto, cash in person at school
 
 ### Break-even Analysis
@@ -112,7 +112,7 @@ No free tier means every active user is either on trial or paying. Trial convers
 
 - **Too cheap** — Could raise to £7/£14 if demand proves strong. Easy to raise with access codes
 - **Too expensive** — Free tier + 7-day trial mitigates. Can create limited promo codes
-- **Competition** — SenAI is the main competitor. Delta's edge: Classroom engine, AI solver, past papers, one dashboard for everything
+- **Competition** — SenAI is the main competitor. Contrail's edge: Classroom engine, AI solver, past papers, one dashboard for everything
 
 ---
 

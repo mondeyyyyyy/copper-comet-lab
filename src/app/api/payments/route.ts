@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 function generateReference(username: string): string {
   const short = username.slice(0, 8).toUpperCase().replace(/[^A-Z0-9]/g, "");
   const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
-  return `DELTA-${short}-${rand}`;
+  return `CTRL-${short}-${rand}`;
 }
 
 const TIER_PRICES: Record<string, number> = {

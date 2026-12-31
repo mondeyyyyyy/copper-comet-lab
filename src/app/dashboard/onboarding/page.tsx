@@ -44,7 +44,7 @@ export default function OnboardingPage() {
         {step === "welcome" && (
           <div className="text-center">
             <DeltaMark size={48} className="mx-auto mb-6" />
-            <h1 className="mb-2 text-2xl font-bold text-white">Welcome to Delta</h1>
+            <h1 className="mb-2 text-2xl font-bold text-white">Welcome to Contrail</h1>
             <p className="mb-8 text-zinc-500">Let&apos;s get your homework platforms connected. This takes about 2 minutes.</p>
             <button
               onClick={() => setStep("accounts")}
@@ -141,7 +141,7 @@ export default function OnboardingPage() {
               Your accounts are connected. You can set up weekly schedules from the dashboard, or run tasks on demand anytime.
             </p>
             <p className="mb-8 text-xs text-zinc-600">
-              Pro tip: Set up a schedule for each platform so Delta handles everything automatically.
+              Pro tip: Set up a schedule for each platform so Contrail handles everything automatically.
             </p>
             <button
               onClick={finish}

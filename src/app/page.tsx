@@ -11,7 +11,7 @@ export default function LandingPage() {
             <Link href="/" className="flex items-center gap-2.5">
               <DeltaMark size={22} />
               <span className="text-[15px] font-semibold tracking-tight">
-                Delta
+                Contrail
               </span>
             </Link>
             <div className="hidden items-center gap-6 sm:flex">
@@ -64,7 +64,7 @@ export default function LandingPage() {
           </h1>
           <p className="mx-auto mt-5 max-w-xl text-base text-zinc-500 sm:text-lg">
             Automated homework completion across 17 school platforms. Set a
-            schedule, forget about it. Delta works while you don&apos;t.
+            schedule, forget about it. Contrail works while you don&apos;t.
           </p>
           <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link
@@ -139,7 +139,7 @@ export default function LandingPage() {
           <div className="grid gap-8 sm:grid-cols-3">
             <Step num="01" title="Connect" desc="Add your school platform logins. Encrypted and stored securely." />
             <Step num="02" title="Configure" desc="Set your accuracy range, timing preferences, and weekly schedule." />
-            <Step num="03" title="Forget" desc="Delta handles everything automatically. Check the dashboard if you're curious." />
+            <Step num="03" title="Forget" desc="Contrail handles everything automatically. Check the dashboard if you're curious." />
           </div>
         </div>
       </section>
@@ -213,7 +213,7 @@ export default function LandingPage() {
           <div className="flex items-center gap-2">
             <DeltaMark size={16} />
             <span className="text-xs text-zinc-600">
-              Delta &copy; {new Date().getFullYear()}
+              Contrail &copy; {new Date().getFullYear()}
             </span>
           </div>
           <div className="flex gap-6">

@@ -9,7 +9,7 @@ export default function ExpiredPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm space-y-6 text-center">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Delta</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Contrail</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Your subscription has expired
           </p>
@@ -17,7 +17,7 @@ export default function ExpiredPage() {
 
         <div className="rounded-md border border-border bg-card p-6 space-y-4">
           <p className="text-sm text-muted-foreground">
-            Your trial or subscription has ended. Redeem an access code to continue using Delta.
+            Your trial or subscription has ended. Redeem an access code to continue using Contrail.
           </p>
 
           <Link href="/redeem">

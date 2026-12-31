@@ -1,4 +1,4 @@
-# Delta — Scaling Plan
+# Contrail — Scaling Plan
 
 ## Current Infrastructure
 
@@ -178,7 +178,7 @@ Don't assume multi-accounting is allowed — check TOS first. Cross this bridge 
 - **SenAI changes pricing/limits** — Monitor announcements. Keep enough margin to absorb a price increase
 - **50 jobs/day becomes a hard ceiling** — Talk to SenAI when you're approaching it. They may offer higher limits, API access, or reseller pricing. If not, cap users and waitlist
 - **SenAI goes down** — Nothing you can do except show status page. Don't promise what you can't control
-- **SenAI discontinues a platform** — Remove it from Delta, notify affected users. Can't fix this
+- **SenAI discontinues a platform** — Remove it from Contrail, notify affected users. Can't fix this
 
 ### Infrastructure Risk
 - **Hetzner outage** — Rare but possible. Consider a hot standby on a second provider for critical mass

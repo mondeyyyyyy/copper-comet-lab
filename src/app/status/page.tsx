@@ -49,7 +49,7 @@ export default function StatusPage() {
         <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
           <Link href="/" className="flex items-center gap-2.5">
             <DeltaMark size={22} />
-            <span className="text-[15px] font-semibold tracking-tight">Delta</span>
+            <span className="text-[15px] font-semibold tracking-tight">Contrail</span>
           </Link>
           <span className="text-sm text-zinc-500">System Status</span>
         </div>

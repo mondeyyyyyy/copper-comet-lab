@@ -49,7 +49,7 @@ export function DashboardNav({ user, isAdmin }: DashboardNavProps) {
         <div className="flex h-14 items-center justify-between">
           <div className="flex items-center gap-6">
             <Link href="/dashboard" className="text-lg font-bold">
-              Delta
+              Contrail
             </Link>
 
             <div className="hidden items-center gap-1 md:flex">
