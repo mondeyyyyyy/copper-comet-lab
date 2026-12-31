@@ -1,4 +1,4 @@
-import { EXAM_BOARDS, GCSE_SUBJECTS, A_LEVEL_SUBJECTS, type ExamBoard } from "./paper-sources";
+import { EXAM_BOARDS, GCSE_SUBJECTS, A_LEVEL_SUBJECTS, KS3_SUBJECTS, type ExamBoard } from "./paper-sources";
 
 export type PaperEntry = {
   board: ExamBoard;
@@ -38,9 +38,29 @@ export function generatePaperCatalog(): PaperEntry[] {
   const papers: PaperEntry[] = [];
 
   for (const board of EXAM_BOARDS) {
+    const ks3Subjects = KS3_SUBJECTS[board] ?? [];
     const gcseSubjects = GCSE_SUBJECTS[board] ?? [];
     const aLevelSubjects = A_LEVEL_SUBJECTS[board] ?? [];
     const [startYear, endYear] = YEAR_RANGE[board] ?? [2010, 2024];
+
+    for (const subject of ks3Subjects) {
+      const ks3Start = Math.max(startYear, 2015);
+      for (let year = ks3Start; year <= endYear; year++) {
+        if (year === 2020) continue;
+        const slug = subject.toLowerCase().replace(/\s+/g, "-").replace(/[()]/g, "");
+        papers.push({
+          board,
+          level: "KS3",
+          subject,
+          year,
+          session: "June",
+          paperNumber: "Paper 1",
+          title: `${board} KS3 ${subject} ${year} Paper 1`,
+          questionPaperUrl: buildUrl(board, "ks3", slug, year, "June", 1, "qp"),
+          markSchemeUrl: buildUrl(board, "ks3", slug, year, "June", 1, "ms"),
+        });
+      }
+    }
 
     for (const subject of gcseSubjects) {
       for (let year = startYear; year <= endYear; year++) {

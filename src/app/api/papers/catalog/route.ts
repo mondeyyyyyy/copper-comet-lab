@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { generatePaperCatalog, getPaperStats } from "@/lib/paper-scraper";
-import { EXAM_BOARDS, GCSE_SUBJECTS, A_LEVEL_SUBJECTS } from "@/lib/paper-sources";
+import { EXAM_BOARDS, GCSE_SUBJECTS, A_LEVEL_SUBJECTS, KS3_SUBJECTS } from "@/lib/paper-sources";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -21,6 +21,7 @@ export async function GET(req: Request) {
     return NextResponse.json({
       boards: EXAM_BOARDS.map((b) => ({
         id: b,
+        ks3Subjects: KS3_SUBJECTS[b]?.length ?? 0,
         gcseSubjects: GCSE_SUBJECTS[b]?.length ?? 0,
         aLevelSubjects: A_LEVEL_SUBJECTS[b]?.length ?? 0,
       })),
@@ -29,6 +30,7 @@ export async function GET(req: Request) {
 
   if (mode === "subjects" && board) {
     return NextResponse.json({
+      ks3: KS3_SUBJECTS[board] ?? [],
       gcse: GCSE_SUBJECTS[board] ?? [],
       aLevel: A_LEVEL_SUBJECTS[board] ?? [],
     });

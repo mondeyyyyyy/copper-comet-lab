@@ -132,6 +132,35 @@ export const A_LEVEL_SUBJECTS: Record<string, string[]> = {
   ],
 };
 
+export const KS3_SUBJECTS: Record<string, string[]> = {
+  AQA: [
+    "Mathematics", "English Language", "English Literature", "Biology", "Chemistry", "Physics",
+    "Combined Science", "History", "Geography", "Religious Education",
+    "French", "Spanish", "German", "Design and Technology", "Computing",
+    "Art and Design", "Music", "Physical Education", "PSHE",
+  ],
+  Edexcel: [
+    "Mathematics", "English", "Science", "History", "Geography",
+    "French", "Spanish", "German", "Design and Technology", "Computing",
+    "Art and Design", "Music", "Physical Education",
+  ],
+  OCR: [
+    "Mathematics", "English", "Science", "History", "Geography",
+    "French", "Spanish", "Computing", "Design and Technology",
+    "Art and Design", "Music", "Physical Education",
+  ],
+  WJEC: [
+    "Mathematics", "English", "Science", "History", "Geography",
+    "Welsh", "French", "Spanish", "Design and Technology",
+    "Art and Design", "Music", "Physical Education",
+  ],
+  SQA: [
+    "Mathematics", "English", "Science", "History", "Geography",
+    "Modern Studies", "French", "Spanish", "Computing Science",
+    "Art and Design", "Music", "Physical Education",
+  ],
+};
+
 export const PAPER_YEARS = {
   GCSE: Array.from({ length: 15 }, (_, i) => 2010 + i),
   IGCSE: Array.from({ length: 15 }, (_, i) => 2010 + i),
@@ -147,6 +176,9 @@ export function getTotalPaperCount(): number {
   }
   for (const board of Object.keys(A_LEVEL_SUBJECTS)) {
     count += A_LEVEL_SUBJECTS[board].length * PAPER_YEARS.A2.length * 2;
+  }
+  for (const board of Object.keys(KS3_SUBJECTS)) {
+    count += KS3_SUBJECTS[board].length * PAPER_YEARS.KS3.length * 2;
   }
   return count;
 }
