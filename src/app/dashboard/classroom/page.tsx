@@ -101,7 +101,7 @@ export default function ClassroomPage() {
           </select>
         </div>
         <div className="border-2 border-border p-4">
-          <div className="font-mono text-xs font-bold uppercase text-muted-foreground">SenAI Handoff</div>
+          <div className="font-mono text-xs font-bold uppercase text-muted-foreground">Platform Handoff</div>
           <div className="mt-2 font-mono text-sm font-bold">AUTO</div>
           <p className="mt-1 font-mono text-xs text-muted-foreground">
             Maths/science auto-routed to platform engine

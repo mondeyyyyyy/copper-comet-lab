@@ -827,7 +827,7 @@ async function handleSetup(i: ChatInputCommandInteraction) {
     parent: category.id,
   });
 
-  // Send the main panel embed — mirrors SenAI's layout
+  // Send the main panel embed
   const bannerUrl = process.env.BANNER_IMAGE_URL ?? "https://getdelta.uk/banner.png";
   const queueEmbed = new EmbedBuilder()
     .setImage(bannerUrl)
@@ -852,7 +852,7 @@ async function handleSetup(i: ChatInputCommandInteraction) {
 
   await queueChannel.send({ embeds: [queueEmbed, infoEmbed], components: [queueRow] });
 
-  // Follow-up message like SenAI
+  // Follow-up message
   const reviewChannel = guild.channels.cache.find((c) => "name" in c && (c as { name: string }).name.includes("reviews"));
   const followupEmbed = new EmbedBuilder()
     .setDescription(`Done reading? Check out ${reviewChannel ? `<#${reviewChannel.id}>` : "#⭐﹕reviews"}.`)
@@ -1178,7 +1178,7 @@ async function handleHubPlatformSelect(i: StringSelectMenuInteraction) {
 
   if (!accounts.length) return i.update({ content: `No accounts for ${p?.name ?? platform}.`, embeds: [], components: [] });
 
-  // Show the account with platform dropdown + account dropdown (matching SenAI layout)
+  // Show the account with platform dropdown + account dropdown
   const account = accounts[0];
   await showAccountDetail(i, user, account, platform);
 }

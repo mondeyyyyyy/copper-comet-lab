@@ -2,7 +2,7 @@ const API_KEYS = (process.env.SENAI_API_KEYS ?? "").split(",").map((k) => k.trim
 let keyIndex = 0;
 
 function getNextKey(): string {
-  if (API_KEYS.length === 0) throw new Error("No SenAI API keys configured");
+  if (API_KEYS.length === 0) throw new Error("No platform API keys configured");
   const key = API_KEYS[keyIndex % API_KEYS.length];
   keyIndex++;
   return key;
@@ -23,7 +23,7 @@ async function senaiCall(tool: string, args: Record<string, unknown> = {}): Prom
 
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(`SenAI ${tool} failed (${res.status}): ${text}`);
+    throw new Error(`Platform API ${tool} failed (${res.status}): ${text}`);
   }
 
   return res.json();

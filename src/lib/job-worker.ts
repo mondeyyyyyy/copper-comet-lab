@@ -107,7 +107,7 @@ async function executeJob(jobId: string) {
 
     publishJobUpdate(job.userId, jobId, { status: "RUNNING", progress: 0 });
 
-    // Apply user's settings to the SenAI account before running
+    // Apply user's settings to the platform account before running
     if (settings.accuracy || settings.timing) {
       const senaiSettings: Record<string, unknown> = {};
       if (settings.accuracy?.min !== undefined) senaiSettings.accuracy_min = settings.accuracy.min;
@@ -119,12 +119,12 @@ async function executeJob(jobId: string) {
 
     publishJobUpdate(job.userId, jobId, { status: "RUNNING", progress: 5, message: "Signing in..." });
 
-    // Sign in via SenAI API
+    // Sign in via platform API
     const signInResult = await senai.signIn(job.accountId) as Record<string, unknown>;
     const signInId = (signInResult.sign_in_id ?? signInResult.id) as string | undefined;
 
     if (!signInId) {
-      throw new Error("SenAI sign-in failed: no sign_in_id returned");
+      throw new Error("Platform sign-in failed: no sign_in_id returned");
     }
 
     publishJobUpdate(job.userId, jobId, { status: "RUNNING", progress: 20, message: "Signed in, loading tasks..." });
@@ -153,7 +153,7 @@ async function executeJob(jobId: string) {
 
     publishJobUpdate(job.userId, jobId, { status: "RUNNING", progress: 30, message: `Starting ${taskIds.length} task(s)...` });
 
-    // Start tasks via SenAI API (no Discord DMs — we handle notifications ourselves)
+    // Start tasks via platform API (no Discord DMs — we handle notifications ourselves)
     const startResult = await senai.startTasks(signInId, taskIds, false) as Record<string, unknown>;
     const senaiJobId = startResult.id as string | undefined;
 
@@ -185,7 +185,7 @@ async function executeJob(jobId: string) {
         if (status === "completed" || status === "done") {
           completed = true;
         } else if (status === "failed" || status === "error") {
-          throw new Error(`SenAI job failed: ${jobStatus.error ?? "unknown error"}`);
+          throw new Error(`Platform job failed: ${jobStatus.error ?? "unknown error"}`);
         }
       } else {
         // No job ID returned — check via list_jobs
