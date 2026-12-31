@@ -49,6 +49,39 @@
     --sidebar-border: #1a1a1a;
     --sidebar-ring: #1a1a1a;
   }
+  .dark {
+    --background: #0f0f0f;
+    --foreground: #f0ede6;
+    --card: #171717;
+    --card-foreground: #f0ede6;
+    --popover: #171717;
+    --popover-foreground: #f0ede6;
+    --primary: #f0ede6;
+    --primary-foreground: #0f0f0f;
+    --secondary: #252525;
+    --secondary-foreground: #f0ede6;
+    --muted: #252525;
+    --muted-foreground: #8a8580;
+    --accent: #f0ede6;
+    --accent-foreground: #0f0f0f;
+    --destructive: #e05555;
+    --border: #3a3a3a;
+    --input: #3a3a3a;
+    --ring: #f0ede6;
+    --chart-1: #f0ede6;
+    --chart-2: #8a8580;
+    --chart-3: #6b6560;
+    --chart-4: #3a3a3a;
+    --chart-5: #252525;
+    --sidebar: #0f0f0f;
+    --sidebar-foreground: #f0ede6;
+    --sidebar-primary: #f0ede6;
+    --sidebar-primary-foreground: #0f0f0f;
+    --sidebar-accent: #252525;
+    --sidebar-accent-foreground: #f0ede6;
+    --sidebar-border: #3a3a3a;
+    --sidebar-ring: #f0ede6;
+  }
   * {
     border-color: var(--border);
     outline-color: var(--ring);

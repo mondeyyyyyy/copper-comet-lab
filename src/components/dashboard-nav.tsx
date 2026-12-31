@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { TrailMark } from "./logo";
+import { ThemeToggle } from "./theme-toggle";
 
 interface DashboardNavProps {
   user: {
@@ -25,6 +26,7 @@ const navItems = [
   { href: "/dashboard/papers", label: "PAPERS" },
   { href: "/dashboard/calendar", label: "CALENDAR" },
   { href: "/dashboard/report", label: "REPORT" },
+  { href: "/dashboard/classroom", label: "CLASSROOM" },
   { href: "/dashboard/activity", label: "ACTIVITY" },
   { href: "/dashboard/payments", label: "PAYMENTS" },
   { href: "/dashboard/settings", label: "SETTINGS" },
@@ -50,6 +52,8 @@ export function DashboardNav({ user, isAdmin }: DashboardNavProps) {
             <span className="border-2 border-foreground px-2 py-0.5 font-mono text-xs font-bold uppercase">
               {user.tier}
             </span>
+
+            <ThemeToggle />
 
             <Link
               href="/redeem"
