@@ -76,6 +76,11 @@ model User {
   registrationIp     String?
   discordId          String?   @unique
   classroomEnabled   Boolean   @default(true)
+  onboardingStep     Int       @default(0)
+  dailyJobLimit      Int       @default(3)
+  jobsUsedToday      Int       @default(0)
+  jobsResetAt        DateTime?
+  embedTheme         String    @default("AUTO")
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
@@ -130,6 +135,9 @@ model Job {
   senaiJobId  String?
   proxyIp     String?
   hoursSaved  Float     @default(0)
+  retryCount  Int       @default(0)
+  maxRetries  Int       @default(3)
+  nextRetryAt DateTime?
   startedAt   DateTime?
   completedAt DateTime?
   createdAt   DateTime  @default(now())
@@ -264,17 +272,23 @@ model ClassroomAssignment {
   rubric            String?
   links             Json?
   attachments       Json?
+  attachmentTypes   Json?
+  detectedSubject   String?
   automationEnabled Boolean          @default(true)
   status            AssignmentStatus @default(PENDING)
   handoffPlatform   String?
   handoffJobId      String?
   handoffReason     String?
+  confidence        Float?
+  teacherPatternId  String?
+  lateSubmitPolicy  String?          @default("REVIEW")
   createdAt         DateTime         @default(now())
   drafts            ClassroomDraft[]
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, status])
+  @@index([userId, dueDate])
 }
 
 model ClassroomDraft {
@@ -291,27 +305,73 @@ model ClassroomDraft {
 model StyleProfile {
   id        String      @id @default(cuid())
   userId    String
+  subject   String?
   source    StyleSource
   data      Json
   createdAt DateTime    @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, subject])
+}
+
+model ClassroomClassToggle {
+  id        String  @id @default(cuid())
+  userId    String
+  courseId   String
+  courseName String
+  enabled   Boolean @default(true)
+
+  @@unique([userId, courseId])
+}
+
+model TeacherPattern {
+  id           String   @id @default(cuid())
+  userId       String
+  courseId      String
+  teacherName  String?
+  preferences  Json
+  avgMark      Float?
+  sampleCount  Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([userId, courseId])
 }
 
 model PastPaper {
-  id          String             @id @default(cuid())
-  examBoard   String
-  subject     String
-  level       String             @default("GCSE") // GCSE, AS, A2
-  year        Int
-  paperNumber String
-  pdfUrl      String?
+  id            String             @id @default(cuid())
+  examBoard     String
+  subject       String
+  level         String             @default("GCSE")
+  year          Int
+  paperNumber   String
+  pdfUrl        String?
   markSchemeUrl String?
-  topicTags   String[]
-  createdAt   DateTime           @default(now())
-  solutions   PastPaperSolution[]
+  topicTags     String[]
+  difficulty    Float?
+  difficultyVotes Int              @default(0)
+  createdAt     DateTime           @default(now())
+  solutions     PastPaperSolution[]
+  questions     PastPaperQuestion[]
 
   @@unique([examBoard, subject, level, year, paperNumber])
+}
+
+model PastPaperQuestion {
+  id              String   @id @default(cuid())
+  paperId         String
+  questionNumber  String
+  topicSlug       String
+  marks           Int?
+  difficulty      Float?
+  difficultyVotes Int      @default(0)
+  createdAt       DateTime @default(now())
+
+  paper PastPaper @relation(fields: [paperId], references: [id], onDelete: Cascade)
+
+  @@unique([paperId, questionNumber])
+  @@index([topicSlug])
 }
 
 model PastPaperSolution {
@@ -325,6 +385,23 @@ model PastPaperSolution {
   paper PastPaper @relation(fields: [paperId], references: [id], onDelete: Cascade)
 
   @@unique([paperId, questionNumber])
+}
+
+model TopicPrediction {
+  id         String   @id @default(cuid())
+  examBoard  String
+  subject    String
+  level      String
+  topicSlug  String
+  topicName  String
+  likelihood Float
+  reasoning  String?
+  lastAsked  Int?
+  frequency  Float?
+  createdAt  DateTime @default(now())
+
+  @@unique([examBoard, subject, level, topicSlug])
+  @@index([likelihood])
 }
 
 model CalendarEvent {
@@ -359,8 +436,66 @@ model ReferralCredit {
 model WaitlistEntry {
   id         String    @id @default(cuid())
   email      String    @unique
+  position   Int?
   createdAt  DateTime  @default(now())
   admittedAt DateTime?
+}
+
+model SessionFingerprint {
+  id              String   @id @default(cuid())
+  userId          String
+  fingerprint     String
+  userAgent       String?
+  ip              String?
+  lastSeenAt      DateTime @default(now())
+  createdAt       DateTime @default(now())
+
+  @@unique([userId, fingerprint])
+  @@index([userId])
+}
+
+model CredentialAlert {
+  id        String   @id @default(cuid())
+  userId    String
+  accountId String
+  platform  String
+  reason    String
+  resolved  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, resolved])
+}
+
+model UserStats {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  jobsCompleted  Int      @default(0)
+  hoursSaved     Float    @default(0)
+  avgTurnaround  Float?
+  streakDays     Int      @default(0)
+  lastJobAt      DateTime?
+  updatedAt      DateTime @updatedAt
+}
+
+model AdminRevenue {
+  id        String   @id @default(cuid())
+  month     String
+  mrr       Float    @default(0)
+  newUsers  Int      @default(0)
+  churned   Int      @default(0)
+  oneOff    Float    @default(0)
+  createdAt DateTime @default(now())
+
+  @@unique([month])
+}
+
+model PlatformHealth {
+  id        String   @id @default(cuid())
+  platform  String   @unique
+  status    String   @default("ONLINE")
+  latency   Int?
+  lastCheck DateTime @default(now())
+  errorRate Float    @default(0)
 }
 
 enum PaymentStatus {

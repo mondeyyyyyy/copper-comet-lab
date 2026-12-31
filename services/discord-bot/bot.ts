@@ -307,6 +307,12 @@ const commands = [
   new SlashCommandBuilder().setName("history").setDescription("View your job history").addIntegerOption((o) => o.setName("days").setDescription("How many days back (default 7)").setRequired(false)),
   new SlashCommandBuilder().setName("setup").setDescription("Set up the Contrail channels in this server (admin only)"),
   new SlashCommandBuilder().setName("admin").setDescription("Admin commands").addSubcommand((s) => s.setName("stats").setDescription("Platform stats")).addSubcommand((s) => s.setName("capacity").setDescription("Platform capacity")).addSubcommand((s) => s.setName("codes").setDescription("Generate access codes").addStringOption((o) => o.setName("tier").setDescription("BASIC or PRO").setRequired(true)).addIntegerOption((o) => o.setName("days").setDescription("Duration in days").setRequired(true)).addIntegerOption((o) => o.setName("count").setDescription("Number of codes").setRequired(false))),
+  new SlashCommandBuilder().setName("mystats").setDescription("View your personal stats — jobs, hours saved, avg turnaround"),
+  new SlashCommandBuilder().setName("classroom").setDescription("View and manage Classroom assignments"),
+  new SlashCommandBuilder().setName("approve").setDescription("Approve a completed Classroom assignment").addStringOption((o) => o.setName("id").setDescription("Assignment ID").setRequired(true)),
+  new SlashCommandBuilder().setName("approveall").setDescription("Approve all reviewed Classroom assignments"),
+  new SlashCommandBuilder().setName("theme").setDescription("Set your embed theme preference").addStringOption((o) => o.setName("mode").setDescription("LIGHT, DARK, or AUTO").setRequired(true)),
+  new SlashCommandBuilder().setName("health").setDescription("View platform health dashboard"),
 ];
 
 // ── Slash Command Handlers ──
