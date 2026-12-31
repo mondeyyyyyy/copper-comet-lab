@@ -1503,6 +1503,228 @@ async function handleResetSettings(i: ButtonInteraction, accountId: string) {
   await i.reply({ content: `✅ **${p?.name ?? "Account"}** settings reset to defaults.`, ephemeral: true });
 }
 
+// ── New slash command handlers ──
+
+async function handleMyStats(i: ChatInputCommandInteraction) {
+  await i.deferReply({ ephemeral: true });
+  const user = await getUserByDiscord(i.user.id);
+  if (!user) return i.editReply("Link your account first with `/link`");
+
+  const now = new Date();
+  const weekAgo = new Date(now.getTime() - 7 * 86400000);
+  const monthAgo = new Date(now.getTime() - 30 * 86400000);
+
+  const [total, completed, thisWeek, thisMonth, hoursSaved, platforms] = await Promise.all([
+    prisma.job.count({ where: { userId: user.id } }),
+    prisma.job.count({ where: { userId: user.id, status: "COMPLETED" } }),
+    prisma.job.count({ where: { userId: user.id, createdAt: { gte: weekAgo } } }),
+    prisma.job.count({ where: { userId: user.id, createdAt: { gte: monthAgo } } }),
+    prisma.job.aggregate({ where: { userId: user.id, status: "COMPLETED" }, _sum: { hoursSaved: true } }),
+    prisma.job.groupBy({ by: ["platform"], where: { userId: user.id, status: "COMPLETED" }, _count: { id: true }, orderBy: { _count: { id: "desc" } }, take: 3 }),
+  ]);
+
+  const hours = (hoursSaved._sum.hoursSaved ?? 0).toFixed(1);
+  const avgHours = total > 0 ? ((hoursSaved._sum.hoursSaved ?? 0) / completed).toFixed(1) : "0";
+  const avgLabel = `${avgHours}h per job`;
+  const successRate = total > 0 ? ((completed / total) * 100).toFixed(0) : "0";
+  const topPlatforms = platforms.map((p) => {
+    const def = PLATFORMS[p.platform];
+    return `${def?.emoji ?? "📦"} ${def?.name ?? p.platform} (${p._count.id})`;
+  }).join("\n") || "None yet";
+
+  const embed = new EmbedBuilder()
+    .setTitle("YOUR STATS")
+    .setColor(BRAND.color)
+    .addFields(
+      { name: "Total Jobs", value: `${total}`, inline: true },
+      { name: "Completed", value: `${completed} (${successRate}%)`, inline: true },
+      { name: "Hours Saved", value: `${hours}h`, inline: true },
+      { name: "This Week", value: `${thisWeek}`, inline: true },
+      { name: "This Month", value: `${thisMonth}`, inline: true },
+      { name: "Avg Turnaround", value: avgLabel, inline: true },
+      { name: "Top Platforms", value: topPlatforms },
+      { name: "Tier", value: `${tierEmoji(user.tier)} ${user.tier}`, inline: true },
+      { name: "Credits", value: `${user.credits}`, inline: true },
+    );
+
+  await i.editReply({ embeds: [embed] });
+}
+
+async function handleClassroom(i: ChatInputCommandInteraction) {
+  await i.deferReply({ ephemeral: true });
+  const user = await getUserByDiscord(i.user.id);
+  if (!user) return i.editReply("Link your account first with `/link`");
+
+  if (!user.classroomEnabled) return i.editReply("Classroom is disabled. Turn it on with `/settings toggle:classroom`");
+
+  const assignments = await prisma.classroomAssignment.findMany({
+    where: { userId: user.id },
+    orderBy: { dueDate: "asc" },
+    take: 15,
+  });
+
+  if (!assignments.length) return i.editReply("No Classroom assignments found. Connect Google Classroom from the web dashboard.");
+
+  const now = new Date();
+  const urgencyLabel = (due: Date | null) => {
+    if (!due) return "📅 No due date";
+    const diff = due.getTime() - now.getTime();
+    if (diff < 0) return "🔴 OVERDUE";
+    if (diff < 86400000) return "🟠 TODAY";
+    if (diff < 172800000) return "🟡 TOMORROW";
+    if (diff < 604800000) return "🔵 THIS WEEK";
+    return "⚪ LATER";
+  };
+
+  const statusLabel = (s: string) => {
+    if (s === "APPROVED") return "✅";
+    if (s === "DRAFTED") return "👁️";
+    if (s === "HANDED_OFF") return "🔄";
+    if (s === "DISMISSED") return "🚫";
+    return "⏳";
+  };
+
+  const desc = assignments.map((a) => {
+    const urg = urgencyLabel(a.dueDate);
+    const st = statusLabel(a.status);
+    const due = a.dueDate ? `<t:${Math.floor(a.dueDate.getTime() / 1000)}:R>` : "no date";
+    const sub = a.detectedSubject ? `[${a.detectedSubject}] ` : "";
+    return `${st} ${urg} ${sub}**${a.title}**\n   Due ${due} — \`${a.id.slice(-6)}\``;
+  }).join("\n\n");
+
+  const drafted = assignments.filter((a) => a.status === "DRAFTED").length;
+
+  const embed = new EmbedBuilder()
+    .setTitle(`CLASSROOM (${assignments.length} assignments)`)
+    .setColor(BRAND.color)
+    .setDescription(desc);
+
+  if (drafted > 0) {
+    embed.setFooter({ text: `${drafted} ready to submit — /approve <id> or /approveall` });
+  }
+
+  await i.editReply({ embeds: [embed] });
+}
+
+async function handleApprove(i: ChatInputCommandInteraction) {
+  await i.deferReply({ ephemeral: true });
+  const user = await getUserByDiscord(i.user.id);
+  if (!user) return i.editReply("Link your account first with `/link`");
+
+  const idFragment = i.options.getString("id", true).trim();
+
+  const assignment = await prisma.classroomAssignment.findFirst({
+    where: {
+      userId: user.id,
+      id: { endsWith: idFragment },
+      status: "DRAFTED",
+    },
+  });
+
+  if (!assignment) return i.editReply(`No drafted assignment found ending in \`${idFragment}\`. Use \`/classroom\` to see IDs.`);
+
+  await prisma.classroomAssignment.update({
+    where: { id: assignment.id },
+    data: { status: "APPROVED" },
+  });
+
+  await prisma.activityLog.create({
+    data: { userId: user.id, action: "CLASSROOM_APPROVED", details: { assignmentId: assignment.id, title: assignment.title, source: "discord" } },
+  });
+
+  await i.editReply(`✅ **${assignment.title}** approved and queued for submission.`);
+}
+
+async function handleApproveAll(i: ChatInputCommandInteraction) {
+  await i.deferReply({ ephemeral: true });
+  const user = await getUserByDiscord(i.user.id);
+  if (!user) return i.editReply("Link your account first with `/link`");
+
+  const reviewed = await prisma.classroomAssignment.findMany({
+    where: { userId: user.id, status: "DRAFTED" },
+  });
+
+  if (!reviewed.length) return i.editReply("No drafted assignments to approve.");
+
+  await prisma.classroomAssignment.updateMany({
+    where: { userId: user.id, status: "DRAFTED" },
+    data: { status: "APPROVED" },
+  });
+
+  for (const a of reviewed) {
+    await prisma.activityLog.create({
+      data: { userId: user.id, action: "CLASSROOM_APPROVED", details: { assignmentId: a.id, title: a.title, source: "discord-bulk" } },
+    });
+  }
+
+  const titles = reviewed.slice(0, 5).map((a) => `• ${a.title}`).join("\n");
+  const extra = reviewed.length > 5 ? `\n...and ${reviewed.length - 5} more` : "";
+
+  await i.editReply(`✅ **${reviewed.length}** assignments approved:\n${titles}${extra}`);
+}
+
+async function handleTheme(i: ChatInputCommandInteraction) {
+  const user = await getUserByDiscord(i.user.id);
+  if (!user) return i.reply({ content: "Link your account first with `/link`", ephemeral: true });
+
+  const mode = i.options.getString("mode", true).toUpperCase().trim();
+  if (!["LIGHT", "DARK", "AUTO"].includes(mode)) return i.reply({ content: "Pick LIGHT, DARK, or AUTO.", ephemeral: true });
+
+  await prisma.user.update({ where: { id: user.id }, data: { theme: { mode } } });
+  const labels: Record<string, string> = { LIGHT: "☀️ Light", DARK: "🌙 Dark", AUTO: "🔄 Auto (follows system)" };
+  await i.reply({ content: `Theme set to **${labels[mode]}**`, ephemeral: true });
+}
+
+async function handleHealth(i: ChatInputCommandInteraction) {
+  await i.deferReply({ ephemeral: true });
+
+  const since = new Date(Date.now() - 86400000);
+  const platforms = Object.entries(PLATFORMS);
+
+  const statuses = await Promise.all(
+    platforms.map(async ([key, p]) => {
+      const jobs = await prisma.job.findMany({
+        where: { platform: key, createdAt: { gte: since } },
+        select: { status: true },
+      });
+      const total = jobs.length;
+      const completed = jobs.filter((j) => j.status === "COMPLETED").length;
+      const failed = jobs.filter((j) => j.status === "FAILED").length;
+      const rate = total > 0 ? completed / total : 1;
+      const indicator = total === 0 ? "⚪" : rate >= 0.9 ? "🟢" : rate >= 0.5 ? "🟡" : "🔴";
+      return { emoji: p.emoji, name: p.name, indicator, rate, total, completed, failed };
+    }),
+  );
+
+  const active = statuses.filter((s) => s.total > 0);
+  const inactive = statuses.filter((s) => s.total === 0);
+
+  let desc = "";
+  if (active.length) {
+    desc += active
+      .sort((a, b) => a.rate - b.rate)
+      .map((s) => `${s.indicator} ${s.emoji} **${s.name}** — ${(s.rate * 100).toFixed(0)}% (${s.completed}/${s.total})${s.failed ? ` ❌${s.failed}` : ""}`)
+      .join("\n");
+  }
+  if (inactive.length) {
+    desc += `\n\n⚪ **No activity (24h):** ${inactive.map((s) => `${s.emoji} ${s.name}`).join(", ")}`;
+  }
+
+  const todayJobs = await prisma.job.count({ where: { createdAt: { gte: new Date(new Date().setHours(0, 0, 0, 0)) } } });
+  const dailyLimit = 50;
+
+  const embed = new EmbedBuilder()
+    .setTitle("PLATFORM HEALTH")
+    .setColor(BRAND.color)
+    .setDescription(desc)
+    .addFields(
+      { name: "Daily Usage", value: `${progressBar(Math.min(100, Math.round((todayJobs / dailyLimit) * 100)))} (${todayJobs}/${dailyLimit})` },
+    )
+    .setTimestamp();
+
+  await i.editReply({ embeds: [embed] });
+}
+
 // ── Hub Schedules handler ──
 
 async function handleHubSchedules(i: ButtonInteraction) {
@@ -2086,7 +2308,8 @@ client.on("interactionCreate", async (interaction) => {
         run: handleRun, runall: handleRunAll, schedules: handleSchedules, calendar: handleCalendar,
         stats: handleStats, settings: handleSettings, redeem: handleRedeem, solver: handleSolver,
         status: handleStatus, referral: handleReferral, history: handleHistory, setup: handleSetup,
-        admin: handleAdmin,
+        admin: handleAdmin, mystats: handleMyStats, classroom: handleClassroom, approve: handleApprove,
+        approveall: handleApproveAll, theme: handleTheme, health: handleHealth,
       };
       const handler = handlers[interaction.commandName];
       if (handler) await handler(interaction);
