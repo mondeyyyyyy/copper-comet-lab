@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Space_Grotesk, Space_Mono } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { Providers } from "@/components/providers";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
+const grotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-sans" });
+const mono = Space_Mono({ weight: ["400", "700"], subsets: ["latin"], variable: "--font-mono" });
 
 export const metadata: Metadata = {
   title: "Contrail",
-  description: "Automated homework, revision, and more",
+  description: "Done before you wake up.",
   manifest: "/manifest.json",
-  themeColor: "#6366f1",
-  appleWebApp: { capable: true, title: "Contrail", statusBarStyle: "black-translucent" },
+  themeColor: "#1a1a1a",
+  appleWebApp: { capable: true, title: "Contrail", statusBarStyle: "default" },
 };
 
 export default function RootLayout({
@@ -21,7 +22,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={cn("min-h-screen bg-background font-sans antialiased", inter.variable)}>
+      <body className={cn("min-h-screen bg-background font-sans antialiased", grotesk.variable, mono.variable)}>
         <Providers>{children}</Providers>
         <script dangerouslySetInnerHTML={{ __html: `if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js')` }} />
       </body>
