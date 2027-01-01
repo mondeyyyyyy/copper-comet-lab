@@ -344,7 +344,7 @@ async function generateResponse(
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: "claude-3-5-haiku-20241022",
+        model: "claude-haiku-5-5",
         max_tokens: 200,
         system: SYSTEM_PROMPT + channelContext + frustrationContext + userContextStr + statusContext,
         messages: history.map((m) => ({
