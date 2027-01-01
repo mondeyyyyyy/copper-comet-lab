@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { auditLog } from "@/lib/audit";
 import { notifyPaymentConfirmed } from "@/lib/email";
 import { rateLimitByUser } from "@/lib/rate-limit";
+import { notifyPaymentAction, notifyRoleSync } from "@/lib/discord-webhook";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -47,6 +48,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     });
 
     notifyPaymentConfirmed(payment.userId, payment.tier).catch(() => {});
+    notifyPaymentAction("confirmed", { name: payment.user.name, email: payment.user.email }, { reference: payment.reference, tier: payment.tier, amount: payment.amount }).catch(() => {});
+
+    if (payment.user.discordId) {
+      notifyRoleSync(payment.user.discordId, payment.tier).catch(() => {});
+    }
 
     return NextResponse.json({ success: true, message: `${payment.user.name ?? payment.user.email} activated on ${payment.tier} until ${tierExpiresAt.toISOString().slice(0, 10)}` });
   }
@@ -60,6 +66,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     await auditLog(session.user.id, "PAYMENT_REJECTED", payment.userId, {
       paymentId: id, reason: reason ?? "Payment not received", reference: payment.reference,
     });
+
+    notifyPaymentAction("rejected", { name: payment.user.name, email: payment.user.email }, { reference: payment.reference, tier: payment.tier, amount: payment.amount }).catch(() => {});
 
     return NextResponse.json({ success: true, message: "Payment rejected" });
   }

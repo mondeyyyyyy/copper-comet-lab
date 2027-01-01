@@ -3824,9 +3824,79 @@ client.once("ready", () => {
   console.log(`Contrail bot online as ${client.user?.tag}`);
 });
 
+// ── Internal HTTP API (role sync, payment notifications) ──
+
+import { createServer, type IncomingMessage, type ServerResponse } from "http";
+
+function readBody(req: IncomingMessage): Promise<string> {
+  return new Promise((resolve) => {
+    let body = "";
+    req.on("data", (c: Buffer) => (body += c.toString()));
+    req.on("end", () => resolve(body));
+  });
+}
+
+const internalServer = createServer(async (req: IncomingMessage, res: ServerResponse) => {
+  const auth = req.headers.authorization;
+  if (auth !== `Bearer ${process.env.INTERNAL_SECRET}`) {
+    res.writeHead(401);
+    res.end("Unauthorized");
+    return;
+  }
+
+  if (req.method === "POST" && req.url === "/sync-role") {
+    const { discordId, tier } = JSON.parse(await readBody(req));
+    for (const guild of client.guilds.cache.values()) {
+      await assignTierRole(discordId, tier, guild);
+    }
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ ok: true }));
+    return;
+  }
+
+  if (req.method === "POST" && req.url === "/notify-payment") {
+    const { userId, reference, tier, amount, action } = JSON.parse(await readBody(req));
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { discordId: true, name: true } });
+    if (user?.discordId) {
+      try {
+        const discordUser = await client.users.fetch(user.discordId);
+        const color = action === "confirmed" ? 0x22c55e : action === "rejected" ? 0xef4444 : 0xf59e0b;
+        const title = action === "confirmed" ? "PAYMENT CONFIRMED" : action === "rejected" ? "PAYMENT REJECTED" : "PAYMENT RECEIVED";
+        const desc = action === "confirmed"
+          ? `you're in. ${tier} is active now.`
+          : action === "rejected"
+          ? "your payment couldn't be verified. check the details and try again, or message support."
+          : `we've got your payment of £${amount} (ref: ${reference}). hang tight while we confirm it.`;
+
+        await discordUser.send({
+          embeds: [new EmbedBuilder().setTitle(title).setDescription(desc).setColor(color).setFooter({ text: BRAND.name })],
+        });
+      } catch {}
+    }
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ ok: true }));
+    return;
+  }
+
+  if (req.method === "POST" && req.url === "/remove-role") {
+    const { discordId } = JSON.parse(await readBody(req));
+    for (const guild of client.guilds.cache.values()) {
+      await assignTierRole(discordId, "EXPIRED", guild);
+    }
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ ok: true }));
+    return;
+  }
+
+  res.writeHead(404);
+  res.end("Not found");
+});
+
 async function start() {
   await registerCommands();
   await client.login(process.env.DISCORD_TOKEN!);
+  const port = parseInt(process.env.BOT_API_PORT ?? "3002", 10);
+  internalServer.listen(port, () => console.log(`Bot internal API on :${port}`));
 }
 
 start().catch(console.error);

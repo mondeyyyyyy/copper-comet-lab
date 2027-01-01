@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { isExamSeason } from "@/lib/exam-season";
+import { notifyNewPayment } from "@/lib/discord-webhook";
 
 function generateReference(username: string): string {
   const short = username.slice(0, 8).toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -79,6 +80,11 @@ export async function POST(req: NextRequest) {
       expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
     },
   });
+
+  const user = await prisma.user.findUnique({ where: { id: session.user.id }, select: { name: true, email: true, discordId: true } });
+  if (user) {
+    notifyNewPayment(user, { reference, tier, amount, id: payment.id }).catch(() => {});
+  }
 
   return NextResponse.json({
     payment,
