@@ -1,12 +1,14 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  poweredBy: false,
   images: {
     formats: ["image/avif", "image/webp"],
   },
-  experimental: {
-    typedRoutes: false,
-  },
+  headers: async () => [
+    {
+      source: "/(.*)",
+      headers: [{ key: "X-Powered-By", value: "" }],
+    },
+  ],
 };
 
 export default nextConfig;

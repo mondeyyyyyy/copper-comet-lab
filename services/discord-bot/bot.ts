@@ -3226,7 +3226,7 @@ client.on("interactionCreate", async (interaction) => {
       const handlers: Record<string, (i: ChatInputCommandInteraction) => Promise<unknown>> = {
         link: handleLink, dashboard: handleDashboard, accounts: handleAccounts, jobs: handleJobs,
         run: handleRun, runall: handleRunAll, schedules: handleSchedules, calendar: handleCalendar,
-        stats: handleStats, settings: handleSettings, redeem: handleRedeem, solver: handleSolver,
+        stats: handleStats, redeem: handleRedeem, solver: handleSolver,
         status: handleStatus, referral: handleReferral, history: handleHistory, setup: handleSetup,
         admin: handleAdmin, mystats: handleMyStats, classroom: handleClassroom, approve: handleApprove,
         approveall: handleApproveAll, preview: handlePreview, theme: handleTheme, health: handleHealth, pay: handlePay,

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, Space_Mono } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
@@ -7,11 +7,14 @@ import { Providers } from "@/components/providers";
 const grotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-sans" });
 const mono = Space_Mono({ weight: ["400", "700"], subsets: ["latin"], variable: "--font-mono" });
 
+export const viewport: Viewport = {
+  themeColor: "#1a1a1a",
+};
+
 export const metadata: Metadata = {
   title: { default: "Contrail", template: "%s | Contrail" },
   description: "Done before you wake up.",
   manifest: "/manifest.json",
-  themeColor: "#1a1a1a",
   icons: { icon: "/favicon.svg" },
   openGraph: {
     title: "Contrail",
