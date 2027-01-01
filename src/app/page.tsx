@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { TrailMark } from "@/components/logo";
+import { isExamSeason } from "@/lib/exam-season";
 
 export default function LandingPage() {
   return (
@@ -176,18 +177,20 @@ export default function LandingPage() {
               ]}
               border="border-2 border-[#1a1a1a] sm:border-l-0"
             />
-            <TierCard
-              name="Exam Pass"
-              price="£15"
-              period="one-off"
-              items={[
-                "Everything in Plus",
-                "2 months access",
-                "April – June window",
-                "Exam season coverage",
-              ]}
-              border="border-2 border-[#1a1a1a] sm:border-l-0 border-t-0 sm:border-t-2"
-            />
+            {isExamSeason() && (
+              <TierCard
+                name="Exam Pass"
+                price="£15"
+                period="one-off"
+                items={[
+                  "Everything in Plus",
+                  "2 months access",
+                  "April – June window",
+                  "Exam season coverage",
+                ]}
+                border="border-2 border-[#1a1a1a] sm:border-l-0 border-t-0 sm:border-t-2"
+              />
+            )}
           </div>
 
           <p className="mt-5 text-center text-[11px] text-[#aaa]">

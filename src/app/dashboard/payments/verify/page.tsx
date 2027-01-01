@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useSession } from "next-auth/react";
+import { isExamSeason } from "@/lib/exam-season";
 
 const TIERS = {
   STARTER: { label: "Starter", price: 5, period: "/month" },
@@ -82,7 +83,7 @@ export default function PaymentVerifyPage() {
       <div className="space-y-2">
         <div className="font-mono text-xs font-bold uppercase text-muted-foreground">pick one</div>
         <div className="grid grid-cols-3 gap-2">
-          {(Object.keys(TIERS) as TierKey[]).map((key) => {
+          {(Object.keys(TIERS) as TierKey[]).filter((key) => key !== "EXAM_PASS" || isExamSeason()).map((key) => {
             const t = TIERS[key];
             return (
               <button

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { isExamSeason } from "@/lib/exam-season";
 
 interface Payment {
   id: string;
@@ -64,7 +65,9 @@ export default function PaymentsPage() {
 
       {!pending && !instructions && (
         <div className="grid gap-4 sm:grid-cols-3">
-          {Object.entries(TIER_INFO).map(([key, info]) => (
+          {Object.entries(TIER_INFO)
+            .filter(([key]) => key !== "EXAM_PASS" || isExamSeason())
+            .map(([key, info]) => (
             <button
               key={key}
               onClick={() => setSelectedTier(key)}

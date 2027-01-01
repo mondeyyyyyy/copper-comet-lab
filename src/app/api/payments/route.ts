@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { isExamSeason } from "@/lib/exam-season";
 
 function generateReference(username: string): string {
   const short = username.slice(0, 8).toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -42,6 +43,10 @@ export async function POST(req: NextRequest) {
 
   if (!tier || !TIER_PRICES[tier]) {
     return NextResponse.json({ error: "Invalid tier" }, { status: 400 });
+  }
+
+  if (tier === "EXAM_PASS" && !isExamSeason()) {
+    return NextResponse.json({ error: "Exam Pass is only available April–June" }, { status: 400 });
   }
 
   const existing = await prisma.payment.findFirst({
