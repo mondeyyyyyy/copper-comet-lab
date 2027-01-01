@@ -5,7 +5,7 @@ export default withAuth(
   function middleware(req) {
     const { pathname } = req.nextUrl;
 
-    const publicPages = ["/", "/login", "/register", "/redeem", "/expired", "/status"];
+    const publicPages = ["/", "/login", "/register", "/redeem", "/expired", "/status", "/reset"];
     if (publicPages.includes(pathname) || pathname.startsWith("/papers")) {
       return NextResponse.next();
     }
@@ -44,6 +44,7 @@ export default withAuth(
           pathname === "/register" ||
           pathname === "/redeem" ||
           pathname === "/expired" ||
+          pathname === "/reset" ||
           pathname.startsWith("/status") ||
           pathname.startsWith("/papers") ||
           pathname.startsWith("/api/auth") ||

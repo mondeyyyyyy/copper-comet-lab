@@ -2,9 +2,16 @@ import { NextResponse } from "next/server";
 import { hash } from "bcryptjs";
 import { randomBytes } from "crypto";
 import { db } from "@/lib/db";
+import { rateLimitByIp } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
   try {
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+    const { ok } = rateLimitByIp(ip, 5, 15 * 60 * 1000);
+    if (!ok) {
+      return NextResponse.json({ error: "Too many attempts, try again later" }, { status: 429 });
+    }
+
     const body = await req.json();
     const { email, password, name } = body;
 
@@ -20,6 +27,11 @@ export async function POST(req: Request) {
         { error: "Password must be at least 8 characters" },
         { status: 400 }
       );
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      return NextResponse.json({ error: "Invalid email format" }, { status: 400 });
     }
 
     const normalizedEmail = email.toLowerCase().trim();

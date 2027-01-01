@@ -99,6 +99,7 @@ model User {
   referralsGiven      ReferralCredit[]   @relation("Referrer")
   referralsReceived   ReferralCredit[]   @relation("Referee")
   payments            Payment[]
+  passwordResets      PasswordReset[]
 }
 
 model ConnectedAccount {
@@ -524,4 +525,29 @@ model Payment {
 
   @@index([userId, status])
   @@index([status, expiresAt])
+}
+
+model PasswordReset {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token, expiresAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  adminId   String
+  action    String
+  target    String?
+  details   Json?
+  createdAt DateTime @default(now())
+
+  @@index([adminId])
+  @@index([action, createdAt])
 }

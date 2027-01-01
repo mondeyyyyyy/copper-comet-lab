@@ -57,7 +57,7 @@ export default function AdminDashboard() {
   const load = useCallback(async () => {
     const [analyticsRes, statusRes, paymentsRes, jobsRes] = await Promise.all([
       fetch("/api/admin/analytics"),
-      fetch("/api/admin/senai-status"),
+      fetch("/api/admin/health"),
       fetch("/api/admin/payments?status=PENDING&limit=5"),
       fetch("/api/stats"),
     ]);

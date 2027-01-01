@@ -88,7 +88,13 @@ async function executeJob(jobId: string) {
   const settings = await getResolvedSettings(job.userId, job.platform, job.accountId);
 
   if (settings.antiDetection?.conflictDetection) {
-    // TODO: Check if student is currently logged in
+    const recentFingerprints = await prisma.sessionFingerprint.findMany({
+      where: { userId: job.userId, lastSeenAt: { gte: new Date(Date.now() - 5 * 60 * 1000) } },
+    });
+    if (recentFingerprints.length > 0) {
+      publishJobUpdate(job.userId, jobId, { status: "QUEUED", message: "User recently active — delaying to avoid conflict" });
+      return;
+    }
   }
 
   if (!isWithinSubmissionWindow(settings)) {

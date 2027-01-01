@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { searchByTopic, getTopicFrequency, getPredictions } from "@/lib/topic-search";
+import { requireActiveTier } from "@/lib/auth";
 
 export async function GET(req: Request) {
+  try { await requireActiveTier(); } catch { return NextResponse.json({ error: "Unauthorized" }, { status: 401 }); }
   const { searchParams } = new URL(req.url);
   const query = searchParams.get("q");
   const examBoard = searchParams.get("board") ?? undefined;

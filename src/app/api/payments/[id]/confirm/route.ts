@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { auditLog } from "@/lib/audit";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();
@@ -35,6 +36,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       }),
     ]);
 
+    await auditLog(session.user.id, "PAYMENT_CONFIRMED", payment.userId, {
+      paymentId: id, tier: payment.tier, amount: payment.amount, reference: payment.reference,
+    });
+
     return NextResponse.json({ success: true, message: `${payment.user.name ?? payment.user.email} activated on ${payment.tier} until ${tierExpiresAt.toISOString().slice(0, 10)}` });
   }
 
@@ -42,6 +47,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     await prisma.payment.update({
       where: { id },
       data: { status: "REJECTED", rejectedReason: reason ?? "Payment not received" },
+    });
+
+    await auditLog(session.user.id, "PAYMENT_REJECTED", payment.userId, {
+      paymentId: id, reason: reason ?? "Payment not received", reference: payment.reference,
     });
 
     return NextResponse.json({ success: true, message: "Payment rejected" });

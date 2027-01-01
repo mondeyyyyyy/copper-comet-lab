@@ -1,14 +1,11 @@
 import { NextResponse } from "next/server";
 import { expireUsers } from "@/lib/tier-expiry";
 import { prisma } from "@/lib/db";
+import { verifyCronSecret } from "@/lib/cron-auth";
 
 export async function POST(req: Request) {
-  const authHeader = req.headers.get("authorization");
-  const cronSecret = process.env.CRON_SECRET;
-
-  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const denied = verifyCronSecret(req);
+  if (denied) return denied;
 
   const [tierCount, paymentCount] = await Promise.all([
     expireUsers(),

@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { generatePaperCatalog, getPaperStats } from "@/lib/paper-scraper";
 import { EXAM_BOARDS, GCSE_SUBJECTS, A_LEVEL_SUBJECTS, KS3_SUBJECTS } from "@/lib/paper-sources";
+import { requireActiveTier } from "@/lib/auth";
 
 export async function GET(req: Request) {
+  try { await requireActiveTier(); } catch { return NextResponse.json({ error: "Unauthorized" }, { status: 401 }); }
   const { searchParams } = new URL(req.url);
   const mode = searchParams.get("mode") ?? "stats";
   const board = searchParams.get("board");
