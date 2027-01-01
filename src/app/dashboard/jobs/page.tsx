@@ -85,11 +85,17 @@ export default function JobsPage() {
       </div>
 
       {jobs.length === 0 ? (
-        <div className="border-2 border-dashed border-muted-foreground/30 p-12 text-center">
-          <p className="font-mono text-sm text-muted-foreground">No jobs yet</p>
-          <p className="mt-1 font-mono text-xs text-muted-foreground">
-            Start a job from your connected accounts
+        <div className="border-2 border-dashed border-foreground/30 p-8 text-center">
+          <h3 className="font-mono text-sm font-bold uppercase tracking-wide">no jobs yet</h3>
+          <p className="mt-2 font-mono text-xs text-muted-foreground">
+            connect an account first, then run a job from there
           </p>
+          <a
+            href="/dashboard/accounts"
+            className="mt-4 inline-block border-2 border-foreground bg-foreground px-4 py-2 font-mono text-xs font-bold uppercase text-background transition-colors hover:bg-transparent hover:text-foreground"
+          >
+            GO TO ACCOUNTS
+          </a>
         </div>
       ) : (
         <div className="space-y-2">

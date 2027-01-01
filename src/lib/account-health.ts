@@ -1,6 +1,7 @@
 import { prisma } from "./db";
 import { decrypt } from "./crypto";
 import { publishAdminAlert } from "./events";
+import { notifyAccountHealthIssue } from "./email";
 
 export interface HealthResult {
   accountId: string;
@@ -84,7 +85,10 @@ export async function checkAllAccountsHealth(): Promise<HealthResult[]> {
   for (const account of accounts) {
     const result = await checkSingleAccount(account.id);
     results.push(result);
-    if (!result.healthy) unhealthyCount++;
+    if (!result.healthy) {
+      unhealthyCount++;
+      notifyAccountHealthIssue(account.userId, account.platform, result.error ?? "login failed").catch(() => {});
+    }
     await new Promise((r) => setTimeout(r, 2000));
   }
 

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { auditLog } from "@/lib/audit";
+import { notifyPaymentConfirmed } from "@/lib/email";
+import { rateLimitByUser } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();
@@ -11,6 +13,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!adminEmails.includes(session.user.email.toLowerCase())) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+
+  const { ok: rl } = rateLimitByUser(session.user.id, "payment-confirm", 10, 60000);
+  if (!rl) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
 
   const { id } = await params;
   const body = await req.json();
@@ -39,6 +44,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     await auditLog(session.user.id, "PAYMENT_CONFIRMED", payment.userId, {
       paymentId: id, tier: payment.tier, amount: payment.amount, reference: payment.reference,
     });
+
+    notifyPaymentConfirmed(payment.userId, payment.tier).catch(() => {});
 
     return NextResponse.json({ success: true, message: `${payment.user.name ?? payment.user.email} activated on ${payment.tier} until ${tierExpiresAt.toISOString().slice(0, 10)}` });
   }

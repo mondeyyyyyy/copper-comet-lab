@@ -166,11 +166,17 @@ export default function AccountsPage() {
       )}
 
       {accounts.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border p-12 text-center">
-          <p className="text-muted-foreground">No accounts connected yet</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Add your first school platform account to get started
+        <div className="border-2 border-dashed border-foreground/30 p-8 text-center">
+          <h3 className="font-mono text-sm font-bold uppercase tracking-wide">no accounts yet</h3>
+          <p className="mt-2 font-mono text-xs text-muted-foreground">
+            add your school platform to get started
           </p>
+          <button
+            onClick={() => setShowAdd(true)}
+            className="mt-4 border-2 border-foreground bg-foreground px-4 py-2 font-mono text-xs font-bold uppercase text-background transition-colors hover:bg-transparent hover:text-foreground"
+          >
+            ADD ACCOUNT
+          </button>
         </div>
       ) : (
         <div className="grid gap-3">

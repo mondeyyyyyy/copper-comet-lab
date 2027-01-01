@@ -361,6 +361,89 @@ async function scrapeSME(): Promise<PaperEntry[]> {
   return entries;
 }
 
+function generateSQAPapers(): PaperEntry[] {
+  const entries: PaperEntry[] = [];
+  const SQA_BASE = "https://www.sqa.org.uk/pastpapers/papers/papers";
+
+  const subjects = [
+    "Mathematics", "English", "Biology", "Chemistry", "Physics",
+    "History", "Geography", "Modern_Studies", "Computing_Science",
+    "Business_Management", "Art_and_Design", "Music", "French",
+    "Spanish", "German", "Psychology", "Sociology", "Economics",
+    "Health_and_Food_Technology", "Design_and_Manufacture",
+    "Physical_Education", "Administration_and_IT", "Accounting",
+    "Human_Biology", "Environmental_Science", "Engineering_Science",
+    "Graphic_Communication", "Photography", "Drama", "Music_Technology",
+  ];
+
+  const levels = [
+    { code: "N5", label: "National 5" },
+    { code: "H", label: "Higher" },
+    { code: "AH", label: "Advanced Higher" },
+  ];
+
+  const years = [2019, 2021, 2022, 2023, 2024, 2025, 2026];
+
+  for (const subject of subjects) {
+    for (const level of levels) {
+      for (const year of years) {
+        const subjectClean = subject.replace(/_/g, " ");
+        const paperUrl = `${SQA_BASE}/${year}/${level.code}_${subject}_all_${year}.pdf`;
+        const msUrl = `${SQA_BASE}/${year}/mi_${level.code}_${subject}_all_${year}.pdf`;
+
+        entries.push({
+          examBoard: "SQA",
+          subject: subjectClean,
+          level: level.label,
+          year,
+          session: "May",
+          paperNumber: `${level.label} (${year})`,
+          pdfUrl: paperUrl,
+          markSchemeUrl: msUrl,
+        });
+      }
+    }
+  }
+
+  return entries;
+}
+
+function generateCCEAPapers(): PaperEntry[] {
+  const entries: PaperEntry[] = [];
+
+  const subjects = [
+    "Mathematics", "English Language", "English Literature", "Biology",
+    "Chemistry", "Physics", "Double Award Science", "History",
+    "Geography", "Business Studies", "Digital Technology",
+    "Religious Studies", "Technology and Design", "Home Economics",
+    "Irish", "French", "Spanish", "German", "Music", "Art and Design",
+    "Moving Image Arts", "Drama", "Physical Education",
+    "Learning for Life and Work", "Journalism",
+  ];
+
+  const levels = ["GCSE", "AS Level", "A2 Level"];
+  const years = [2019, 2021, 2022, 2023, 2024, 2025, 2026];
+
+  for (const subject of subjects) {
+    for (const level of levels) {
+      for (const year of years) {
+        entries.push({
+          examBoard: "CCEA",
+          subject,
+          level,
+          year,
+          session: "Summer",
+          paperNumber: `${level} (${year})`,
+          pdfUrl: `https://ccea.org.uk/downloads/docs/past-papers/${year}/${encodeURIComponent(subject)}-${level.replace(/ /g, "-")}-${year}.pdf`,
+          markSchemeUrl: `https://ccea.org.uk/downloads/docs/mark-schemes/${year}/${encodeURIComponent(subject)}-${level.replace(/ /g, "-")}-MS-${year}.pdf`,
+        });
+      }
+    }
+  }
+
+  return entries;
+}
+
 async function main() {
   console.log("=== CONTRAIL PAST PAPER SCRAPER ===\n");
 
@@ -372,7 +455,17 @@ async function main() {
   console.log("\nScraping savemyexams.com...\n");
   const smeEntries = await scrapeSME();
 
-  const entries = [...pmtEntries, ...smeEntries];
+  // Source 3: SQA (generated URLs)
+  console.log("\nGenerating SQA paper entries...");
+  const sqaEntries = generateSQAPapers();
+  console.log(`  ${sqaEntries.length} SQA entries`);
+
+  // Source 4: CCEA (generated URLs)
+  console.log("Generating CCEA paper entries...");
+  const cceaEntries = generateCCEAPapers();
+  console.log(`  ${cceaEntries.length} CCEA entries`);
+
+  const entries = [...pmtEntries, ...smeEntries, ...sqaEntries, ...cceaEntries];
   console.log(`\nTotal raw entries: ${entries.length} (PMT: ${pmtEntries.length}, SME: ${smeEntries.length})`);
 
   // Deduplicate
