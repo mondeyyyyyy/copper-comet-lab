@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { addMessage, getChatMessages, solveWithAI, checkSolverLimit } from "@/lib/solver";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ chatId: string }> }) {
+  try {
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -13,9 +14,13 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ cha
 
   const messages = await getChatMessages(chatId);
   return NextResponse.json(messages);
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ chatId: string }> }) {
+  try {
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -48,4 +53,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ cha
   });
 
   return NextResponse.json(assistantMsg);
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

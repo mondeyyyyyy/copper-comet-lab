@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
 export async function GET(req: NextRequest) {
+  try {
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -21,9 +22,13 @@ export async function GET(req: NextRequest) {
   ]);
 
   return NextResponse.json({ logs, total, page, pages: Math.ceil(total / limit) });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }
 
 export async function DELETE() {
+  try {
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -31,4 +36,7 @@ export async function DELETE() {
   await prisma.answerMemory.deleteMany({ where: { userId: session.user.id } });
 
   return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

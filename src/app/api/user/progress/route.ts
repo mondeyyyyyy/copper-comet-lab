@@ -3,6 +3,7 @@ import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
 
 export async function GET() {
+  try {
   const session = await requireAuth();
 
   const jobs = await db.job.findMany({
@@ -30,4 +31,7 @@ export async function GET() {
     .sort((a, b) => b.total - a.total);
 
   return NextResponse.json({ subjects });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  try {
   const session = await getServerSession(authOptions);
   if (!session?.user) return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
 
@@ -54,4 +55,7 @@ export async function GET() {
     avgTurnaroundMinutes: avgTurnaroundMin ? Math.round(avgTurnaroundMin) : null,
     streakDays: stats?.streakDays ?? 0,
   });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

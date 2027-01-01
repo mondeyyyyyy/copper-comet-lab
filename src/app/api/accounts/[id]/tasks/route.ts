@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { getTasksForPlatform } from "@/lib/platform-tasks";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -17,4 +18,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
   const tasks = getTasksForPlatform(account.platform);
   return NextResponse.json({ platform: account.platform, tasks });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

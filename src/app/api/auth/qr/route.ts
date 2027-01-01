@@ -6,6 +6,7 @@ import { randomBytes } from "crypto";
 const qrTokens = new Map<string, { userId: string; expiresAt: number }>();
 
 export async function POST(req: NextRequest) {
+  try {
   const { action, token } = await req.json();
 
   if (action === "generate") {
@@ -62,4 +63,7 @@ export async function POST(req: NextRequest) {
   }
 
   return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

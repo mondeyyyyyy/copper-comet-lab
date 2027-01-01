@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { rateLimitByIp } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
+  try {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
   const { ok } = rateLimitByIp(ip, 10, 15 * 60 * 1000);
   if (!ok) {
@@ -21,4 +22,7 @@ export async function POST(req: Request) {
   }
 
   return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

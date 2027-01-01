@@ -4,6 +4,7 @@ import { randomBytes } from "crypto";
 import { hash } from "bcryptjs";
 
 export async function POST(req: Request) {
+  try {
   const { email, token, newPassword } = await req.json();
 
   if (token && newPassword) {
@@ -58,4 +59,7 @@ export async function POST(req: Request) {
   });
 
   return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

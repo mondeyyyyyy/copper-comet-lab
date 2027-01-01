@@ -1,7 +1,8 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 
 export async function GET(req: NextRequest) {
+  try {
   const { searchParams } = new URL(req.url);
   const token = searchParams.get("token");
 
@@ -49,6 +50,9 @@ export async function GET(req: NextRequest) {
       "Content-Disposition": "attachment; filename=contrail-homework.ics",
     },
   });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }
 
 function escapeIcal(text: string): string {

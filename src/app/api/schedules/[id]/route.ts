@@ -6,6 +6,7 @@ export async function PATCH(
   req: Request,
   { params }: { params: { id: string } }
 ) {
+  try {
   const session = await getSession();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -33,12 +34,16 @@ export async function PATCH(
   });
 
   return NextResponse.json(updated);
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }
 
 export async function DELETE(
   _req: Request,
   { params }: { params: { id: string } }
 ) {
+  try {
   const session = await getSession();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -54,4 +59,7 @@ export async function DELETE(
 
   await db.schedule.delete({ where: { id: params.id } });
   return NextResponse.json({ success: true });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

@@ -6,6 +6,7 @@ export async function GET(
   _req: Request,
   { params }: { params: { id: string } }
 ) {
+  try {
   const session = await getSession();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -17,6 +18,9 @@ export async function GET(
     return NextResponse.json({ error: "Job not found" }, { status: 404 });
   }
   return NextResponse.json(job);
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }
 
 export { PATCH as PUT };
@@ -25,6 +29,7 @@ export async function PATCH(
   req: Request,
   { params }: { params: { id: string } }
 ) {
+  try {
   const session = await getSession();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -74,4 +79,7 @@ export async function PATCH(
   });
 
   return NextResponse.json(updated);
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

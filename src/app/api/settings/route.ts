@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { getResolvedSettings, upsertSettings } from "@/lib/settings";
 
 export async function GET(req: NextRequest) {
+  try {
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -13,9 +14,13 @@ export async function GET(req: NextRequest) {
 
   const settings = await getResolvedSettings(session.user.id, platform, accountId, scheduleId);
   return NextResponse.json(settings);
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }
 
 export async function PUT(req: NextRequest) {
+  try {
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -34,4 +39,7 @@ export async function PUT(req: NextRequest) {
 
   const result = await upsertSettings(session.user.id, normalizedScope, data, platform, scopeId);
   return NextResponse.json(result);
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

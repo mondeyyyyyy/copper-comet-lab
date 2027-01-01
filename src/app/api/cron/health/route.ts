@@ -3,6 +3,7 @@ import { checkAllAccountsHealth } from "@/lib/account-health";
 import { verifyCronSecret } from "@/lib/cron-auth";
 
 export async function POST(req: NextRequest) {
+  try {
   const denied = verifyCronSecret(req);
   if (denied) return denied;
 
@@ -11,4 +12,7 @@ export async function POST(req: NextRequest) {
   const unhealthy = results.filter((r) => !r.healthy).length;
 
   return NextResponse.json({ total: results.length, healthy, unhealthy, results });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

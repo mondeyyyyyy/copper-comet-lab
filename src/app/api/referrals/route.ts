@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 const REFERRAL_CREDIT = 1.0; // £1 off next month for both parties
 
 export async function POST(req: NextRequest) {
+  try {
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -45,9 +46,13 @@ export async function POST(req: NextRequest) {
   ]);
 
   return NextResponse.json({ ok: true, credit: REFERRAL_CREDIT });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }
 
 export async function GET() {
+  try {
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -66,4 +71,7 @@ export async function GET() {
     referralsGiven: given,
     referralsReceived: received,
   });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

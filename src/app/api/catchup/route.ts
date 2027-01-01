@@ -3,6 +3,7 @@ import { requireAuth, requireActiveTier } from "@/lib/auth";
 import { db } from "@/lib/db";
 
 export async function POST() {
+  try {
   const session = await requireAuth();
   await requireActiveTier();
 
@@ -33,9 +34,13 @@ export async function POST() {
     queued,
     assignments: overdue.map((a) => ({ id: a.id, title: a.title, dueDate: a.dueDate })),
   });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }
 
 export async function GET() {
+  try {
   const session = await requireAuth();
 
   const overdue = await db.classroomAssignment.findMany({
@@ -49,4 +54,7 @@ export async function GET() {
   });
 
   return NextResponse.json({ count: overdue.length, assignments: overdue });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

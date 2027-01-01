@@ -134,7 +134,7 @@ export default function AdminUsersPage() {
                 {new Date(user.createdAt).toLocaleDateString("en-GB")}
               </span>
               <span className="font-mono text-[10px] text-muted-foreground">
-                {user.lastActiveAt ? new Date(user.lastActiveAt).toLocaleDateString("en-GB") : "—"}
+                {user.lastActiveAt ? new Date(user.lastActiveAt).toLocaleDateString("en-GB") : "-"}
               </span>
               <div className="flex gap-1">
                 <button

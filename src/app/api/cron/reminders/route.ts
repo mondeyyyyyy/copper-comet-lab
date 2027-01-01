@@ -7,6 +7,7 @@ import { notifyDueDateWarning } from "@/lib/email";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
+  try {
   const denied = verifyCronSecret(req);
   if (denied) return denied;
 
@@ -90,4 +91,7 @@ export async function POST(req: NextRequest) {
     sent,
     breakdown: { calendar: calendarEvents.length, classroom: classroomDue.length },
   });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

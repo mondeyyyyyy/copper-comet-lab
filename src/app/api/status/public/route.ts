@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  try {
   // public — no auth needed
   const now = new Date();
   const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
@@ -42,4 +43,7 @@ export async function GET() {
     stats: { activeUsers, jobsToday },
     checkedAt: now.toISOString(),
   });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

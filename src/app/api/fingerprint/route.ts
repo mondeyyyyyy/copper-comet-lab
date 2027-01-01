@@ -6,6 +6,7 @@ import { rateLimitByUser } from "@/lib/rate-limit";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  try {
   const session = await requireAuth();
   const { ok: rl } = rateLimitByUser(session.id, "fingerprint", 5, 60000);
   if (!rl) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
@@ -38,4 +39,7 @@ export async function POST(req: Request) {
   });
 
   return NextResponse.json({ ok: true, devices: existing.length + 1 });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

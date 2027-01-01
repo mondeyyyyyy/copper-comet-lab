@@ -12,6 +12,7 @@ const DAILY_LIMITS: Record<string, number> = {
 };
 
 export async function GET() {
+  try {
   const session = await requireAuth();
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -26,4 +27,7 @@ export async function GET() {
   const limit = DAILY_LIMITS[session.tier] ?? 0;
 
   return NextResponse.json({ used, limit, tier: session.tier });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

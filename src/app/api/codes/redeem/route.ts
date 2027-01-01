@@ -5,6 +5,7 @@ import { redeemCode } from "@/lib/codes";
 const redeemAttempts = new Map<string, { count: number; resetAt: number }>();
 
 export async function POST(req: Request) {
+  try {
   const session = await getSession();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -44,4 +45,7 @@ export async function POST(req: Request) {
     tier: result.tier,
     expiresAt: result.expiresAt.toISOString(),
   });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

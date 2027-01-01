@@ -5,6 +5,7 @@ import { checkAccountHealth } from "@/lib/account-health";
 import { rateLimitByUser } from "@/lib/rate-limit";
 
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -20,4 +21,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
 
   const result = await checkAccountHealth(id);
   return NextResponse.json(result);
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

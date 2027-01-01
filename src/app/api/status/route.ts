@@ -5,6 +5,7 @@ import { PLATFORMS } from "@/lib/platforms";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  try {
   const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
 
   const recentJobs = await prisma.job.findMany({
@@ -45,4 +46,7 @@ export async function GET() {
     : "operational";
 
   return NextResponse.json({ overall, platforms: platformStatus, timestamp: new Date().toISOString() });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

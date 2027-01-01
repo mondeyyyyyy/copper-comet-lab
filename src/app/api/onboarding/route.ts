@@ -3,6 +3,7 @@ import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
 
 export async function GET() {
+  try {
   const session = await requireAuth();
   const user = await db.user.findUnique({
     where: { id: session.id },
@@ -16,9 +17,13 @@ export async function GET() {
     },
   });
   return NextResponse.json({ onboarding: user });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }
 
 export async function POST(req: NextRequest) {
+  try {
   const session = await requireAuth();
   const body = await req.json();
   const { step, yearGroup, examBoard, spagLevel, textbooks } = body;
@@ -65,4 +70,7 @@ export async function POST(req: NextRequest) {
   });
 
   return NextResponse.json({ onboarding: user });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

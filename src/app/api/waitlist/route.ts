@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { rateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
+  try {
   const ip = req.headers.get("x-forwarded-for") ?? "unknown";
   const { ok } = rateLimit(`waitlist:${ip}`, 3, 3600000);
   if (!ok) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
@@ -25,9 +26,13 @@ export async function POST(req: NextRequest) {
     },
   });
   return NextResponse.json({ ok: true, message: "Added to waitlist" }, { status: 201 });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }
 
 export async function GET(req: NextRequest) {
+  try {
   const { searchParams } = new URL(req.url);
   const adminKey = searchParams.get("key");
   if (adminKey !== process.env.CRON_SECRET) {
@@ -40,4 +45,7 @@ export async function GET(req: NextRequest) {
   });
 
   return NextResponse.json({ count: entries.length, entries });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

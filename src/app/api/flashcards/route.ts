@@ -6,6 +6,7 @@ import Anthropic from "@anthropic-ai/sdk";
 const claude = new Anthropic();
 
 export async function POST(req: NextRequest) {
+  try {
   await requireAuth();
   await requireActiveTier();
 
@@ -27,4 +28,7 @@ export async function POST(req: NextRequest) {
   const cards = parseFlashcards(text, subject, topic);
 
   return NextResponse.json({ cards });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

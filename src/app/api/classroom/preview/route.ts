@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
+  try {
   const session = await requireAuth();
   const id = req.nextUrl.searchParams.get("id");
   if (!id) return NextResponse.json({ error: "missing id" }, { status: 400 });
@@ -35,4 +36,7 @@ export async function GET(req: NextRequest) {
   ].filter(Boolean).join("\n");
 
   return NextResponse.json({ preview });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

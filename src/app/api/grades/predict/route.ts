@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { predictAllGrades } from "@/lib/grade-predictor";
 
 export async function GET() {
+  try {
   const session = await requireAuth();
   await requireActiveTier();
 
@@ -24,4 +25,7 @@ export async function GET() {
   const predictions = predictAllGrades(mapped);
 
   return NextResponse.json({ predictions });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

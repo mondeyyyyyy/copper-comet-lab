@@ -3,6 +3,7 @@ import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
 
 export async function POST() {
+  try {
   const session = await requireAuth();
 
   const result = await db.job.updateMany({
@@ -14,4 +15,7 @@ export async function POST() {
   });
 
   return NextResponse.json({ stopped: result.count });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

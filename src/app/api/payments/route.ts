@@ -22,6 +22,7 @@ const TIER_DURATIONS: Record<string, number> = {
 };
 
 export async function GET() {
+  try {
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -32,9 +33,13 @@ export async function GET() {
   });
 
   return NextResponse.json({ payments });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }
 
 export async function POST(req: NextRequest) {
+  try {
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -84,4 +89,7 @@ export async function POST(req: NextRequest) {
       note: "Send the exact amount with this reference. Your account will be activated once confirmed.",
     },
   });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

@@ -4,6 +4,7 @@ import * as senai from "@/lib/senai";
 import { prisma } from "@/lib/db";
 
 export async function GET() {
+  try {
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -31,4 +32,7 @@ export async function GET() {
     slots,
     activeJobs: jobs,
   });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

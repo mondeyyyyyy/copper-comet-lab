@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { verifyCronSecret } from "@/lib/cron-auth";
 
 export async function POST(req: Request) {
+  try {
   const denied = verifyCronSecret(req);
   if (denied) return denied;
 
@@ -13,6 +14,9 @@ export async function POST(req: Request) {
   ]);
 
   return NextResponse.json({ expiredTiers: tierCount, expiredPayments: paymentCount });
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }
 
 async function expirePayments(): Promise<number> {

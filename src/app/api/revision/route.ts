@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
       model: "claude-sonnet-4-20250514",
       max_tokens: 4096,
       system: `You are a GCSE revision guide writer${examBoard ? ` for ${examBoard}` : ""}. Create a concise, student-friendly revision guide. Use clear headings, bullet points, key definitions, worked examples where relevant, and exam tips. Keep it focused and practical. this is for revision, not a textbook. End with 5 quick-fire practice questions with answers.`,
-      messages: [{ role: "user", content: `Write a GCSE revision guide for: ${subject} — ${topic}` }],
+      messages: [{ role: "user", content: `Write a GCSE revision guide for: ${subject} - ${topic}` }],
     }),
   });
 

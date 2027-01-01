@@ -13,6 +13,7 @@ const DEFAULT_PREFS = {
 };
 
 export async function GET() {
+  try {
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -23,9 +24,13 @@ export async function GET() {
 
   const stored = (user?.theme as Record<string, unknown>)?.notificationPrefs;
   return NextResponse.json(stored ?? DEFAULT_PREFS);
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }
 
 export async function PUT(req: NextRequest) {
+  try {
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -43,4 +48,7 @@ export async function PUT(req: NextRequest) {
   });
 
   return NextResponse.json(prefs);
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
 }

@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 const ADMIN_EMAILS = (process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim());
 
 export async function POST(req: Request) {
+  try {
   const session = await getServerSession(authOptions);
   if (!session?.user || !ADMIN_EMAILS.includes(session.user.email ?? "")) {
     return NextResponse.json({ error: "Admin only" }, { status: 403 });
@@ -51,5 +52,8 @@ export async function POST(req: Request) {
 
     default:
       return NextResponse.json({ error: "Unknown action" }, { status: 400 });
+  }
+  } catch {
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

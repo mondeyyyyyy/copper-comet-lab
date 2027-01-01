@@ -43,5 +43,5 @@ export async function checkDueDates(userId: string): Promise<DueWarning[]> {
 export function formatWarning(w: DueWarning): string {
   const prefix = w.severity === "urgent" ? "yo" : w.severity === "soon" ? "heads up" : "btw";
   const time = w.hoursLeft <= 1 ? "less than an hour" : `${w.hoursLeft}h`;
-  return `${prefix} — **${w.assignmentTitle}** is due in ${time}`;
+  return `${prefix}, **${w.assignmentTitle}** is due in ${time}`;
 }
