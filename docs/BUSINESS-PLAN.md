@@ -75,15 +75,56 @@ Contrail is a homework automation platform for UK secondary school students (yea
 
 ### Monthly Fixed Costs
 
+Two AI provider options. Both work, different trade-offs.
+
+#### Option A: Claude API (Higher quality, higher cost)
+
 | Item | Cost | Notes |
 |------|------|-------|
 | Hetzner CX22 | ~£4/month | 2 vCPU, 4GB RAM, 40GB SSD |
 | Domain (contrail.uk) | ~£8/year (~£0.67/month) | .uk domain |
-| Claude API (Rio) | ~£5-15/month | Haiku for support bot, ~100 convos/day max |
-| Claude API (Classroom + Solver) | ~£20-50/month | Sonnet for generation, scales with users |
+| Claude Haiku (Rio) | ~£5-15/month | Support bot, ~100 convos/day max |
+| Claude Sonnet (Classroom + Solver) | ~£20-50/month | Generation, scales with users |
 | DetectorProof API | ~£10-30/month | Depends on volume |
-| SenAI account slots | One-time purchase | Currently: 23 account slots, 46 schedule slots |
+| SenAI account slots | One-time purchase | 23 account slots, 46 schedule slots |
 | **Total fixed** | **~£40-100/month** | |
+
+#### Option B: DeepSeek V4.1 Flash (Cheaper, slightly lower quality)
+
+| Item | Cost | Notes |
+|------|------|-------|
+| Hetzner CX22 | ~£4/month | 2 vCPU, 4GB RAM, 40GB SSD |
+| Domain (contrail.uk) | ~£8/year (~£0.67/month) | .uk domain |
+| DeepSeek Flash (Rio) | ~£0.50-1/month | $0.15/M input, $0.60/M output (off-peak) |
+| DeepSeek Flash (Classroom + Solver) | ~£2-6/month | ~20x cheaper than Sonnet per token |
+| DetectorProof API | ~£10-30/month | Depends on volume |
+| SenAI account slots | One-time purchase | 23 account slots, 46 schedule slots |
+| **Total fixed** | **~£17-42/month** | |
+
+#### AI Cost Comparison (per 1M tokens, USD, off-peak)
+
+| Model | Input | Output | Used for |
+|-------|-------|--------|----------|
+| Claude Sonnet | ~$3.00 | ~$15.00 | Classroom engine, solver |
+| Claude Haiku | ~$1.00 | ~$5.00 | Rio support bot |
+| DeepSeek V4.1 Flash | $0.15 | $0.60 | All of the above |
+
+DeepSeek is ~7x cheaper than Haiku and ~20-25x cheaper than Sonnet. Peak hours (01:00-10:00 UTC weekdays) cost 2x. Overnight UK homework jobs hit peak DeepSeek pricing.
+
+#### Trade-offs
+
+| Factor | Claude | DeepSeek Flash |
+|--------|--------|---------------|
+| Essay quality | Best in class | Good, less nuanced |
+| Style matching | Excellent | Decent |
+| Vision (solver) | Strong | Supported, less tested |
+| Safety (Rio talks to minors) | Strong guardrails | Weaker guardrails |
+| API reliability | Very stable | Has had outages |
+| Cost at 40 users | ~£118/month AI | ~£5/month AI |
+
+#### Recommended Hybrid Option
+
+Use DeepSeek Flash for Rio (low-stakes support chat) and the AI Solver (formulaic worked solutions). Keep Claude Sonnet for the Classroom Engine (essay quality matters most there). Gets ~70% of the savings while keeping quality where it counts. Estimated: ~£25-40/month AI costs.
 
 ### SenAI Costs (One-Time)
 
@@ -94,10 +135,10 @@ Contrail is a homework automation platform for UK secondary school students (yea
 
 ### Variable Costs (Per User)
 
-| Tier | Claude API per user/month | Other | Total marginal cost |
-|------|--------------------------|-------|-------------------|
-| Starter | ~£1-3 (solver + classroom) | £0 | ~£1-3 |
-| Plus | ~£2-5 (solver + classroom + more generation) | £0 (SenAI already paid) | ~£2-5 |
+| Tier | Claude (per user/month) | DeepSeek (per user/month) | Hybrid (per user/month) |
+|------|------------------------|--------------------------|------------------------|
+| Starter | ~£1-3 | ~£0.05-0.15 | ~£0.50-1.50 |
+| Plus | ~£2-5 | ~£0.10-0.30 | ~£1-3 |
 
 ---
 
@@ -110,7 +151,7 @@ Contrail is a homework automation platform for UK secondary school students (yea
 - Churn: ~15%/month (students are fickle)
 - Plus cap: ~16 users at full 3 jobs/day (50 API limit / 3)
 
-### Month-by-Month (Year 1)
+### Month-by-Month (Year 1) — Claude API
 
 | Month | Starter | Plus | Exam | Revenue | Costs | Profit |
 |-------|---------|------|------|---------|-------|--------|
@@ -128,11 +169,41 @@ Contrail is a homework automation platform for UK secondary school students (yea
 | Jan 28 | 50 | 14 | - | £390 | £100 | £290 |
 | **Year 1 Total** | | | | **~£3,165** | **~£920** | **~£2,245** |
 
+### Month-by-Month (Year 1) — DeepSeek V4.1 Flash
+
+| Month | Starter | Plus | Exam | Revenue | Costs | Profit |
+|-------|---------|------|------|---------|-------|--------|
+| Feb (launch) | 5 | 2 | - | £45 | £35 | £10 |
+| Mar | 12 | 4 | - | £100 | £38 | £62 |
+| Apr | 20 | 6 | 10 | £310 | £42 | £268 |
+| May | 25 | 8 | 15 | £430 | £45 | £385 |
+| Jun | 30 | 10 | 20 | £550 | £50 | £500 |
+| Jul (summer) | 15 | 4 | - | £115 | £35 | £80 |
+| Aug | 10 | 3 | - | £80 | £33 | £47 |
+| Sep (new year) | 25 | 8 | - | £205 | £40 | £165 |
+| Oct | 35 | 10 | - | £275 | £43 | £232 |
+| Nov | 45 | 12 | - | £345 | £47 | £298 |
+| Dec | 40 | 12 | - | £320 | £47 | £273 |
+| Jan 28 | 50 | 14 | - | £390 | £50 | £340 |
+| **Year 1 Total** | | | | **~£3,165** | **~£505** | **~£2,660** |
+
+### Year 1 Comparison
+
+| | Claude | DeepSeek | Hybrid | 
+|--|--------|----------|--------|
+| **Total revenue** | £3,165 | £3,165 | £3,165 |
+| **Total costs** | £920 | £505 | £680 |
+| **Total profit** | £2,245 | £2,660 | £2,485 |
+| **Profit margin** | 71% | 84% | 78% |
+| **Extra profit vs Claude** | - | +£415 | +£240 |
+
 ### Break-Even
 
-- Fixed costs: ~£50/month minimum
-- Break-even at: 10 Starter users OR 5 Plus users OR any mix totalling £50 revenue
-- Expected break-even: **Month 2 (March)**
+| Provider | Min monthly costs | Break-even at | Expected |
+|----------|------------------|---------------|----------|
+| Claude | ~£50/month | 10 Starter or 5 Plus | Month 2 (March) |
+| DeepSeek | ~£33/month | 7 Starter or 4 Plus | Month 1 (February) |
+| Hybrid | ~£40/month | 8 Starter or 4 Plus | Month 1 (February) |
 
 ---
 
@@ -205,7 +276,9 @@ The `deploy/setup.sh` script handles: Node 20, PostgreSQL 16, Nginx config, SSL 
 | Database | PostgreSQL 16, Prisma 7 ORM |
 | Auth | NextAuth v4 (credentials + Discord OAuth) |
 | Encryption | AES-256-GCM, HKDF-SHA256 per-user keys |
-| AI | Claude API (Sonnet for generation, Haiku for Rio) |
+| AI (Option A) | Claude API (Sonnet for generation, Haiku for Rio) |
+| AI (Option B) | DeepSeek V4.1 Flash for all AI tasks |
+| AI (Hybrid) | Claude Sonnet for classroom, DeepSeek Flash for Rio + solver |
 | Humanizer | DetectorProof API |
 | Platform automation | SenAI API (5 keys, round-robin) |
 | Classroom | Google Classroom API + Drive API (OAuth2) |
@@ -339,7 +412,9 @@ The `deploy/setup.sh` script handles: Node 20, PostgreSQL 16, Nginx config, SSL 
 | 50 jobs/day cap hit | High (with growth) | High | Plus users capped at 3/day. Pay-per-use is overflow. Queue system prioritises scheduled jobs. Long-term: own platform engine. |
 | Payment fraud | Low | Low | Unique references, admin manual verification, 48h expiry on pending payments. |
 | Legal issues | Low | High | Terms clearly state "use at own risk", not liable for academic penalties. Privacy policy covers data handling. Under-18 operator limits what legal action is realistic. |
-| Claude API costs spike | Low | Medium | Rate limiting per user. Haiku for Rio (cheapest). Can adjust solver daily limits. |
+| Claude API costs spike | Low | Medium | Rate limiting per user. Haiku for Rio (cheapest). Can adjust solver daily limits. Can switch to DeepSeek Flash at any time for ~95% cost reduction. |
+| DeepSeek API outage | Medium | Medium | Jobs queue and retry. Can fall back to Claude API temporarily. Keep both API keys configured. |
+| DeepSeek quality too low | Low | Medium | Switch back to Claude for affected engine. Hybrid approach keeps quality where it matters. |
 
 ---
 
@@ -349,6 +424,8 @@ Contrail is a lean operation: one cheap server, no employees, minimal fixed cost
 
 The biggest constraint is the SenAI 50 jobs/day cap for Plus users. The biggest opportunity is Stripe integration at 18, which will dramatically improve conversion. The long-term play is building your own platform engine to remove the SenAI dependency entirely.
 
-**Year 1 projected profit: ~£2,245**
-**Break-even: Month 2**
-**Total startup cost: ~£50 (first month server + domain)**
+| | Claude | DeepSeek | Hybrid |
+|--|--------|----------|--------|
+| **Year 1 profit** | ~£2,245 | ~£2,660 | ~£2,485 |
+| **Break-even** | Month 2 | Month 1 | Month 1 |
+| **Startup cost** | ~£50 | ~£33 | ~£40 |
