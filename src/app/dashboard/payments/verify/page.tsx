@@ -16,61 +16,6 @@ const SORT_CODE_RAW = "404700";
 const ACCOUNT_NO = "1234XXXX";
 const ACCOUNT_NAME = "Contrail";
 
-function generateQRDataURL(data: string, size: number = 200): string {
-  const modules = encodeToQR(data);
-  const moduleCount = modules.length;
-  const cellSize = Math.floor(size / (moduleCount + 8));
-  const totalSize = cellSize * (moduleCount + 8);
-  const offset = cellSize * 4;
-
-  let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalSize} ${totalSize}" width="${totalSize}" height="${totalSize}">`;
-  svg += `<rect width="${totalSize}" height="${totalSize}" fill="white"/>`;
-  for (let r = 0; r < moduleCount; r++) {
-    for (let c = 0; c < moduleCount; c++) {
-      if (modules[r][c]) {
-        svg += `<rect x="${offset + c * cellSize}" y="${offset + r * cellSize}" width="${cellSize}" height="${cellSize}" fill="black"/>`;
-      }
-    }
-  }
-  svg += "</svg>";
-  return `data:image/svg+xml;base64,${btoa(svg)}`;
-}
-
-function encodeToQR(data: string): boolean[][] {
-  const size = 21;
-  const grid: boolean[][] = Array.from({ length: size }, () => Array(size).fill(false));
-
-  function setFinderPattern(row: number, col: number) {
-    for (let r = 0; r < 7; r++) {
-      for (let c = 0; c < 7; c++) {
-        const isEdge = r === 0 || r === 6 || c === 0 || c === 6;
-        const isInner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
-        grid[row + r][col + c] = isEdge || isInner;
-      }
-    }
-  }
-
-  setFinderPattern(0, 0);
-  setFinderPattern(0, size - 7);
-  setFinderPattern(size - 7, 0);
-
-  const bytes = new TextEncoder().encode(data);
-  let bitIndex = 0;
-  for (let r = 8; r < size; r++) {
-    for (let c = 8; c < size; c++) {
-      if (r < 9 && c >= size - 8) continue;
-      if (r >= size - 8 && c < 9) continue;
-      const byteIdx = Math.floor(bitIndex / 8);
-      const bitIdx = 7 - (bitIndex % 8);
-      if (byteIdx < bytes.length) {
-        grid[r][c] = ((bytes[byteIdx] >> bitIdx) & 1) === 1;
-      }
-      bitIndex++;
-    }
-  }
-  return grid;
-}
-
 export default function PaymentVerifyPage() {
   const { data: session } = useSession();
   const [selectedTier, setSelectedTier] = useState<TierKey>("STARTER");
@@ -112,7 +57,7 @@ export default function PaymentVerifyPage() {
     setTimeout(() => setCopied(null), 2000);
   }
 
-  const qrPayload = `${ACCOUNT_NAME}\n${SORT_CODE_RAW}\n${ACCOUNT_NO}\n${tier.price}\n${ref}`;
+  const qrPayload = encodeURIComponent(`${ACCOUNT_NAME}\n${SORT_CODE_RAW}\n${ACCOUNT_NO}\n${tier.price}\n${ref}`);
 
   async function submitPayment() {
     const res = await fetch("/api/payments", {
@@ -235,7 +180,7 @@ export default function PaymentVerifyPage() {
             <div className="border-2 border-foreground p-3 bg-white">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={generateQRDataURL(qrPayload, 180)}
+                src={`/api/qr?data=${qrPayload}`}
                 alt="Payment QR code"
                 width={180}
                 height={180}

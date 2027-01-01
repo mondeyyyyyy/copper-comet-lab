@@ -2424,6 +2424,34 @@ async function handleDMMessage(message: Message) {
     return;
   }
 
+  if (content.startsWith(`${PREFIX}link `) || content.startsWith("link ")) {
+    const parts = content.replace(PREFIX, "").replace(/^link\s+/, "").split(/\s+/);
+    if (parts.length < 2) {
+      await message.reply("usage: `?link your@email.com yourpassword`");
+      return;
+    }
+    const [email, password] = parts;
+    const existing = await prisma.user.findUnique({ where: { email } });
+    if (!existing) {
+      await message.reply("no account found with that email. sign up on the website first.");
+      return;
+    }
+    const bcrypt = require("bcryptjs");
+    const valid = await bcrypt.compare(password, existing.passwordHash);
+    if (!valid) {
+      await message.reply("wrong password. try again.");
+      return;
+    }
+    await prisma.user.update({ where: { id: existing.id }, data: { discordId: message.author.id } });
+    const embed = new EmbedBuilder()
+      .setTitle("LINKED")
+      .setColor(BRAND.color)
+      .setDescription(`your discord is now linked to **${email}**. you can use all commands now.`)
+      .setFooter({ text: "tip: delete the message with your password" });
+    await message.reply({ embeds: [embed] });
+    return;
+  }
+
   if (content === `${PREFIX}support` || content === "support") {
     const embed = new EmbedBuilder()
       .setTitle("SUPPORT")
