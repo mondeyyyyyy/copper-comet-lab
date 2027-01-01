@@ -1,4 +1,12 @@
 /** @type {import('next').NextConfig} */
-const nextConfig = {};
+const nextConfig = {
+  poweredBy: false,
+  images: {
+    formats: ["image/avif", "image/webp"],
+  },
+  experimental: {
+    typedRoutes: false,
+  },
+};
 
 export default nextConfig;

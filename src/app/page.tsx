@@ -1,6 +1,18 @@
 import Link from "next/link";
 import { TrailMark } from "@/components/logo";
 import { isExamSeason } from "@/lib/exam-season";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Contrail - Done before you wake up",
+  description: "Homework automation for UK students. GCSE and A-Level past papers, AI solver, and more.",
+  openGraph: {
+    title: "Contrail",
+    description: "Done before you wake up.",
+    type: "website",
+    url: "https://contrail.uk",
+  },
+};
 
 export default function LandingPage() {
   return (

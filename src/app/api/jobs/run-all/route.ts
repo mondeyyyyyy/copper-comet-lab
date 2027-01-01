@@ -1,3 +1,4 @@
+import { requireAuth } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { requireActiveTier } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -5,6 +6,7 @@ import { db } from "@/lib/db";
 export async function POST() {
   let user;
   try {
+    await requireAuth();
     user = await requireActiveTier();
   } catch {
     return NextResponse.json({ error: "Subscription required" }, { status: 403 });
