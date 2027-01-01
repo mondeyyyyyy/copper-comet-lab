@@ -309,7 +309,6 @@ const commands = [
   new SlashCommandBuilder().setName("schedules").setDescription("View your schedules"),
   new SlashCommandBuilder().setName("calendar").setDescription("View upcoming homework deadlines"),
   new SlashCommandBuilder().setName("stats").setDescription("View your stats"),
-  new SlashCommandBuilder().setName("settings").setDescription("View or toggle settings").addStringOption((o) => o.setName("toggle").setDescription("Toggle a setting (holiday, exam, classroom)").setRequired(false)),
   new SlashCommandBuilder().setName("redeem").setDescription("Redeem an access code").addStringOption((o) => o.setName("code").setDescription("Access code").setRequired(true)),
   new SlashCommandBuilder().setName("solver").setDescription("Ask the AI solver a question").addStringOption((o) => o.setName("question").setDescription("Your question").setRequired(true)).addAttachmentOption((o) => o.setName("photo").setDescription("Upload a photo of the question").setRequired(false)),
   new SlashCommandBuilder().setName("status").setDescription("View Contrail platform status"),
