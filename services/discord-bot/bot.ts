@@ -2963,12 +2963,23 @@ async function handleDMMessage(message: Message) {
       )
       .setFooter({ text: "use the EXACT reference or we cant match your payment. tap the code blocks to copy." });
 
+    const cashEmbed = new EmbedBuilder()
+      .setTitle("PAY CASH")
+      .setColor(BRAND.color)
+      .setDescription("no bank account? pay in person at school instead.")
+      .addFields(
+        { name: "Your Reference", value: `\`${ref}\``, inline: false },
+        { name: "How", value: "1. remember your ref code\n2. find me at school with the cash\n3. tell me the ref\n4. account goes live straight away", inline: false },
+      )
+      .setFooter({ text: "dm me on discord if you cant find me and well sort a time." });
+
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder().setCustomId(`dm_pay_copy_${ref}`).setLabel("COPY ALL DETAILS").setStyle(ButtonStyle.Primary),
       new ButtonBuilder().setCustomId("dm_pay_sent").setLabel("IVE SENT IT").setStyle(ButtonStyle.Success),
+      new ButtonBuilder().setCustomId(`dm_pay_cash_${ref}`).setLabel("ILL PAY CASH").setStyle(ButtonStyle.Secondary),
     );
 
-    await message.reply({ embeds: [tierEmbed, detailsEmbed], components: [row] });
+    await message.reply({ embeds: [tierEmbed, detailsEmbed, cashEmbed], components: [row] });
     return;
   }
 

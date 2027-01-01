@@ -517,6 +517,11 @@ enum PaymentStatus {
   REFUNDED
 }
 
+enum PaymentMethod {
+  BANK_TRANSFER
+  CASH
+}
+
 model Payment {
   id            String        @id @default(cuid())
   userId        String
@@ -524,6 +529,7 @@ model Payment {
   tier          Tier
   duration      Int           @default(30) // days
   amount        Float
+  method        PaymentMethod @default(BANK_TRANSFER)
   status        PaymentStatus @default(PENDING)
   confirmedBy   String?
   confirmedAt   DateTime?

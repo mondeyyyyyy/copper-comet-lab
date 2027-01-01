@@ -24,7 +24,7 @@ export default function PaymentVerifyPage() {
   const [reference, setReference] = useState("");
   const [status, setStatus] = useState<"idle" | "pending" | "confirmed">("idle");
   const [copied, setCopied] = useState<string | null>(null);
-  const [payMethod, setPayMethod] = useState<"details" | "qr" | "link">("details");
+  const [payMethod, setPayMethod] = useState<"details" | "qr" | "link" | "cash">("details");
   const refGenerated = useRef(false);
 
   const tier = TIERS[selectedTier];
@@ -64,7 +64,7 @@ export default function PaymentVerifyPage() {
     const res = await fetch("/api/payments", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tier: selectedTier, reference: ref }),
+      body: JSON.stringify({ tier: selectedTier, reference: ref, method: payMethod === "cash" ? "CASH" : "BANK_TRANSFER" }),
     });
     if (res.ok) {
       const data = await res.json();
@@ -120,6 +120,7 @@ export default function PaymentVerifyPage() {
           { key: "details" as const, label: "COPY DETAILS" },
           { key: "qr" as const, label: "QR CODE" },
           { key: "link" as const, label: "BANK LINK" },
+          { key: "cash" as const, label: "CASH" },
         ]).map(({ key, label }) => (
           <button
             key={key}
@@ -244,16 +245,55 @@ export default function PaymentVerifyPage() {
         </div>
       )}
 
-      {/* How it works */}
-      <div className="border-2 border-border p-4 space-y-2">
-        <div className="font-mono text-xs font-bold uppercase">how it works</div>
-        <ol className="list-decimal list-inside space-y-1 font-mono text-[11px] text-muted-foreground">
-          <li>pick how you want to pay above</li>
-          <li>send £{tier.price} with the reference</li>
-          <li>hit &quot;ive sent it&quot; below</li>
-          <li>we confirm within 24hrs and dm you</li>
-        </ol>
-      </div>
+      {/* CASH tab */}
+      {payMethod === "cash" && (
+        <div className="border-2 border-border p-4 space-y-3">
+          <div className="font-mono text-xs font-bold uppercase">pay in person</div>
+          <div className="font-mono text-[10px] text-muted-foreground leading-relaxed">
+            no bank account? no worries. hand me £{tier.price} cash at school and
+            your ref code below. ill confirm it on the spot and your account goes live straight away.
+          </div>
+
+          <div className="border-2 border-foreground p-3 flex items-center justify-between">
+            <div>
+              <div className="font-mono text-[10px] text-muted-foreground uppercase">your reference</div>
+              <div className="font-mono text-sm font-bold">{ref}</div>
+            </div>
+            <button
+              onClick={() => copyText(ref, "cash-ref")}
+              className="border-2 border-foreground px-3 py-1 font-mono text-[10px] font-bold uppercase hover:bg-foreground hover:text-background transition-colors"
+            >
+              {copied === "cash-ref" ? "copied" : "copy"}
+            </button>
+          </div>
+
+          <div className="font-mono text-[10px] text-muted-foreground leading-relaxed">
+            tell me your ref when you pay so i can match it. if you cant find me
+            just dm me on discord and well sort out a time.
+          </div>
+
+          <div className="border-t-2 border-border pt-3 space-y-1 font-mono text-[10px] text-muted-foreground">
+            <div className="font-bold uppercase">how it works</div>
+            <div>1. screenshot or remember your ref code</div>
+            <div>2. find me at school with £{tier.price} cash</div>
+            <div>3. tell me the ref</div>
+            <div>4. account goes live immediately</div>
+          </div>
+        </div>
+      )}
+
+      {/* How it works (bank transfer methods only) */}
+      {payMethod !== "cash" && (
+        <div className="border-2 border-border p-4 space-y-2">
+          <div className="font-mono text-xs font-bold uppercase">how it works</div>
+          <ol className="list-decimal list-inside space-y-1 font-mono text-[11px] text-muted-foreground">
+            <li>pick how you want to pay above</li>
+            <li>send £{tier.price} with the reference</li>
+            <li>hit &quot;ive sent it&quot; below</li>
+            <li>we confirm within 24hrs and dm you</li>
+          </ol>
+        </div>
+      )}
 
       {/* Status */}
       {status !== "idle" && (
@@ -286,7 +326,7 @@ export default function PaymentVerifyPage() {
           onClick={submitPayment}
           className="w-full border-2 border-foreground bg-foreground py-3 font-mono text-xs font-bold uppercase tracking-wide text-background transition-colors hover:bg-background hover:text-foreground"
         >
-          ive sent it
+          {payMethod === "cash" ? "ill pay in person" : "ive sent it"}
         </button>
       ) : (
         <div className="text-center font-mono text-xs text-muted-foreground">

@@ -47,7 +47,8 @@ export async function POST(req: NextRequest) {
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await req.json();
-  const { tier } = body;
+  const { tier, method } = body;
+  const payMethod = method === "CASH" ? "CASH" : "BANK_TRANSFER";
 
   if (!tier || !TIER_PRICES[tier]) {
     return NextResponse.json({ error: "Invalid tier" }, { status: 400 });
@@ -79,13 +80,14 @@ export async function POST(req: NextRequest) {
       tier: tier as "STARTER" | "PLUS" | "EXAM_PASS",
       amount,
       duration,
-      expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
+      method: payMethod as "BANK_TRANSFER" | "CASH",
+      expiresAt: new Date(Date.now() + (payMethod === "CASH" ? 7 * 24 : 48) * 60 * 60 * 1000),
     },
   });
 
   const user = await prisma.user.findUnique({ where: { id: session.user.id }, select: { name: true, email: true, discordId: true } });
   if (user) {
-    notifyNewPayment(user, { reference, tier, amount, id: payment.id }).catch(() => {});
+    notifyNewPayment(user, { reference, tier, amount, id: payment.id, method: payMethod }).catch(() => {});
   }
 
   return NextResponse.json({

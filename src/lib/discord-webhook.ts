@@ -24,19 +24,21 @@ export async function sendAdminNotification(embed: WebhookEmbed, components?: un
   } catch {}
 }
 
-export async function notifyNewPayment(user: { name: string | null; email: string; discordId?: string | null }, payment: { reference: string; tier: string; amount: number; id: string }) {
+export async function notifyNewPayment(user: { name: string | null; email: string; discordId?: string | null }, payment: { reference: string; tier: string; amount: number; id: string; method?: string }) {
+  const isCash = payment.method === "CASH";
   await sendAdminNotification({
-    title: "NEW PAYMENT SUBMITTED",
-    color: 0xf59e0b,
+    title: isCash ? "CASH PAYMENT REQUESTED" : "NEW PAYMENT SUBMITTED",
+    color: isCash ? 0x8b5cf6 : 0xf59e0b,
     fields: [
       { name: "User", value: user.name ?? user.email, inline: true },
       { name: "Tier", value: payment.tier, inline: true },
       { name: "Amount", value: `£${payment.amount}`, inline: true },
+      { name: "Method", value: isCash ? "CASH (in person)" : "Bank transfer", inline: true },
       { name: "Reference", value: `\`${payment.reference}\``, inline: true },
       { name: "Discord", value: user.discordId ? `<@${user.discordId}>` : "not linked", inline: true },
       { name: "Confirm", value: `${process.env.NEXTAUTH_URL}/admin/payments?highlight=${payment.id}`, inline: false },
     ],
-    footer: { text: "check your bank for the reference above" },
+    footer: { text: isCash ? "confirm once you have the cash in hand" : "check your bank for the reference above" },
   });
 }
 
