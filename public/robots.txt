@@ -1,0 +1,10 @@
+User-agent: *
+Disallow: /api/
+Disallow: /dashboard/
+Disallow: /admin/
+Allow: /
+Allow: /login
+Allow: /register
+Allow: /status
+Allow: /privacy
+Allow: /terms

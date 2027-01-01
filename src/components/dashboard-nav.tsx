@@ -144,7 +144,7 @@ export function DashboardNav({ user, isAdmin }: DashboardNavProps) {
             </div>
           </div>
 
-          {/* Desktop nav — grouped with dividers */}
+          {/* Desktop nav, grouped with dividers */}
           <div className="hidden sm:flex items-center gap-0 overflow-x-auto border-t border-foreground/20 pb-0">
             {navGroups.map((group, gi) => (
               <div key={group.label} className="flex items-center">

@@ -66,7 +66,7 @@ export default function AdminClassroomPage() {
             <div className="flex items-center justify-between p-3 border-b border-current/20">
               <div>
                 <span className="font-black text-xs uppercase tracking-[2px]">{d.courseName}</span>
-                <span className="mx-2 opacity-30">—</span>
+                <span className="mx-2 opacity-30">|</span>
                 <span className="font-mono text-xs">{d.assignmentTitle}</span>
               </div>
               <div className="flex gap-2">

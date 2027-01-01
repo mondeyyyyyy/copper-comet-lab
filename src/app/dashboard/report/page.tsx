@@ -28,7 +28,7 @@ export default function ReportPage() {
       <div>
         <h1 className="font-mono text-xl font-bold uppercase tracking-wide">Weekly Report</h1>
         <p className="mt-1 font-mono text-xs text-muted-foreground">
-          {new Date(report.period.start).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} —{" "}
+          {new Date(report.period.start).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ,{" "}
           {new Date(report.period.end).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
         </p>
       </div>

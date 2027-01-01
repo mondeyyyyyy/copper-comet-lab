@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
   return new Response(lines.filter(Boolean).join("\r\n"), {
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",
-      "Content-Disposition": "attachment; filename=delta-homework.ics",
+      "Content-Disposition": "attachment; filename=contrail-homework.ics",
     },
   });
 }

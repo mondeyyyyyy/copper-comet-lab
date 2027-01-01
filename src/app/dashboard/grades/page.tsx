@@ -22,7 +22,7 @@ export default function GradesPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const trendIcon = (t: string) => (t === "improving" ? "^" : t === "declining" ? "v" : "—");
+  const trendIcon = (t: string) => (t === "improving" ? "^" : t === "declining" ? "v" : "-");
 
   return (
     <div className="space-y-6">

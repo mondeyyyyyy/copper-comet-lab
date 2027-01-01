@@ -63,7 +63,7 @@ export default async function PaperDetailPage({ params }: Props) {
         </h1>
         <p className="text-white/60 mb-8">
           Paper {paperNum}
-          {` — ${paperRecord.solutions.length} solutions`}
+          {` , ${paperRecord.solutions.length} solutions`}
         </p>
 
         {paperRecord.solutions.length > 0 ? (

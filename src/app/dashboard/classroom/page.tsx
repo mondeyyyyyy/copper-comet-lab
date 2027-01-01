@@ -268,7 +268,7 @@ export default function ClassroomPage() {
         })}
       </div>
 
-      {/* Style samples — categorised */}
+      {/* Style samples, categorised */}
       <h2 className="mt-8 font-mono text-sm font-bold uppercase tracking-wide">your writing style</h2>
       <p className="mt-1 font-mono text-xs text-muted-foreground">
         sorted by subject automatically. the engine matches how you write for each class.

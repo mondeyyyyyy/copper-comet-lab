@@ -12,6 +12,7 @@ export const metadata: Metadata = {
   description: "Done before you wake up.",
   manifest: "/manifest.json",
   themeColor: "#1a1a1a",
+  icons: { icon: "/favicon.svg" },
   appleWebApp: { capable: true, title: "Contrail", statusBarStyle: "default" },
 };
 

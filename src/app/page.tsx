@@ -64,7 +64,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Engines — 2x2 grid */}
+      {/* Engines, 2x2 grid */}
       <section className="border-b-2 border-[#1a1a1a] dark:border-[#3a3a3a]">
         <div className="mx-auto max-w-4xl px-5 py-16">
           <p className="mb-2 text-[10px] font-medium uppercase tracking-[0.2em] text-[#aaa]" style={{ fontFamily: "'Space Mono', monospace" }}>
@@ -229,10 +229,10 @@ export default function LandingPage() {
             <Link href="/status" className="transition hover:text-[#1a1a1a]">
               Status
             </Link>
-            <Link href="#" className="transition hover:text-[#1a1a1a]">
+            <Link href="/privacy" className="transition hover:text-[#1a1a1a]">
               Privacy
             </Link>
-            <Link href="#" className="transition hover:text-[#1a1a1a]">
+            <Link href="/privacy" className="transition hover:text-[#1a1a1a]">
               Terms
             </Link>
             <a href={process.env.NEXT_PUBLIC_DISCORD_INVITE ?? "#"} target="_blank" rel="noopener noreferrer" className="transition hover:text-[#1a1a1a]">

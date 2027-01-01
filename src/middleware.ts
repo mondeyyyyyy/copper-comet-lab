@@ -5,9 +5,14 @@ export default withAuth(
   function middleware(req) {
     const { pathname } = req.nextUrl;
 
-    const publicPages = ["/", "/login", "/register", "/redeem", "/expired", "/status", "/reset"];
+    const publicPages = ["/", "/login", "/register", "/redeem", "/expired", "/status", "/reset", "/privacy", "/terms"];
     if (publicPages.includes(pathname)) {
-      return NextResponse.next();
+      const res = NextResponse.next();
+      res.headers.set("X-Frame-Options", "DENY");
+      res.headers.set("X-Content-Type-Options", "nosniff");
+      res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+      res.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+      return res;
     }
 
     const token = req.nextauth.token;
@@ -32,7 +37,12 @@ export default withAuth(
       return NextResponse.redirect(new URL("/dashboard", req.url));
     }
 
-    return NextResponse.next();
+    const res = NextResponse.next();
+    res.headers.set("X-Frame-Options", "DENY");
+    res.headers.set("X-Content-Type-Options", "nosniff");
+    res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    return res;
   },
   {
     callbacks: {
@@ -45,6 +55,8 @@ export default withAuth(
           pathname === "/redeem" ||
           pathname === "/expired" ||
           pathname === "/reset" ||
+          pathname === "/privacy" ||
+          pathname === "/terms" ||
           pathname.startsWith("/status") ||
           pathname.startsWith("/api/auth") ||
           pathname.startsWith("/api/status") ||

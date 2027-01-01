@@ -123,7 +123,7 @@ export default function AdminUsersPage() {
               className="grid grid-cols-[1fr_80px_80px_100px_100px_120px] gap-2 border-b border-border p-3 items-center last:border-0"
             >
               <div>
-                <div className="font-mono text-xs font-bold">{user.name ?? "—"}</div>
+                <div className="font-mono text-xs font-bold">{user.name ?? "-"}</div>
                 <div className="font-mono text-[10px] text-muted-foreground">{user.email}</div>
               </div>
               <span className={`inline-block border-2 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-center ${TIER_STYLE[user.tier] ?? "border-border text-muted-foreground"}`}>

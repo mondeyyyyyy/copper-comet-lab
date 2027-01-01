@@ -56,7 +56,7 @@ export default function ReferralsPage() {
         </div>
         <div className="border-2 border-border p-4">
           <p className="font-mono text-xs uppercase text-muted-foreground">earned</p>
-          <p className="mt-1 font-mono text-2xl font-bold">{data.totalEarned > 0 ? `£${data.totalEarned}` : "—"}</p>
+          <p className="mt-1 font-mono text-2xl font-bold">{data.totalEarned > 0 ? `£${data.totalEarned}` : "-"}</p>
         </div>
       </div>
 

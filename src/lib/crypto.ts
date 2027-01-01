@@ -15,7 +15,7 @@ function getMasterKey(): Buffer {
 export function deriveKey(userId: string): Buffer {
   const master = getMasterKey();
   return Buffer.from(
-    hkdfSync("sha256", master, userId, "delta-credential-encryption", 32)
+    hkdfSync("sha256", master, userId, "contrail-credential-encryption", 32)
   );
 }
 
