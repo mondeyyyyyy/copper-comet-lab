@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { rateLimitByUser } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
   const session = await requireAuth();
+  const { ok: rl } = rateLimitByUser(session.id, "fingerprint", 5, 60000);
+  if (!rl) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   const body = await req.json();
   const fp = body.fingerprint as string | undefined;
   if (!fp || typeof fp !== "string" || fp.length > 128) {

@@ -6,7 +6,6 @@ import { AnnouncementBanner } from "@/components/announcement-banner";
 import { CatchUpButton } from "@/components/catch-up-button";
 import { UsageMeter } from "@/components/usage-meter";
 import { EmergencyStop } from "@/components/emergency-stop";
-import { OnboardingWizard } from "@/components/onboarding-wizard";
 
 export default async function DashboardPage() {
   const session = await getSession();
@@ -50,7 +49,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {!session.user.onboardingComplete && <OnboardingWizard />}
+      {/* OnboardingWizard shown on /dashboard/onboarding */}
       <AnnouncementBanner />
 
       <div className="flex items-center justify-between">

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession, requireActiveTier } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { rateLimitByUser } from "@/lib/rate-limit";
 
 export async function GET(req: Request) {
   const session = await getSession();
@@ -33,6 +34,19 @@ export async function POST(req: Request) {
     user = await requireActiveTier();
   } catch {
     return NextResponse.json({ error: "Subscription required" }, { status: 403 });
+  }
+
+  const { ok } = rateLimitByUser(user.id, "job-create", 10, 60000);
+  if (!ok) {
+    return NextResponse.json({ error: "Too many jobs, slow down" }, { status: 429 });
+  }
+
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const todayJobs = await db.job.count({ where: { userId: user.id, createdAt: { gte: todayStart } } });
+  const dailyLimit = user.tier === "PLUS" || user.tier === "EXAM_PASS" ? 3 : 0;
+  if (user.tier !== "ADMIN" && todayJobs >= dailyLimit) {
+    return NextResponse.json({ error: "Daily job limit reached" }, { status: 429 });
   }
 
   const body = await req.json();

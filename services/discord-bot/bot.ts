@@ -3443,15 +3443,67 @@ client.on("interactionCreate", async (interaction) => {
       // Join Queue buttons
       else if (id === "jq_new_login") await handleNewLogin(interaction);
       else if (id === "jq_bookmarklet") await interaction.reply({ content: "📂 Bookmarklet login — paste your session cookie from the browser extension.", ephemeral: true });
-      else if (id === "jq_more") await interaction.reply({ content: "More queue options coming soon.", ephemeral: true });
+      else if (id === "jq_more") {
+        const embed = new EmbedBuilder().setTitle("QUEUE OPTIONS").setColor(BRAND.color)
+          .setDescription("extra queue tools");
+        const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+          new ButtonBuilder().setCustomId("jq_bulk_run").setLabel("BULK RUN ALL").setStyle(ButtonStyle.Success),
+          new ButtonBuilder().setCustomId("jq_clear_queue").setLabel("CLEAR QUEUE").setStyle(ButtonStyle.Danger),
+          new ButtonBuilder().setCustomId("jq_priority").setLabel("PRIORITY ORDER").setStyle(ButtonStyle.Secondary),
+        );
+        await interaction.reply({ embeds: [embed], components: [row], ephemeral: true });
+      }
+      else if (id === "jq_bulk_run") {
+        if (!user) return interaction.reply({ content: "link your account first", ephemeral: true });
+        const accounts = await prisma.connectedAccount.findMany({ where: { userId: user.id } });
+        if (accounts.length === 0) return interaction.reply({ content: "no accounts connected", ephemeral: true });
+        let queued = 0;
+        for (const acc of accounts) {
+          await prisma.job.create({ data: { userId: user.id, connectedAccountId: acc.id, platform: acc.platform, status: "QUEUED" } });
+          queued++;
+        }
+        await interaction.reply({ content: `queued **${queued}** jobs across all accounts`, ephemeral: true });
+      }
+      else if (id === "jq_clear_queue") {
+        if (!user) return interaction.reply({ content: "link your account first", ephemeral: true });
+        const { count } = await prisma.job.deleteMany({ where: { userId: user.id, status: "QUEUED" } });
+        await interaction.reply({ content: count > 0 ? `cleared **${count}** queued jobs` : "nothing in queue", ephemeral: true });
+      }
+      else if (id === "jq_priority") {
+        await interaction.reply({ content: "jobs run in the order you queue them. drag to reorder on the website.", ephemeral: true });
+      }
       // Hub buttons
       else if (id === "hub_view_slots") await handleHubViewSlots(interaction);
       else if (id === "hub_accounts") await handleHubAccounts(interaction);
       else if (id === "hub_schedules") await handleHubSchedules(interaction);
-      else if (id === "hub_groups") await interaction.reply({ content: "📁 Groups — coming soon!", ephemeral: true });
+      else if (id === "hub_groups") {
+        if (!user) return interaction.reply({ content: "link your account first", ephemeral: true });
+        const accounts = await prisma.connectedAccount.findMany({ where: { userId: user.id }, select: { id: true, platform: true, nickname: true } });
+        const byPlatform = new Map<string, typeof accounts>();
+        for (const a of accounts) {
+          const list = byPlatform.get(a.platform) ?? [];
+          list.push(a);
+          byPlatform.set(a.platform, list);
+        }
+        const fields = Array.from(byPlatform.entries()).map(([platform, accs]) => {
+          const p = PLATFORMS[platform];
+          return `${p?.emoji ?? "📦"} **${p?.name ?? platform}** — ${accs.map(a => a.nickname ?? a.id.slice(0, 6)).join(", ")}`;
+        });
+        const embed = new EmbedBuilder().setTitle("ACCOUNTS BY PLATFORM").setColor(BRAND.color)
+          .setDescription(fields.length > 0 ? fields.join("\n") : "no accounts yet");
+        await interaction.reply({ embeds: [embed], ephemeral: true });
+      }
       else if (id === "hub_settings") await handleQueueSettings(interaction);
       else if (id === "hub_history") await handleQueueHistory(interaction);
-      else if (id === "hub_more") await interaction.reply({ content: "More hub options coming soon.", ephemeral: true });
+      else if (id === "hub_more") {
+        const embed = new EmbedBuilder().setTitle("MORE").setColor(BRAND.color).setDescription("extra tools");
+        const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+          new ButtonBuilder().setCustomId("more_ticket").setLabel("OPEN TICKET").setStyle(ButtonStyle.Secondary),
+          new ButtonBuilder().setCustomId("revise_countdown").setLabel("EXAM COUNTDOWN").setStyle(ButtonStyle.Secondary),
+          new ButtonBuilder().setCustomId("dm_menu_status").setLabel("MY STATUS").setStyle(ButtonStyle.Secondary),
+        );
+        await interaction.reply({ embeds: [embed], components: [row], ephemeral: true });
+      }
       // Account action buttons
       else if (id.startsWith("acc_edit_settings_")) await handleAccountSettingsEdit(interaction, id.replace("acc_edit_settings_", ""));
       else if (id.startsWith("acc_edit_nickname_")) {
@@ -3470,7 +3522,32 @@ client.on("interactionCreate", async (interaction) => {
       }
       else if (id.startsWith("acc_reset_settings_")) await handleResetSettings(interaction, id.replace("acc_reset_settings_", ""));
       else if (id.startsWith("acc_back_")) await handleHubAccounts(interaction);
-      else if (id.startsWith("acc_more_")) await interaction.reply({ content: "More account options coming soon.", ephemeral: true });
+      else if (id.startsWith("acc_more_")) {
+        const accId = id.replace("acc_more_", "");
+        const embed = new EmbedBuilder().setTitle("ACCOUNT OPTIONS").setColor(BRAND.color).setDescription("extra account tools");
+        const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+          new ButtonBuilder().setCustomId(`acc_health_${accId}`).setLabel("HEALTH CHECK").setStyle(ButtonStyle.Secondary),
+          new ButtonBuilder().setCustomId(`acc_run_${accId}`).setLabel("RUN NOW").setStyle(ButtonStyle.Success),
+          new ButtonBuilder().setCustomId(`acc_back_${accId}`).setLabel("← BACK").setStyle(ButtonStyle.Secondary),
+        );
+        await interaction.reply({ embeds: [embed], components: [row], ephemeral: true });
+      }
+      else if (id.startsWith("acc_health_")) {
+        const accId = id.replace("acc_health_", "");
+        if (!user) return interaction.reply({ content: "link your account first", ephemeral: true });
+        const res = await fetch(`${process.env.API_URL ?? "http://localhost:3000"}/api/accounts/${accId}/health`, { headers: { "x-user-id": user.id } });
+        const data = await res.json();
+        await interaction.reply({ content: data.healthy ? "✅ account is healthy" : `❌ issue: ${data.error ?? "unknown"}`, ephemeral: true });
+      }
+      else if (id.startsWith("acc_run_")) {
+        const accId = id.replace("acc_run_", "");
+        if (!user) return interaction.reply({ content: "link your account first", ephemeral: true });
+        const acc = await prisma.connectedAccount.findFirst({ where: { id: accId, userId: user.id } });
+        if (!acc) return interaction.reply({ content: "account not found", ephemeral: true });
+        await prisma.job.create({ data: { userId: user.id, connectedAccountId: acc.id, platform: acc.platform, status: "QUEUED" } });
+        const p = PLATFORMS[acc.platform];
+        await interaction.reply({ content: `queued ${p?.emoji ?? "📦"} **${p?.name ?? acc.platform}**`, ephemeral: true });
+      }
       // Schedule action buttons
       else if (id.startsWith("sched_toggle_")) {
         const schedId = id.replace("sched_toggle_", "");
