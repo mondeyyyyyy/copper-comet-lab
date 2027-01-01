@@ -21,7 +21,7 @@
 - No free tier — trial (7 days Pro) or paid, complete lockout on expiry
 - All API routes validate session + tier before processing
 - Platform keys: `maths`, `reader`, `science`, `learning`, `bedrock`, `mathswatch`, `tassomai`, `century`, `educake`, `carousel`, `languagenut`, `drfrost`, `sentencebuilders`, `activehub`, `kayscience`, `uplearn`, `smartrevise`
-- Brand: "Delta", domain: contrail.uk
+- Brand: "Delta", domain: getdelta.uk
 - All API routes rate-limited (express-rate-limit or next-rate-limit): auth routes 5/min, code redemption 3/min, solver 10/min, general API 60/min
 - Mobile-first responsive design — all dashboard pages must work on 375px viewport
 - GDPR/UK data protection: privacy policy page, data export endpoint, cookie consent, clear retention policy

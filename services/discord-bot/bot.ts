@@ -27,7 +27,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
 const prisma = new PrismaClient({ adapter });
 
-const BRAND = { color: 0x1a1a1a as const, name: "CONTRAIL", icon: "https://contrail.uk/icon.png" };
+const BRAND = { color: 0x1a1a1a as const, name: "CONTRAIL", icon: "https://getdelta.uk/icon.png" };
 const PREFIX = process.env.BOT_PREFIX ?? "?";
 const ADMIN_IDS = (process.env.ADMIN_DISCORD_IDS ?? "").split(",").map((s) => s.trim());
 const BRIDGE_URL = process.env.SENAI_BRIDGE_URL ?? "http://localhost:3001";
@@ -881,7 +881,7 @@ async function handleSetup(i: ChatInputCommandInteraction) {
   });
 
   // Send the main panel embed
-  const bannerUrl = process.env.BANNER_IMAGE_URL ?? "https://contrail.uk/banner.png";
+  const bannerUrl = process.env.BANNER_IMAGE_URL ?? "https://getdelta.uk/banner.png";
   const queueEmbed = new EmbedBuilder()
     .setImage(bannerUrl)
     .setColor(BRAND.color);
@@ -3094,7 +3094,7 @@ client.on("guildMemberAdd", async (member) => {
       );
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder().setCustomId("dm_menu_link").setLabel("Link Account").setStyle(ButtonStyle.Primary),
-      new ButtonBuilder().setURL(process.env.NEXT_PUBLIC_APP_URL ?? "https://contrail.uk/register").setLabel("Sign Up").setStyle(ButtonStyle.Link),
+      new ButtonBuilder().setURL(process.env.NEXT_PUBLIC_APP_URL ?? "https://getdelta.uk/register").setLabel("Sign Up").setStyle(ButtonStyle.Link),
     );
     await member.send({ embeds: [embed], components: [row] });
   } catch { /* DMs off */ }

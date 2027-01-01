@@ -1,7 +1,7 @@
 import { MetadataRoute } from "next";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const base = "https://contrail.uk";
+  const base = "https://getdelta.uk";
 
   return [
     { url: base, lastModified: new Date(), changeFrequency: "weekly", priority: 1 },

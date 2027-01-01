@@ -7,7 +7,7 @@
 | Item | Cost | Notes |
 |------|------|-------|
 | Hetzner CX22 VPS | ~£7/mo | Already owned (Nuremberg). Hosts web app, DB, Discord bots |
-| Domain (contrail.uk) | £0.42/mo | ~£5/year on Porkbun |
+| Domain (getdelta.uk) | £0.42/mo | ~£5/year on Porkbun |
 | SenAI account slots | One-time | Already purchased: 23 account slots, 46 schedule slots |
 | Residential proxies | Existing | Already owned |
 | **Fixed total** | **~£7.50/mo** | |

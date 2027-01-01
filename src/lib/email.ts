@@ -9,7 +9,7 @@ interface EmailPayload {
 
 async function sendEmail(payload: EmailPayload): Promise<boolean> {
   const apiKey = process.env.EMAIL_API_KEY;
-  const from = process.env.EMAIL_FROM ?? "contrail <noreply@contrail.uk>";
+  const from = process.env.EMAIL_FROM ?? "contrail <noreply@getdelta.uk>";
 
   if (!apiKey) {
     console.log("[email] no EMAIL_API_KEY set, logging instead:", payload.subject, "→", payload.to);

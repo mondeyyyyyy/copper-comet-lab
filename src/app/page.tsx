@@ -10,7 +10,7 @@ export const metadata: Metadata = {
     title: "Contrail",
     description: "Done before you wake up.",
     type: "website",
-    url: "https://contrail.uk",
+    url: "https://getdelta.uk",
   },
 };
 

@@ -28,7 +28,7 @@ Contrail is a homework automation platform for UK secondary school students (yea
 
 ### Two Frontends
 
-1. **Website** (contrail.uk) - Next.js dashboard, payment, settings, classroom, papers
+1. **Website** (getdelta.uk) - Next.js dashboard, payment, settings, classroom, papers
 2. **Discord** - Main Contrail bot (interactive menus, job management, due dates) + Rio (Haiku-powered support bot)
 
 ### Key Features
@@ -82,7 +82,7 @@ Two AI provider options. Both work, different trade-offs.
 | Item | Cost | Notes |
 |------|------|-------|
 | Hetzner CX22 | ~£4/month | 2 vCPU, 4GB RAM, 40GB SSD |
-| Domain (contrail.uk) | ~£8/year (~£0.67/month) | .uk domain |
+| Domain (getdelta.uk) | ~£8/year (~£0.67/month) | .uk domain |
 | Claude Haiku (Rio) | ~£5-15/month | Support bot, ~100 convos/day max |
 | Claude Sonnet (Classroom + Solver) | ~£20-50/month | Generation, scales with users |
 | DetectorProof API | ~£10-30/month | Depends on volume |
@@ -94,7 +94,7 @@ Two AI provider options. Both work, different trade-offs.
 | Item | Cost | Notes |
 |------|------|-------|
 | Hetzner CX22 | ~£4/month | 2 vCPU, 4GB RAM, 40GB SSD |
-| Domain (contrail.uk) | ~£8/year (~£0.67/month) | .uk domain |
+| Domain (getdelta.uk) | ~£8/year (~£0.67/month) | .uk domain |
 | DeepSeek Flash (Rio) | ~£0.50-1/month | $0.15/M input, $0.60/M output (off-peak) |
 | DeepSeek Flash (Classroom + Solver) | ~£2-6/month | ~20x cheaper than Sonnet per token |
 | DetectorProof API | ~£10-30/month | Depends on volume |
@@ -245,8 +245,8 @@ Everything runs on the Hetzner box. Your PC is only needed for:
 ### DNS Setup
 
 ```
-contrail.uk → A record → [Hetzner IP]
-www.contrail.uk → CNAME → contrail.uk
+getdelta.uk → A record → [Hetzner IP]
+www.getdelta.uk → CNAME → getdelta.uk
 ```
 
 ### SSL
@@ -302,7 +302,7 @@ The `deploy/setup.sh` script handles: Node 20, PostgreSQL 16, Nginx config, SSL 
 - [x] Privacy policy, terms, legal pages
 
 ### Phase 2: Infrastructure (Jan - Feb 2027)
-- [ ] Buy contrail.uk domain
+- [ ] Buy getdelta.uk domain
 - [ ] Reset Hetzner CX22, run deploy script
 - [ ] Configure .env with real credentials
 - [ ] Run paper scrapers on server
