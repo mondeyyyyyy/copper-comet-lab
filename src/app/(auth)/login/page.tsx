@@ -92,6 +92,19 @@ export default function LoginPage() {
           </button>
         </form>
 
+        <div className="relative flex items-center py-2">
+          <div className="flex-grow border-t border-border" />
+          <span className="mx-3 font-mono text-xs text-muted-foreground">or</span>
+          <div className="flex-grow border-t border-border" />
+        </div>
+
+        <button
+          onClick={() => signIn("discord", { callbackUrl: "/dashboard" })}
+          className="w-full border-2 border-border px-4 py-2.5 font-mono text-sm font-bold uppercase tracking-wide text-foreground transition-colors hover:border-foreground hover:bg-foreground hover:text-background"
+        >
+          sign in with discord
+        </button>
+
         <div className="space-y-2 text-center font-mono text-xs text-muted-foreground">
           <p>
             <Link href="/reset" className="text-foreground underline underline-offset-4">

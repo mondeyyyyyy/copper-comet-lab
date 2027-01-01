@@ -1,5 +1,6 @@
 import { NextAuthOptions, getServerSession } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
+import DiscordProvider from "next-auth/providers/discord";
 import { compare } from "bcryptjs";
 import { db } from "./db";
 
@@ -38,6 +39,13 @@ export const authOptions: NextAuthOptions = {
     signIn: "/login",
   },
   providers: [
+    ...(process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET
+      ? [DiscordProvider({
+          clientId: process.env.DISCORD_CLIENT_ID,
+          clientSecret: process.env.DISCORD_CLIENT_SECRET,
+          authorization: { params: { scope: "identify email" } },
+        })]
+      : []),
     CredentialsProvider({
       name: "credentials",
       credentials: {
@@ -64,10 +72,39 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   callbacks: {
+    async signIn({ user, account }) {
+      if (account?.provider === "discord" && user.email) {
+        const existing = await db.user.findUnique({ where: { email: user.email.toLowerCase() } });
+        if (!existing) {
+          const { randomBytes } = await import("crypto");
+          const referralCode = randomBytes(4).toString("hex").toUpperCase();
+          const trialEnds = new Date();
+          trialEnds.setDate(trialEnds.getDate() + 7);
+          await db.user.create({
+            data: {
+              email: user.email.toLowerCase(),
+              passwordHash: "",
+              name: user.name ?? null,
+              discordId: account.providerAccountId,
+              tier: "PLUS",
+              tierExpiresAt: trialEnds,
+              trialUsed: true,
+              referralCode,
+            },
+          });
+        } else if (!existing.discordId) {
+          await db.user.update({
+            where: { id: existing.id },
+            data: { discordId: account.providerAccountId },
+          });
+        }
+      }
+      return true;
+    },
     async jwt({ token, user }) {
       if (user) {
         const dbUser = await db.user.findUnique({
-          where: { id: user.id },
+          where: user.email ? { email: user.email.toLowerCase() } : { id: user.id },
         });
         if (dbUser) {
           token.userId = dbUser.id;

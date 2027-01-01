@@ -232,9 +232,9 @@ export default function LandingPage() {
             <Link href="#" className="transition hover:text-[#1a1a1a]">
               Terms
             </Link>
-            <Link href="#" className="transition hover:text-[#1a1a1a]">
+            <a href={process.env.NEXT_PUBLIC_DISCORD_INVITE ?? "#"} target="_blank" rel="noopener noreferrer" className="transition hover:text-[#1a1a1a]">
               Discord
-            </Link>
+            </a>
           </div>
         </div>
       </footer>

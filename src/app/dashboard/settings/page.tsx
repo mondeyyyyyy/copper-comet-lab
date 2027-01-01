@@ -37,10 +37,10 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-8">
-      <h1 className="font-mono text-2xl font-bold uppercase tracking-wide">Settings</h1>
+      <h1 className="font-mono text-2xl font-bold uppercase tracking-tight">settings</h1>
 
       <section className="border-2 border-foreground p-6">
-        <h2 className="mb-4 font-mono text-sm font-bold uppercase tracking-widest">Account</h2>
+        <h2 className="mb-4 font-mono text-sm font-bold uppercase tracking-widest">account</h2>
         <div className="space-y-4">
           <div className="flex items-center justify-between border-b border-foreground/20 pb-3">
             <div>
@@ -99,24 +99,78 @@ export default function SettingsPage() {
         </div>
       </section>
 
+      <section className="border-2 border-foreground p-6">
+        <h2 className="mb-4 font-mono text-sm font-bold uppercase tracking-widest">notifications</h2>
+        <p className="mb-4 font-mono text-xs text-muted-foreground">how do you want to hear about stuff</p>
+        <div className="space-y-4">
+          <ToggleRow label="Discord DMs" description="rio will dm you when jobs finish or fail" checked={true} onChange={() => {}} disabled={saving} />
+          <ToggleRow label="Email" description="get an email when payments are confirmed" checked={false} onChange={() => {}} disabled={saving} />
+          <ToggleRow label="Dashboard only" description="just check the dashboard yourself" checked={false} onChange={() => {}} disabled={saving} />
+        </div>
+      </section>
+
+      <section className="border-2 border-yellow-600/50 dark:border-yellow-500/50 p-6">
+        <h2 className="mb-2 font-mono text-sm font-bold uppercase tracking-widest">emergency stop</h2>
+        <p className="mb-4 font-mono text-xs text-muted-foreground">kills all running jobs and pauses every schedule. use if something goes wrong.</p>
+        <button
+          onClick={async () => {
+            if (!confirm("this will cancel all running jobs and pause all your schedules. you sure?")) return;
+            const res = await fetch("/api/user/emergency-stop", { method: "POST" });
+            const data = await res.json();
+            alert(data.message ?? "done");
+          }}
+          className="border-2 border-yellow-600 dark:border-yellow-500 px-5 py-2.5 font-mono text-xs font-bold uppercase text-yellow-600 dark:text-yellow-500 transition-colors hover:bg-yellow-600 hover:text-background dark:hover:bg-yellow-500 dark:hover:text-background"
+        >
+          stop everything
+        </button>
+      </section>
+
       <section className="border-2 border-destructive/50 p-6">
         <h2 className="mb-4 font-mono text-sm font-bold uppercase tracking-widest text-destructive">
-          Danger Zone
+          danger zone
         </h2>
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="font-mono text-sm font-bold uppercase">Wipe Activity</p>
-            <p className="font-mono text-xs text-muted-foreground">Delete all activity logs and answer memory</p>
+        <div className="space-y-4">
+          <div className="flex items-center justify-between border-b border-foreground/20 pb-3">
+            <div>
+              <p className="font-mono text-sm font-bold uppercase">wipe activity</p>
+              <p className="font-mono text-xs text-muted-foreground">deletes all your logs and saved answers. gone forever.</p>
+            </div>
+            <button
+              onClick={async () => {
+                if (!confirm("this nukes all your activity logs and answers. no going back.")) return;
+                await fetch("/api/activity", { method: "DELETE" });
+              }}
+              className="border-2 border-destructive px-4 py-2 font-mono text-xs font-bold uppercase text-destructive transition-colors hover:bg-destructive hover:text-background"
+            >
+              wipe
+            </button>
           </div>
-          <button
-            onClick={async () => {
-              if (!confirm("This will permanently delete all your activity logs and saved answers. Continue?")) return;
-              await fetch("/api/activity", { method: "DELETE" });
-            }}
-            className="border-2 border-destructive px-4 py-2 font-mono text-xs font-bold uppercase text-destructive transition-colors hover:bg-destructive hover:text-background"
-          >
-            Wipe Data
-          </button>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-mono text-sm font-bold uppercase">delete account</p>
+              <p className="font-mono text-xs text-muted-foreground">removes everything. accounts, jobs, schedules, all of it.</p>
+            </div>
+            <button
+              onClick={async () => {
+                const pw = prompt("type your password to confirm deletion:");
+                if (!pw) return;
+                const res = await fetch("/api/user/delete", {
+                  method: "DELETE",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ password: pw }),
+                });
+                if (res.ok) {
+                  window.location.href = "/login";
+                } else {
+                  const data = await res.json();
+                  alert(data.error ?? "something went wrong");
+                }
+              }}
+              className="border-2 border-destructive px-4 py-2 font-mono text-xs font-bold uppercase text-destructive transition-colors hover:bg-destructive hover:text-background"
+            >
+              delete
+            </button>
+          </div>
         </div>
       </section>
     </div>

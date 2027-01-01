@@ -3,6 +3,7 @@ import { hash } from "bcryptjs";
 import { randomBytes } from "crypto";
 import { db } from "@/lib/db";
 import { rateLimitByIp } from "@/lib/rate-limit";
+import { sanitize } from "@/lib/sanitize";
 
 export async function POST(req: Request) {
   try {
@@ -58,7 +59,7 @@ export async function POST(req: Request) {
       data: {
         email: normalizedEmail,
         passwordHash,
-        name: name || null,
+        name: name ? sanitize(name).slice(0, 100) : null,
         tier: "PLUS",
         tierExpiresAt: trialEnds,
         trialUsed: true,

@@ -21,15 +21,20 @@ const navItems = [
   { href: "/dashboard", label: "OVERVIEW" },
   { href: "/dashboard/accounts", label: "ACCOUNTS" },
   { href: "/dashboard/jobs", label: "JOBS" },
+  { href: "/dashboard/history", label: "HISTORY" },
   { href: "/dashboard/schedules", label: "SCHEDULES" },
   { href: "/dashboard/solver", label: "SOLVER" },
   { href: "/dashboard/papers", label: "PAPERS" },
+  { href: "/dashboard/revision", label: "REVISION" },
   { href: "/dashboard/calendar", label: "CALENDAR" },
-  { href: "/dashboard/report", label: "REPORT" },
   { href: "/dashboard/classroom", label: "CLASSROOM" },
+  { href: "/dashboard/referrals", label: "REFERRALS" },
+  { href: "/dashboard/progress", label: "PROGRESS" },
   { href: "/dashboard/activity", label: "ACTIVITY" },
   { href: "/dashboard/payments", label: "PAYMENTS" },
+  { href: "/dashboard/changelog", label: "CHANGELOG" },
   { href: "/dashboard/settings", label: "SETTINGS" },
+  { href: "/dashboard/help", label: "HELP" },
 ];
 
 export function DashboardNav({ user, isAdmin }: DashboardNavProps) {
@@ -54,6 +59,15 @@ export function DashboardNav({ user, isAdmin }: DashboardNavProps) {
             </span>
 
             <ThemeToggle />
+
+            <a
+              href={process.env.NEXT_PUBLIC_DISCORD_INVITE ?? "#"}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-mono text-xs uppercase tracking-wide text-muted-foreground transition-colors hover:text-foreground"
+            >
+              Discord
+            </a>
 
             <Link
               href="/redeem"
