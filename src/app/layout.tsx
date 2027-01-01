@@ -8,11 +8,18 @@ const grotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-sans" });
 const mono = Space_Mono({ weight: ["400", "700"], subsets: ["latin"], variable: "--font-mono" });
 
 export const metadata: Metadata = {
-  title: "Contrail",
+  title: { default: "Contrail", template: "%s | Contrail" },
   description: "Done before you wake up.",
   manifest: "/manifest.json",
   themeColor: "#1a1a1a",
   icons: { icon: "/favicon.svg" },
+  openGraph: {
+    title: "Contrail",
+    description: "Done before you wake up.",
+    type: "website",
+    siteName: "Contrail",
+  },
+  twitter: { card: "summary", title: "Contrail", description: "Done before you wake up." },
   appleWebApp: { capable: true, title: "Contrail", statusBarStyle: "default" },
 };
 

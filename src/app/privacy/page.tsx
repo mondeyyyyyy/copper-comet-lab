@@ -1,3 +1,7 @@
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Privacy Policy" };
+
 export default function PrivacyPage() {
   return (
     <main className="min-h-screen bg-[#f0ede6] px-6 py-16 font-[family-name:var(--font-space-grotesk)] dark:bg-[#0f0f0f] dark:text-[#f0ede6]">

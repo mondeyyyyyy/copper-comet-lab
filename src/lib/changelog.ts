@@ -11,13 +11,13 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2027-02-10",
     title: "Discord Menus & Dark Mode",
     items: [
-      "interactive button menus in discord DMs — no commands needed",
+      "interactive button menus in discord DMs, no commands needed",
       "quick run from DMs with account picker dropdown",
       "automated morning reports, job notifications, due date warnings",
       "dark mode across website and discord",
       "ctrl+K search for quick page navigation",
       "mobile hamburger menu with grouped sections",
-      "past paper vault expanded — 5000+ papers across all boards",
+      "past paper vault expanded, 5000+ papers across all boards",
     ],
   },
   {
@@ -26,7 +26,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: "Classroom Engine",
     items: [
       "google classroom integration with auto-typing",
-      "style matching — pulls writing samples per subject",
+      "style matching, pulls writing samples per subject",
       "attachment scanning and template filling",
       "platform handoff for matching assignments",
       "adjustable SPaG settings per user",
