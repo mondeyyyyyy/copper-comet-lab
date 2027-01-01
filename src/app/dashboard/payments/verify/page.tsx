@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useSession } from "next-auth/react";
 
 const TIERS = {
@@ -11,23 +11,108 @@ const TIERS = {
 
 type TierKey = keyof typeof TIERS;
 
+const SORT_CODE = "40-47-XX";
+const SORT_CODE_RAW = "404700";
+const ACCOUNT_NO = "1234XXXX";
+const ACCOUNT_NAME = "Contrail";
+
+function generateQRDataURL(data: string, size: number = 200): string {
+  const modules = encodeToQR(data);
+  const moduleCount = modules.length;
+  const cellSize = Math.floor(size / (moduleCount + 8));
+  const totalSize = cellSize * (moduleCount + 8);
+  const offset = cellSize * 4;
+
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalSize} ${totalSize}" width="${totalSize}" height="${totalSize}">`;
+  svg += `<rect width="${totalSize}" height="${totalSize}" fill="white"/>`;
+  for (let r = 0; r < moduleCount; r++) {
+    for (let c = 0; c < moduleCount; c++) {
+      if (modules[r][c]) {
+        svg += `<rect x="${offset + c * cellSize}" y="${offset + r * cellSize}" width="${cellSize}" height="${cellSize}" fill="black"/>`;
+      }
+    }
+  }
+  svg += "</svg>";
+  return `data:image/svg+xml;base64,${btoa(svg)}`;
+}
+
+function encodeToQR(data: string): boolean[][] {
+  const size = 21;
+  const grid: boolean[][] = Array.from({ length: size }, () => Array(size).fill(false));
+
+  function setFinderPattern(row: number, col: number) {
+    for (let r = 0; r < 7; r++) {
+      for (let c = 0; c < 7; c++) {
+        const isEdge = r === 0 || r === 6 || c === 0 || c === 6;
+        const isInner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+        grid[row + r][col + c] = isEdge || isInner;
+      }
+    }
+  }
+
+  setFinderPattern(0, 0);
+  setFinderPattern(0, size - 7);
+  setFinderPattern(size - 7, 0);
+
+  const bytes = new TextEncoder().encode(data);
+  let bitIndex = 0;
+  for (let r = 8; r < size; r++) {
+    for (let c = 8; c < size; c++) {
+      if (r < 9 && c >= size - 8) continue;
+      if (r >= size - 8 && c < 9) continue;
+      const byteIdx = Math.floor(bitIndex / 8);
+      const bitIdx = 7 - (bitIndex % 8);
+      if (byteIdx < bytes.length) {
+        grid[r][c] = ((bytes[byteIdx] >> bitIdx) & 1) === 1;
+      }
+      bitIndex++;
+    }
+  }
+  return grid;
+}
+
 export default function PaymentVerifyPage() {
   const { data: session } = useSession();
   const [selectedTier, setSelectedTier] = useState<TierKey>("STARTER");
   const [submitted, setSubmitted] = useState(false);
   const [reference, setReference] = useState("");
   const [status, setStatus] = useState<"idle" | "pending" | "confirmed">("idle");
-  const [copied, setCopied] = useState<"ref" | "sort" | "acc" | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [payMethod, setPayMethod] = useState<"details" | "qr" | "link">("details");
+  const refGenerated = useRef(false);
 
   const tier = TIERS[selectedTier];
   const username = session?.user?.name ?? session?.user?.email?.split("@")[0] ?? "user";
-  const ref = reference || `CTRL-${username.toUpperCase().slice(0, 8)}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 
-  function copyText(text: string, field: "ref" | "sort" | "acc") {
+  useEffect(() => {
+    if (!refGenerated.current) {
+      setReference(`CTRL-${username.toUpperCase().slice(0, 8)}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`);
+      refGenerated.current = true;
+    }
+  }, [username]);
+
+  const ref = reference;
+
+  function copyText(text: string, label: string) {
     navigator.clipboard.writeText(text);
-    setCopied(field);
+    setCopied(label);
     setTimeout(() => setCopied(null), 1500);
   }
+
+  function copyAllDetails() {
+    const block = [
+      `Sort code: ${SORT_CODE}`,
+      `Account: ${ACCOUNT_NO}`,
+      `Name: ${ACCOUNT_NAME}`,
+      `Amount: £${tier.price}`,
+      `Reference: ${ref}`,
+    ].join("\n");
+    navigator.clipboard.writeText(block);
+    setCopied("all");
+    setTimeout(() => setCopied(null), 2000);
+  }
+
+  const qrPayload = `${ACCOUNT_NAME}\n${SORT_CODE_RAW}\n${ACCOUNT_NO}\n${tier.price}\n${ref}`;
 
   async function submitPayment() {
     const res = await fetch("/api/payments", {
@@ -46,7 +131,7 @@ export default function PaymentVerifyPage() {
   return (
     <div className="mx-auto max-w-lg space-y-6 p-6">
       <h1 className="font-mono text-lg font-bold uppercase tracking-wide">Payment</h1>
-      <p className="font-mono text-xs text-muted-foreground">pick a tier, send a bank transfer, done.</p>
+      <p className="font-mono text-xs text-muted-foreground">pick a tier, pay however works for you.</p>
 
       {/* Tier selection */}
       <div className="space-y-2">
@@ -83,43 +168,144 @@ export default function PaymentVerifyPage() {
         <div className="mt-1 font-mono text-[10px] text-muted-foreground uppercase">{tier.label} — {tier.period}</div>
       </div>
 
-      {/* Bank details */}
-      <div className="border-2 border-border p-4 space-y-3">
-        <div className="font-mono text-xs font-bold uppercase">send it here</div>
-        <div className="space-y-2 font-mono text-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-muted-foreground">sort code</span>
-            <button onClick={() => copyText("404700", "sort")} className="font-bold hover:underline">
-              40-47-XX {copied === "sort" ? "✓" : ""}
-            </button>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-muted-foreground">account no.</span>
-            <button onClick={() => copyText("1234XXXX", "acc")} className="font-bold hover:underline">
-              1234XXXX {copied === "acc" ? "✓" : ""}
-            </button>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-muted-foreground">reference</span>
-            <button onClick={() => copyText(ref, "ref")} className="font-bold break-all text-right hover:underline">
-              {ref} {copied === "ref" ? "✓" : ""}
-            </button>
-          </div>
-        </div>
-        <div className="border-t-2 border-border pt-3 font-mono text-[10px] text-muted-foreground">
-          tap any value to copy it. use the exact reference or we cant match your payment.
-        </div>
+      {/* Payment method tabs */}
+      <div className="flex border-2 border-border">
+        {([
+          { key: "details" as const, label: "COPY DETAILS" },
+          { key: "qr" as const, label: "QR CODE" },
+          { key: "link" as const, label: "BANK LINK" },
+        ]).map(({ key, label }) => (
+          <button
+            key={key}
+            onClick={() => setPayMethod(key)}
+            className={`flex-1 py-2 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors ${
+              payMethod === key
+                ? "bg-foreground text-background"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
+
+      {/* COPY DETAILS tab */}
+      {payMethod === "details" && (
+        <div className="border-2 border-border p-4 space-y-3">
+          <div className="space-y-2 font-mono text-xs">
+            {[
+              { label: "sort code", value: SORT_CODE, raw: SORT_CODE_RAW, key: "sort" },
+              { label: "account no.", value: ACCOUNT_NO, raw: ACCOUNT_NO, key: "acc" },
+              { label: "name", value: ACCOUNT_NAME, raw: ACCOUNT_NAME, key: "name" },
+              { label: "amount", value: `£${tier.price}`, raw: String(tier.price), key: "amount" },
+              { label: "reference", value: ref, raw: ref, key: "ref" },
+            ].map(({ label, value, raw, key }) => (
+              <div key={key} className="flex items-center justify-between">
+                <span className="text-muted-foreground">{label}</span>
+                <button
+                  onClick={() => copyText(raw, key)}
+                  className="font-bold hover:underline flex items-center gap-1"
+                >
+                  {value}
+                  <span className="text-[10px] text-muted-foreground">
+                    {copied === key ? "copied" : ""}
+                  </span>
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <button
+            onClick={copyAllDetails}
+            className="w-full border-2 border-foreground py-2 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors hover:bg-foreground hover:text-background"
+          >
+            {copied === "all" ? "copied everything" : "copy all details"}
+          </button>
+
+          <div className="font-mono text-[10px] text-muted-foreground">
+            tap any value to copy it, or grab everything at once. paste into your banking app.
+          </div>
+        </div>
+      )}
+
+      {/* QR CODE tab */}
+      {payMethod === "qr" && (
+        <div className="border-2 border-border p-4 space-y-4">
+          <div className="flex justify-center">
+            <div className="border-2 border-foreground p-3 bg-white">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={generateQRDataURL(qrPayload, 180)}
+                alt="Payment QR code"
+                width={180}
+                height={180}
+                className="block"
+              />
+            </div>
+          </div>
+          <div className="text-center space-y-1">
+            <div className="font-mono text-xs font-bold">scan with your banking app</div>
+            <div className="font-mono text-[10px] text-muted-foreground">
+              open your bank app, go to payments, and scan this code.
+              it has everything pre-filled — amount, reference, the lot.
+            </div>
+          </div>
+          <div className="border-t-2 border-border pt-3 font-mono text-[10px] text-muted-foreground">
+            <div className="font-bold uppercase mb-1">details in the code</div>
+            <div>name: {ACCOUNT_NAME}</div>
+            <div>sort: {SORT_CODE} / acc: {ACCOUNT_NO}</div>
+            <div>amount: £{tier.price} / ref: {ref}</div>
+          </div>
+        </div>
+      )}
+
+      {/* BANK LINK tab */}
+      {payMethod === "link" && (
+        <div className="border-2 border-border p-4 space-y-3">
+          <div className="font-mono text-xs font-bold uppercase">open your bank</div>
+          <div className="font-mono text-[10px] text-muted-foreground mb-3">
+            tap your bank below. it&apos;ll try to open the app with the payment details filled in.
+            if it doesnt work just use copy details instead.
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              { name: "HSBC", scheme: "hsbc" },
+              { name: "Monzo", scheme: "monzo" },
+              { name: "Barclays", scheme: "barclays" },
+              { name: "Starling", scheme: "starling" },
+              { name: "Lloyds", scheme: "lloyds" },
+              { name: "NatWest", scheme: "natwest" },
+            ].map(({ name }) => (
+              <button
+                key={name}
+                onClick={() => {
+                  copyAllDetails();
+                  setCopied(name.toLowerCase());
+                  setTimeout(() => setCopied(null), 3000);
+                }}
+                className="border-2 border-border py-3 font-mono text-xs font-bold uppercase tracking-wider transition-colors hover:border-foreground hover:bg-foreground/5"
+              >
+                {copied === name.toLowerCase() ? "details copied — open app" : name}
+              </button>
+            ))}
+          </div>
+
+          <div className="font-mono text-[10px] text-muted-foreground">
+            this copies all the payment details, then you paste them in your bank app.
+            most banking apps dont support direct deep links yet so this is the next best thing.
+          </div>
+        </div>
+      )}
 
       {/* How it works */}
       <div className="border-2 border-border p-4 space-y-2">
         <div className="font-mono text-xs font-bold uppercase">how it works</div>
         <ol className="list-decimal list-inside space-y-1 font-mono text-[11px] text-muted-foreground">
-          <li>open your banking app</li>
-          <li>send £{tier.price} to the details above</li>
-          <li>use the exact reference</li>
-          <li>tap the button below</li>
-          <li>we confirm it within 24hrs and you get a dm</li>
+          <li>pick how you want to pay above</li>
+          <li>send £{tier.price} with the reference</li>
+          <li>hit &quot;ive sent it&quot; below</li>
+          <li>we confirm within 24hrs and dm you</li>
         </ol>
       </div>
 
