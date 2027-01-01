@@ -2772,18 +2772,44 @@ const DM_COMMANDS: Record<string, string> = {
   support: "open a support thread",
 };
 
+async function sendDMMainMenu(target: Message | { reply: (opts: unknown) => Promise<unknown> }, user: { tier: string; credits: number; holidayMode: boolean } | null) {
+  const embed = new EmbedBuilder()
+    .setTitle("CONTRAIL")
+    .setColor(BRAND.color)
+    .setDescription(
+      user
+        ? `${tierEmoji(user.tier)} **${user.tier}**${user.holidayMode ? " · holiday mode on" : ""}\n\ntap a button below`
+        : "link your account to get started"
+    );
+
+  const row1 = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId("dm_menu_status").setLabel("My Status").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId("dm_menu_jobs").setLabel("Jobs").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("dm_menu_run").setLabel("Quick Run").setStyle(ButtonStyle.Success),
+  );
+  const row2 = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId("dm_menu_pay").setLabel("Pay / Upgrade").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("dm_menu_settings").setLabel("Settings").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("dm_menu_support").setLabel("Support").setStyle(ButtonStyle.Secondary),
+  );
+
+  const components: ActionRowBuilder<ButtonBuilder>[] = [row1, row2];
+  if (!user) {
+    const linkRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder().setCustomId("dm_menu_link").setLabel("Link Account").setStyle(ButtonStyle.Primary),
+    );
+    components.unshift(linkRow);
+  }
+
+  await target.reply({ embeds: [embed], components });
+}
+
 async function handleDMMessage(message: Message) {
   const content = message.content.toLowerCase().trim();
   const user = await getUserByDiscord(message.author.id);
 
-  if (content === `${PREFIX}help` || content === "help" || content === "hi" || content === "hey") {
-    const lines = Object.entries(DM_COMMANDS).map(([cmd, desc]) => `\`${PREFIX}${cmd}\` — ${desc}`);
-    const embed = new EmbedBuilder()
-      .setTitle("DM COMMANDS")
-      .setColor(BRAND.color)
-      .setDescription(lines.join("\n"))
-      .setFooter({ text: "you can also use slash commands here" });
-    await message.reply({ embeds: [embed] });
+  if (content === "hi" || content === "hey" || content === "hello" || content === "menu" || content === `${PREFIX}help` || content === "help") {
+    await sendDMMainMenu(message, user);
     return;
   }
 
@@ -2909,24 +2935,136 @@ async function handleDMMessage(message: Message) {
 // ── Welcome message for new members ──
 
 client.on("guildMemberAdd", async (member) => {
+  // Channel welcome
   const welcomeChannel = member.guild.channels.cache.find(
     (c) => "name" in c && ((c as { name: string }).name === "general" || (c as { name: string }).name === "welcome")
   );
-  if (!welcomeChannel || !welcomeChannel.isTextBased()) return;
+  if (welcomeChannel && welcomeChannel.isTextBased()) {
+    const embed = new EmbedBuilder()
+      .setTitle("WELCOME")
+      .setColor(BRAND.color)
+      .setDescription(`**${member.user.username}** just joined. member #${member.guild.memberCount}`)
+      .setThumbnail(member.user.displayAvatarURL())
+      .setFooter({ text: "done before you wake up." });
+    await (welcomeChannel as { send: (opts: unknown) => Promise<void> }).send({ embeds: [embed] });
+  }
 
-  const embed = new EmbedBuilder()
-    .setTitle("WELCOME")
-    .setColor(BRAND.color)
-    .setDescription(`**${member.user.username}** just joined. member #${member.guild.memberCount}`)
-    .setThumbnail(member.user.displayAvatarURL())
-    .addFields(
-      { name: "Get started", value: "use `/link` to connect your account" },
-      { name: "Need help?", value: "type `?help` or dm rio" },
-    )
-    .setFooter({ text: "done before you wake up." });
-
-  await (welcomeChannel as { send: (opts: unknown) => Promise<void> }).send({ embeds: [embed] });
+  // DM onboarding
+  try {
+    const embed = new EmbedBuilder()
+      .setTitle("CONTRAIL")
+      .setColor(BRAND.color)
+      .setDescription("welcome in. tap below to get set up — takes about 30 seconds.")
+      .addFields(
+        { name: "what is this", value: "contrail does your homework. platform automation, ai solver, past papers, the lot." },
+        { name: "how to start", value: "link your account below and you can run everything from here or the website" },
+      );
+    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder().setCustomId("dm_menu_link").setLabel("Link Account").setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setURL(process.env.NEXT_PUBLIC_APP_URL ?? "https://contrail.uk/register").setLabel("Sign Up").setStyle(ButtonStyle.Link),
+    );
+    await member.send({ embeds: [embed], components: [row] });
+  } catch { /* DMs off */ }
 });
+
+// ══════════════════════════════════════════════════════════
+// AUTOMATED NOTIFICATIONS (called from cron/API)
+// ══════════════════════════════════════════════════════════
+
+export async function sendMorningReport(discordId: string, report: {
+  dueToday: { platform: string; task: string; dueAt: string }[];
+  scheduledJobs: number;
+  completedYesterday: number;
+  holidayMode: boolean;
+}) {
+  try {
+    const user = await client.users.fetch(discordId);
+    const embed = new EmbedBuilder()
+      .setTitle("MORNING")
+      .setColor(BRAND.color)
+      .setDescription(
+        (report.holidayMode ? "**holiday mode is on** — nothing will run today\n\n" : "") +
+        (report.dueToday.length > 0
+          ? "**due today:**\n" + report.dueToday.map((d) => {
+              const p = PLATFORMS[d.platform];
+              return `${p?.emoji ?? "📦"} ${p?.name ?? d.platform} — ${d.task} · due ${d.dueAt}`;
+            }).join("\n")
+          : "nothing due today") +
+        "\n\n" +
+        `${report.scheduledJobs} scheduled job${report.scheduledJobs !== 1 ? "s" : ""} today · ${report.completedYesterday} done yesterday`
+      )
+      .setFooter({ text: "done before you wake up." });
+
+    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder().setCustomId("dm_menu_jobs").setLabel("View Jobs").setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId("dm_menu_run").setLabel("Quick Run").setStyle(ButtonStyle.Success),
+    );
+    await user.send({ embeds: [embed], components: [row] });
+  } catch { /* DMs off */ }
+}
+
+export async function sendJobNotification(discordId: string, job: {
+  platform: string;
+  task: string;
+  status: "COMPLETED" | "FAILED";
+  error?: string;
+}) {
+  try {
+    const user = await client.users.fetch(discordId);
+    const p = PLATFORMS[job.platform];
+    const embed = new EmbedBuilder()
+      .setColor(job.status === "COMPLETED" ? 0x22c55e : 0xef4444)
+      .setDescription(
+        `${job.status === "COMPLETED" ? "✅" : "❌"} ${p?.emoji ?? "📦"} **${p?.name ?? job.platform}** — ${job.task}\n` +
+        (job.status === "COMPLETED" ? "done" : `failed${job.error ? `: ${job.error}` : ""}`)
+      );
+
+    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder().setCustomId("dm_menu_jobs").setLabel("View Jobs").setStyle(ButtonStyle.Secondary),
+    );
+    await user.send({ embeds: [embed], components: [row] });
+  } catch { /* DMs off */ }
+}
+
+export async function sendDueDateWarning(discordId: string, warning: {
+  platform: string;
+  task: string;
+  dueIn: string;
+}) {
+  try {
+    const user = await client.users.fetch(discordId);
+    const p = PLATFORMS[warning.platform];
+    const embed = new EmbedBuilder()
+      .setColor(0xf59e0b)
+      .setTitle("DUE SOON")
+      .setDescription(`${p?.emoji ?? "📦"} **${p?.name ?? warning.platform}** — ${warning.task}\ndue in **${warning.dueIn}**`);
+
+    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder().setCustomId("dm_menu_run").setLabel("Run Now").setStyle(ButtonStyle.Success),
+      new ButtonBuilder().setCustomId("dm_menu_jobs").setLabel("View Jobs").setStyle(ButtonStyle.Secondary),
+    );
+    await user.send({ embeds: [embed], components: [row] });
+  } catch { /* DMs off */ }
+}
+
+export async function sendPaymentConfirmed(discordId: string, tier: string) {
+  try {
+    const user = await client.users.fetch(discordId);
+    const embed = new EmbedBuilder()
+      .setTitle("PAYMENT CONFIRMED")
+      .setColor(0x22c55e)
+      .setDescription(`you're now on **${tier}**. everything is unlocked.`);
+    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder().setCustomId("dm_menu_status").setLabel("View Status").setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId("dm_menu_run").setLabel("Quick Run").setStyle(ButtonStyle.Success),
+    );
+    await user.send({ embeds: [embed], components: [row] });
+
+    for (const guild of client.guilds.cache.values()) {
+      await assignTierRole(discordId, tier, guild);
+    }
+  } catch { /* DMs off */ }
+}
 
 // ── Auto-role update when tier changes (called from API webhook) ──
 
@@ -2992,6 +3130,135 @@ client.on("interactionCreate", async (interaction) => {
           }
         }
       }
+      // DM interactive menu buttons
+      else if (id === "dm_menu_status") {
+        if (!user) return interaction.reply({ content: "link your account first — tap Link Account", ephemeral: true });
+        const jobCount = await prisma.job.count({ where: { userId: user.id } });
+        const completed = await prisma.job.count({ where: { userId: user.id, status: "COMPLETED" } });
+        const hoursSaved = await prisma.job.aggregate({ where: { userId: user.id, status: "COMPLETED" }, _sum: { hoursSaved: true } });
+        const schedCount = await prisma.schedule.count({ where: { userId: user.id } });
+        const embed = new EmbedBuilder()
+          .setTitle("YOUR STATUS")
+          .setColor(BRAND.color)
+          .addFields(
+            { name: "Tier", value: `${tierEmoji(user.tier)} ${user.tier}`, inline: true },
+            { name: "Credits", value: `${user.credits}`, inline: true },
+            { name: "Jobs", value: `${completed}/${jobCount}`, inline: true },
+            { name: "Schedules", value: `${schedCount}`, inline: true },
+            { name: "Hours Saved", value: `${(hoursSaved._sum.hoursSaved ?? 0).toFixed(1)}h`, inline: true },
+            { name: "Holiday", value: user.holidayMode ? "on" : "off", inline: true },
+          );
+        if (user.tierExpiresAt) embed.addFields({ name: "Expires", value: `<t:${Math.floor(user.tierExpiresAt.getTime() / 1000)}:R>`, inline: true });
+
+        const backRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
+          new ButtonBuilder().setCustomId("dm_menu_back").setLabel("← Back").setStyle(ButtonStyle.Secondary),
+          new ButtonBuilder().setCustomId("btn_toggle_holiday").setLabel(`Holiday ${user.holidayMode ? "Off" : "On"}`).setStyle(ButtonStyle.Secondary),
+          new ButtonBuilder().setCustomId("btn_toggle_exam").setLabel(`Exam Mode ${user.examMode ? "Off" : "On"}`).setStyle(ButtonStyle.Secondary),
+        );
+        await interaction.reply({ embeds: [embed], components: [backRow] });
+      }
+      else if (id === "dm_menu_jobs") {
+        if (!user) return interaction.reply({ content: "link your account first", ephemeral: true });
+        const recent = await prisma.job.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 5 });
+        const embed = new EmbedBuilder()
+          .setTitle("RECENT JOBS")
+          .setColor(BRAND.color)
+          .setDescription(recent.length ? recent.map((j) => {
+            const p = PLATFORMS[j.platform];
+            const status = j.status === "COMPLETED" ? "✅" : j.status === "RUNNING" ? "⏳" : j.status === "FAILED" ? "❌" : j.status === "QUEUED" ? "🔄" : "⏸";
+            return `${status} ${p?.emoji ?? "📦"} **${p?.name ?? j.platform}** — ${j.task} · <t:${Math.floor(j.createdAt.getTime() / 1000)}:R>`;
+          }).join("\n") : "no jobs yet");
+
+        const jobRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
+          new ButtonBuilder().setCustomId("dm_menu_back").setLabel("← Back").setStyle(ButtonStyle.Secondary),
+          new ButtonBuilder().setCustomId("dm_menu_run").setLabel("Quick Run").setStyle(ButtonStyle.Success),
+        );
+        await interaction.reply({ embeds: [embed], components: [jobRow] });
+      }
+      else if (id === "dm_menu_run") {
+        if (!user) return interaction.reply({ content: "link your account first", ephemeral: true });
+        const accounts = await prisma.connectedAccount.findMany({ where: { userId: user.id } });
+        if (accounts.length === 0) return interaction.reply({ content: "no accounts linked. add one on the website or use `/link` first.", ephemeral: true });
+
+        const options = accounts.slice(0, 25).map((a) => {
+          const p = PLATFORMS[a.platform];
+          return new StringSelectMenuOptionBuilder()
+            .setLabel(a.nickname ?? p?.name ?? a.platform)
+            .setValue(a.id)
+            .setDescription(p?.name ?? a.platform)
+            .setEmoji(p?.emoji ?? "📦");
+        });
+        const selectRow = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+          new StringSelectMenuBuilder().setCustomId("dm_quickrun_select").setPlaceholder("pick an account to run").addOptions(options),
+        );
+        const backRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
+          new ButtonBuilder().setCustomId("dm_menu_back").setLabel("← Back").setStyle(ButtonStyle.Secondary),
+        );
+        await interaction.reply({ content: "pick which account to run:", components: [selectRow, backRow] });
+      }
+      else if (id === "dm_menu_settings") {
+        if (!user) return interaction.reply({ content: "link your account first", ephemeral: true });
+        const embed = new EmbedBuilder()
+          .setTitle("SETTINGS")
+          .setColor(BRAND.color)
+          .setDescription("tap to toggle");
+        const row1 = new ActionRowBuilder<ButtonBuilder>().addComponents(
+          new ButtonBuilder().setCustomId("btn_toggle_holiday").setLabel(`Holiday ${user.holidayMode ? "Off" : "On"}`).setStyle(user.holidayMode ? ButtonStyle.Success : ButtonStyle.Secondary),
+          new ButtonBuilder().setCustomId("btn_toggle_exam").setLabel(`Exam ${user.examMode ? "Off" : "On"}`).setStyle(user.examMode ? ButtonStyle.Success : ButtonStyle.Secondary),
+          new ButtonBuilder().setCustomId("btn_toggle_classroom").setLabel(`Classroom ${user.classroomEnabled ? "Off" : "On"}`).setStyle(user.classroomEnabled ? ButtonStyle.Success : ButtonStyle.Secondary),
+        );
+        const row2 = new ActionRowBuilder<ButtonBuilder>().addComponents(
+          new ButtonBuilder().setCustomId("btn_toggle_all_schedules").setLabel("Toggle All Schedules").setStyle(ButtonStyle.Secondary),
+          new ButtonBuilder().setCustomId("dm_menu_back").setLabel("← Back").setStyle(ButtonStyle.Secondary),
+        );
+        await interaction.reply({ embeds: [embed], components: [row1, row2] });
+      }
+      else if (id === "dm_menu_support") {
+        const embed = new EmbedBuilder()
+          .setTitle("SUPPORT")
+          .setColor(BRAND.color)
+          .setDescription("open a ticket in the server or ask rio in the main chat. for account issues type your question here and an admin will see it.");
+        const backRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
+          new ButtonBuilder().setCustomId("dm_menu_back").setLabel("← Back").setStyle(ButtonStyle.Secondary),
+          new ButtonBuilder().setURL(process.env.NEXT_PUBLIC_DISCORD_INVITE ?? "https://discord.gg/contrail").setLabel("Go to Server").setStyle(ButtonStyle.Link),
+        );
+        await interaction.reply({ embeds: [embed], components: [backRow] });
+      }
+      else if (id === "dm_menu_link") {
+        await interaction.reply({ content: "type `?link your@email.com yourpassword` to connect your account\n(delete the message after so your password isnt sitting there)" });
+      }
+      else if (id === "dm_menu_back") {
+        await sendDMMainMenu(interaction, user);
+      }
+      else if (id === "dm_menu_pay") {
+        const ref = user
+          ? `CTRL-${(user.name ?? user.email.split("@")[0]).toUpperCase().slice(0, 8)}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`
+          : `CTRL-${interaction.user.username.toUpperCase().slice(0, 8)}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+        const embed = new EmbedBuilder()
+          .setTitle("PAYMENT")
+          .setColor(BRAND.color)
+          .addFields(
+            { name: "STARTER — £5/month", value: "classroom engine, solver (10/day), past papers" },
+            { name: "PLUS — £10/month", value: "everything + platform automation (3/day), unlimited solver" },
+            { name: "EXAM PASS — £15 one-off", value: "plus features for 2 months (apr-jun)" },
+          );
+        const detailsEmbed = new EmbedBuilder()
+          .setTitle("BANK DETAILS")
+          .setColor(BRAND.color)
+          .addFields(
+            { name: "Sort Code", value: `\`${SORT_CODE}\``, inline: true },
+            { name: "Account No.", value: `\`${ACCOUNT_NO}\``, inline: true },
+            { name: "Name", value: `\`${ACCOUNT_HOLDER}\``, inline: true },
+            { name: "Reference", value: `\`${ref}\``, inline: false },
+          )
+          .setFooter({ text: "use the EXACT reference" });
+        const payRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
+          new ButtonBuilder().setCustomId(`dm_pay_copy_${ref}`).setLabel("Copy Details").setStyle(ButtonStyle.Primary),
+          new ButtonBuilder().setCustomId("dm_pay_sent").setLabel("I've Sent It").setStyle(ButtonStyle.Success),
+          new ButtonBuilder().setCustomId("dm_menu_back").setLabel("← Back").setStyle(ButtonStyle.Secondary),
+        );
+        await interaction.reply({ embeds: [embed, detailsEmbed], components: [payRow] });
+      }
       else if (id === "btn_runall" || id === "queue_run_all") await handleRunAll(interaction);
       else if (id === "btn_toggle_holiday" && user) {
         await prisma.user.update({ where: { id: user.id }, data: { holidayMode: !user.holidayMode } });
@@ -3032,8 +3299,147 @@ client.on("interactionCreate", async (interaction) => {
       // Main panel buttons
       else if (id === "panel_join_queue") await handleJoinQueue(interaction);
       else if (id === "panel_my_hub") await handleMyHub(interaction);
-      else if (id === "panel_revise") await interaction.reply({ content: "📚 Revise — coming soon!", ephemeral: true });
-      else if (id === "panel_more") await interaction.reply({ content: "More options coming soon.", ephemeral: true });
+      else if (id === "panel_revise") {
+        const embed = new EmbedBuilder()
+          .setTitle("REVISE")
+          .setColor(BRAND.color)
+          .setDescription("pick what you want to do");
+        const row1 = new ActionRowBuilder<ButtonBuilder>().addComponents(
+          new ButtonBuilder().setCustomId("revise_flashcards").setLabel("Flashcards").setStyle(ButtonStyle.Primary).setEmoji("🃏"),
+          new ButtonBuilder().setCustomId("revise_papers").setLabel("Past Papers").setStyle(ButtonStyle.Secondary).setEmoji("📄"),
+          new ButtonBuilder().setCustomId("revise_solver").setLabel("Solver").setStyle(ButtonStyle.Secondary).setEmoji("🧠"),
+        );
+        const row2 = new ActionRowBuilder<ButtonBuilder>().addComponents(
+          new ButtonBuilder().setCustomId("revise_grades").setLabel("My Grades").setStyle(ButtonStyle.Secondary).setEmoji("📊"),
+          new ButtonBuilder().setCustomId("revise_suggest").setLabel("Suggest Topic").setStyle(ButtonStyle.Secondary).setEmoji("🎲"),
+          new ButtonBuilder().setCustomId("revise_countdown").setLabel("Exam Countdown").setStyle(ButtonStyle.Secondary).setEmoji("⏰"),
+        );
+        await interaction.reply({ embeds: [embed], components: [row1, row2], ephemeral: true });
+      }
+      else if (id === "panel_more") {
+        const embed = new EmbedBuilder()
+          .setTitle("MORE")
+          .setColor(BRAND.color)
+          .setDescription("extra tools");
+        const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+          new ButtonBuilder().setCustomId("more_ticket").setLabel("Open Ticket").setStyle(ButtonStyle.Secondary).setEmoji("🎫"),
+          new ButtonBuilder().setCustomId("more_poll").setLabel("Create Poll").setStyle(ButtonStyle.Secondary).setEmoji("📊"),
+          new ButtonBuilder().setCustomId("more_catchup").setLabel("Catch Up").setStyle(ButtonStyle.Success).setEmoji("🔥"),
+          new ButtonBuilder().setCustomId("more_emergency").setLabel("Emergency Stop").setStyle(ButtonStyle.Danger).setEmoji("🛑"),
+        );
+        await interaction.reply({ embeds: [embed], components: [row], ephemeral: true });
+      }
+      else if (id === "revise_flashcards") {
+        const modal = new ModalBuilder().setCustomId("flashcard_modal").setTitle("Generate Flashcards");
+        modal.addComponents(
+          new ActionRowBuilder<TextInputBuilder>().addComponents(
+            new TextInputBuilder().setCustomId("fc_subject").setLabel("Subject").setStyle(TextInputStyle.Short).setPlaceholder("maths").setRequired(true),
+          ),
+          new ActionRowBuilder<TextInputBuilder>().addComponents(
+            new TextInputBuilder().setCustomId("fc_topic").setLabel("Topic").setStyle(TextInputStyle.Short).setPlaceholder("quadratics").setRequired(true),
+          ),
+        );
+        await interaction.showModal(modal);
+      }
+      else if (id === "revise_papers") {
+        const modal = new ModalBuilder().setCustomId("papers_modal").setTitle("Search Past Papers");
+        modal.addComponents(
+          new ActionRowBuilder<TextInputBuilder>().addComponents(
+            new TextInputBuilder().setCustomId("pp_subject").setLabel("Subject").setStyle(TextInputStyle.Short).setPlaceholder("biology").setRequired(true),
+          ),
+          new ActionRowBuilder<TextInputBuilder>().addComponents(
+            new TextInputBuilder().setCustomId("pp_topic").setLabel("Topic (optional)").setStyle(TextInputStyle.Short).setRequired(false),
+          ),
+        );
+        await interaction.showModal(modal);
+      }
+      else if (id === "revise_solver") {
+        await interaction.reply({ content: "use `/solver` and attach a photo of the question. or upload one here and ill solve it.", ephemeral: true });
+      }
+      else if (id === "revise_grades") {
+        if (!user) return interaction.reply({ content: "link your account first", ephemeral: true });
+        const res = await fetch(`${process.env.API_URL ?? "http://localhost:3000"}/api/grades/predict`, { headers: { "x-user-id": user.id } });
+        const data = await res.json();
+        const preds = data.predictions ?? [];
+        if (preds.length === 0) return interaction.reply({ content: "no data yet — do some past papers first", ephemeral: true });
+        const embed = new EmbedBuilder()
+          .setTitle("PREDICTED GRADES")
+          .setColor(BRAND.color)
+          .setDescription(preds.map((p: { subject: string; predictedGrade: string; averagePercent: number; trend: string }) =>
+            `**${p.subject}** — ${p.predictedGrade} (${p.averagePercent}%, ${p.trend})`
+          ).join("\n"));
+        await interaction.reply({ embeds: [embed], ephemeral: true });
+      }
+      else if (id === "revise_suggest") {
+        const subjects = ["maths", "english", "biology", "chemistry", "physics", "history", "geography", "computer science", "french", "spanish"];
+        const topics: Record<string, string[]> = {
+          maths: ["quadratics", "trigonometry", "probability", "vectors", "surds", "simultaneous equations", "circle theorems"],
+          english: ["an inspector calls", "macbeth", "romeo and juliet", "power and conflict poetry", "language paper 1"],
+          biology: ["cells", "photosynthesis", "respiration", "inheritance", "ecosystems", "nervous system"],
+          chemistry: ["atomic structure", "bonding", "rates of reaction", "electrolysis", "organic chemistry"],
+          physics: ["forces", "electricity", "waves", "energy", "radioactivity", "magnetism"],
+          history: ["weimar germany", "cold war", "norman england", "elizabethan england"],
+          geography: ["tectonic hazards", "weather hazards", "ecosystems", "urban issues", "resource management"],
+          "computer science": ["binary", "algorithms", "networks", "databases", "programming concepts"],
+          french: ["family", "school", "holidays", "environment", "future plans"],
+          spanish: ["family", "school", "holidays", "environment", "future plans"],
+        };
+        const subj = subjects[Math.floor(Math.random() * subjects.length)];
+        const topicList = topics[subj] ?? ["general"];
+        const topic = topicList[Math.floor(Math.random() * topicList.length)];
+        await interaction.reply({ content: `try revising **${subj}** — **${topic}**`, ephemeral: true });
+      }
+      else if (id === "revise_countdown") {
+        const now = new Date();
+        const examStart = new Date(now.getFullYear(), 4, 12);
+        if (now > examStart) examStart.setFullYear(examStart.getFullYear() + 1);
+        const days = Math.ceil((examStart.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+        const embed = new EmbedBuilder()
+          .setTitle("EXAM COUNTDOWN")
+          .setColor(BRAND.color)
+          .setDescription(`**${days} days** until GCSE exams start\n<t:${Math.floor(examStart.getTime() / 1000)}:D>`);
+        await interaction.reply({ embeds: [embed], ephemeral: true });
+      }
+      else if (id === "more_ticket") {
+        if (!interaction.guild) return interaction.reply({ content: "use this in a server", ephemeral: true });
+        const existing = interaction.guild.channels.cache.find(
+          (c) => "name" in c && (c as { name: string }).name === `ticket-${interaction.user.username.toLowerCase()}`
+        );
+        if (existing) return interaction.reply({ content: `you already have one: <#${existing.id}>`, ephemeral: true });
+        const supportCat = interaction.guild.channels.cache.find(
+          (c) => c.type === ChannelType.GuildCategory && "name" in c && (c as { name: string }).name.toLowerCase().includes("support")
+        );
+        const ch = await interaction.guild.channels.create({
+          name: `ticket-${interaction.user.username.toLowerCase()}`,
+          type: ChannelType.GuildText,
+          parent: supportCat?.id,
+          permissionOverwrites: [
+            { id: interaction.guild.id, deny: [PermissionFlagsBits.ViewChannel] },
+            { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] },
+          ],
+        });
+        const embed = new EmbedBuilder().setTitle("SUPPORT TICKET").setColor(BRAND.color)
+          .setDescription(`opened by <@${interaction.user.id}>${user ? `\n${tierEmoji(user.tier)} **${user.tier}**` : ""}`)
+          .setFooter({ text: "use ?close to close" });
+        await ch.send({ embeds: [embed] });
+        await interaction.reply({ content: `ticket opened: <#${ch.id}>`, ephemeral: true });
+      }
+      else if (id === "more_catchup") {
+        if (!user) return interaction.reply({ content: "link your account first", ephemeral: true });
+        const res = await fetch(`${process.env.API_URL ?? "http://localhost:3000"}/api/catchup`, {
+          method: "POST", headers: { "Content-Type": "application/json", "x-user-id": user.id },
+        });
+        const data = await res.json();
+        await interaction.reply({ content: data.queued > 0 ? `queued **${data.queued}** overdue assignments` : "nothing overdue", ephemeral: true });
+      }
+      else if (id === "more_emergency") {
+        if (!user) return interaction.reply({ content: "link your account first", ephemeral: true });
+        const { count } = await prisma.job.updateMany({
+          where: { userId: user.id, status: { in: ["QUEUED", "RUNNING"] } },
+          data: { status: "CANCELLED" },
+        });
+        await interaction.reply({ content: count > 0 ? `🛑 stopped **${count}** job${count !== 1 ? "s" : ""}` : "no active jobs", ephemeral: true });
+      }
       // Join Queue buttons
       else if (id === "jq_new_login") await handleNewLogin(interaction);
       else if (id === "jq_bookmarklet") await interaction.reply({ content: "📂 Bookmarklet login — paste your session cookie from the browser extension.", ephemeral: true });
@@ -3095,6 +3501,23 @@ client.on("interactionCreate", async (interaction) => {
       else if (id === "hub_select_account") await handleHubAccountSelect(interaction);
       // Join Queue account selectors
       else if (id === "jq_recent" || id === "jq_select_account") await handleQueueAccountSelect(interaction);
+      else if (id === "dm_quickrun_select") {
+        const accId = interaction.values[0];
+        const user = await getUserByDiscord(interaction.user.id);
+        if (!user) return interaction.reply({ content: "link your account first", ephemeral: true });
+        const account = await prisma.connectedAccount.findFirst({ where: { id: accId, userId: user.id } });
+        if (!account) return interaction.reply({ content: "account not found", ephemeral: true });
+
+        const job = await prisma.job.create({
+          data: { userId: user.id, accountId: account.id, platform: account.platform, task: "all", status: "QUEUED", priority: 0, rush: false },
+        });
+        await prisma.activityLog.create({
+          data: { userId: user.id, action: "JOB_CREATED", details: { jobId: job.id, platform: account.platform, source: "dm-quickrun" } },
+        });
+
+        const p = PLATFORMS[account.platform];
+        await interaction.reply(`⏳ queued ${p?.emoji ?? "📦"} **${p?.name ?? account.platform}** — job \`${job.id.slice(-8)}\``);
+      }
       // Settings dropdowns
       else if (id === "settings_dropdown" || id === "settings_mistakes_dropdown" || id === "settings_mistake_type_dropdown" || id === "settings_bookwork_dropdown") await handleSettingsDropdown(interaction);
     }
@@ -3103,6 +3526,39 @@ client.on("interactionCreate", async (interaction) => {
     else if (interaction.isModalSubmit()) {
       if (interaction.customId.startsWith("login_modal_")) await handleLoginModal(interaction);
       else if (interaction.customId.startsWith("custom_time_modal_")) await handleCustomTimeModal(interaction, interaction.customId.replace("custom_time_modal_", ""));
+      else if (interaction.customId === "flashcard_modal") {
+        await interaction.deferReply({ ephemeral: true });
+        const subject = interaction.fields.getTextInputValue("fc_subject");
+        const topic = interaction.fields.getTextInputValue("fc_topic");
+        const res = await fetch(`${process.env.API_URL ?? "http://localhost:3000"}/api/flashcards`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ subject, topic, count: 5, level: "GCSE" }),
+        });
+        const data = await res.json();
+        const cards = data.cards ?? [];
+        if (cards.length === 0) return interaction.editReply("couldn't generate any, try again");
+        const embed = new EmbedBuilder().setColor(BRAND.color)
+          .setTitle(`${subject.toUpperCase()} — ${topic}`)
+          .setDescription(cards.map((c: { front: string; back: string }, idx: number) => `**${idx + 1}. ${c.front}**\n${c.back}`).join("\n\n"))
+          .setFooter({ text: `${cards.length} cards` });
+        await interaction.editReply({ embeds: [embed] });
+      }
+      else if (interaction.customId === "papers_modal") {
+        await interaction.deferReply({ ephemeral: true });
+        const subject = interaction.fields.getTextInputValue("pp_subject");
+        const topic = interaction.fields.getTextInputValue("pp_topic") ?? "";
+        const res = await fetch(`${process.env.API_URL ?? "http://localhost:3000"}/api/papers/search?subject=${encodeURIComponent(subject)}&q=${encodeURIComponent(topic)}&limit=5`);
+        const data = await res.json();
+        const papers = data.papers ?? [];
+        if (papers.length === 0) return interaction.editReply(`no papers found for **${subject}**`);
+        const embed = new EmbedBuilder().setColor(BRAND.color)
+          .setTitle(`PAPERS — ${subject.toUpperCase()}`)
+          .setDescription(papers.map((p: { title: string; board: string; year: number; url?: string }, idx: number) =>
+            `**${idx + 1}.** ${p.title} (${p.board}, ${p.year})${p.url ? ` [link](${p.url})` : ""}`
+          ).join("\n"))
+          .setFooter({ text: `${papers.length} results` });
+        await interaction.editReply({ embeds: [embed] });
+      }
       else if (interaction.customId.startsWith("nickname_modal_")) {
         const accId = interaction.customId.replace("nickname_modal_", "");
         const nickname = interaction.fields.getTextInputValue("nickname");
