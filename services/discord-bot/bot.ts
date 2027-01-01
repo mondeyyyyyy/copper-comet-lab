@@ -813,7 +813,7 @@ async function handleAdmin(i: ChatInputCommandInteraction) {
 
     const codes: string[] = [];
     for (let n = 0; n < count; n++) {
-      const code = `DELTA-${tier[0]}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+      const code = `CTRL-${tier[0]}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
       await prisma.accessCode.create({ data: { code, tier: tier as "STARTER" | "PLUS", durationDays: days, createdBy: "admin-discord" } });
       codes.push(code);
     }

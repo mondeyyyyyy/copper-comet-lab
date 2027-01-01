@@ -33,8 +33,8 @@ const DM_WINDOW = 10 * 60 * 1000;
 const cooldowns = new Map<string, number>();
 const COOLDOWN_MS = 1500;
 
-const DELTA_API_BASE = process.env.CONTRAIL_API_URL ?? "http://localhost:3000";
-const DELTA_CRON_SECRET = process.env.CRON_SECRET ?? "";
+const API_BASE = process.env.CONTRAIL_API_URL ?? "http://localhost:3000";
+const CRON_SECRET = process.env.CRON_SECRET ?? "";
 
 const FRUSTRATION_WORDS = ["wtf", "broken", "doesnt work", "not working", "scam", "shit", "trash", "useless", "terrible", "waste", "refund", "still not", "still broken", "again", "ffs"];
 
@@ -59,8 +59,8 @@ interface UserContext {
 
 async function fetchUserContext(discordId: string): Promise<UserContext | null> {
   try {
-    const res = await fetch(`${DELTA_API_BASE}/api/admin/user-context?discordId=${discordId}`, {
-      headers: { Authorization: `Bearer ${DELTA_CRON_SECRET}` },
+    const res = await fetch(`${API_BASE}/api/admin/user-context?discordId=${discordId}`, {
+      headers: { Authorization: `Bearer ${CRON_SECRET}` },
     });
     if (!res.ok) return null;
     return await res.json();
@@ -103,15 +103,15 @@ interface LiveStatus {
 let cachedStatus: LiveStatus | null = null;
 const STATUS_CACHE_TTL = 30_000;
 
-async function fetchDeltaStatus(): Promise<LiveStatus | null> {
+async function fetchPlatformStatus(): Promise<LiveStatus | null> {
   if (cachedStatus && Date.now() - cachedStatus.fetchedAt < STATUS_CACHE_TTL) {
     return cachedStatus;
   }
 
   try {
     const [statusRes, analyticsRes] = await Promise.all([
-      fetch(`${DELTA_API_BASE}/api/status`),
-      fetch(`${DELTA_API_BASE}/api/admin/analytics`, {
+      fetch(`${API_BASE}/api/status`),
+      fetch(`${API_BASE}/api/admin/analytics`, {
         headers: { Cookie: `__admin_bypass=true` },
       }).catch(() => null),
     ]);
@@ -172,7 +172,7 @@ function formatStatusForPrompt(status: LiveStatus): string {
     .join(", ");
 
   return `
-[LIVE DELTA STATUS as of ${new Date(status.fetchedAt).toLocaleTimeString("en-GB")}]
+[LIVE PLATFORM STATUS as of ${new Date(status.fetchedAt).toLocaleTimeString("en-GB")}]
 platforms: ${platformLines || "no data yet"}
 active jobs: ${status.activeJobs}, queued: ${status.queuedJobs}
 capacity: ${status.capacity.jobs}/${status.capacity.maxJobs} daily jobs used (${status.capacity.pct}%)
@@ -212,7 +212,7 @@ what you know about contrail:
 - google classroom integration scans and auto-completes assignments
 - ai solver lets you take a photo and get answers
 - past paper vault has every gcse and a-level paper with marking schemes
-- if login fails it could be: wrong details, school blocking outside logins, 2fa on the account, or timeout on delta's side
+- if login fails it could be: wrong details, school blocking outside logins, 2fa on the account, or timeout on contrail's side
 - for account issues or anything you cant solve, tell them to open a ticket in the support ticket channel
 - you CAN see live platform status, how many jobs are running/queued, capacity usage, and user counts. use this info naturally when relevant, like if someone asks why their job is slow (check if queue is full) or if a platform is down
 - you CANNOT see individual user accounts, audit logs, passwords, or personal data. if they ask for that, tell them to open a ticket or ping a higher up
@@ -326,7 +326,7 @@ async function generateResponse(
   const userCtx = await fetchUserContext(discordId);
   const userContextStr = userCtx ? "\n" + formatUserContext(userCtx) : "";
 
-  const status = await fetchDeltaStatus();
+  const status = await fetchPlatformStatus();
   const statusContext = status ? formatStatusForPrompt(status) : "\n[couldnt fetch status rn]";
 
   try {
