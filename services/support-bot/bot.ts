@@ -257,6 +257,26 @@ in general chat:
 - just chat normally, joke around, be part of the server
 - dont inject yourself into convos that dont involve you`;
 
+const activeConvos = new Map<string, number>();
+const CONVO_TIMEOUT = 120_000;
+
+function markActiveConvo(channelId: string, userId: string) {
+  const key = `${channelId}-${userId}`;
+  activeConvos.set(key, Date.now());
+  setTimeout(() => activeConvos.delete(key), CONVO_TIMEOUT);
+}
+
+function isActiveConvo(channelId: string, userId: string): boolean {
+  const key = `${channelId}-${userId}`;
+  const ts = activeConvos.get(key);
+  if (!ts) return false;
+  if (Date.now() - ts > CONVO_TIMEOUT) {
+    activeConvos.delete(key);
+    return false;
+  }
+  return true;
+}
+
 function shouldRespond(message: Message): boolean {
   if (message.author.bot) return false;
 
@@ -275,6 +295,8 @@ function shouldRespond(message: Message): boolean {
   const content = message.content.toLowerCase();
   const nameMatch = content.includes(BOT_NAME.toLowerCase());
   if (nameMatch) return true;
+
+  if (isActiveConvo(message.channelId, message.author.id)) return true;
 
   if (SUPPORT_CHANNEL_IDS.includes(message.channelId)) {
     return true;
@@ -457,6 +479,8 @@ client.on("messageCreate", async (message: Message) => {
       await (message.channel as TextChannel).send(reply);
     }
   }
+
+  if (!isDM) markActiveConvo(message.channelId, message.author.id);
 });
 
 client.login(SUPPORT_TOKEN);
