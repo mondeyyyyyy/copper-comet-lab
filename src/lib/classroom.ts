@@ -147,11 +147,11 @@ export async function readAttachmentContents(
 }
 
 const SPAG_PROMPTS: Record<number, string> = {
-  1: "Write with frequent spelling mistakes, grammatical errors, missing punctuation, and run-on sentences. This student struggles with written english.",
-  2: "Include some spelling errors, occasional wrong punctuation, and a few awkward sentence structures. This student is below average at writing.",
-  3: "Write with mostly correct grammar but include a couple of minor mistakes — a wrong their/there, a missing comma, maybe one run-on. Normal GCSE level.",
-  4: "Write with good grammar and spelling. Only very minor slips — a missing apostrophe or slightly awkward phrasing. This student is fairly careful.",
-  5: "Write with near-perfect grammar, spelling and punctuation. Clear, well-structured sentences. This student is strong at written english.",
+  1: "Include frequent spelling mistakes (teh, becuase, goverment, seperate), missing or wrong punctuation, run-on sentences, and grammatical errors like wrong tense or subject-verb disagreement. Keep the register appropriate for the task — this is still homework, not a text message. No slang, no chatspeak, no 'lol'. The student tries but struggles with written accuracy.",
+  2: "Include some spelling errors (occured, definately, arguement), occasional missed punctuation, and a few awkward sentence structures. The register stays appropriate for the task. No chatspeak or slang. This student is below average at spelling and grammar but still writes like they are doing schoolwork.",
+  3: "Write with mostly correct grammar but include a couple of minor mistakes — a wrong their/there, a missing comma, one slightly clunky sentence. Normal GCSE level. The tone matches the task type (formal for essays, practical for science write-ups).",
+  4: "Write with good grammar and spelling. Only very minor slips — a missing apostrophe or slightly awkward phrasing in one place. This student is fairly careful and writes appropriately for the task.",
+  5: "Write with near-perfect grammar, spelling and punctuation. Clear, well-structured sentences appropriate to the task type. This student is strong at written english.",
 };
 
 export async function generateDraft(
@@ -191,6 +191,33 @@ export async function generateDraft(
     ? `\n\nAttachment contents:\n${assignment.attachmentContent}`
     : "";
 
+  const allText = [assignment.title, assignment.description, assignment.rubric, assignment.attachmentContent].filter(Boolean).join(" ");
+  const textbook = detectTextbook(allText);
+  const userTextbook = await getUserTextbooks(userId, assignment.courseName);
+  const referencePoints = extractTeacherReferencePoints(assignment.description, assignment.rubric);
+  const previousWork = await fetchPreviousWork(userId, assignment.courseName);
+
+  let textbookPrompt = "";
+  const textbookName = textbook?.name ?? userTextbook;
+  if (textbookName) {
+    textbookPrompt = `The student uses the ${textbook?.name ?? userTextbook} textbook.`;
+    if (textbook?.pages) textbookPrompt += ` Relevant pages: ${textbook.pages}.`;
+    if (textbook?.chapter) textbookPrompt += ` Chapter/topic: ${textbook.chapter}.`;
+    textbookPrompt += ` ONLY use knowledge, terminology, examples, and case studies that would appear in this textbook at this level. Do NOT include information the student would not have been taught from this textbook. Stay within the scope of what a student using this specific textbook would know.`;
+  } else {
+    textbookPrompt = `Only use knowledge appropriate for the student's level. Do not reference advanced concepts, studies, or examples they would not have been taught in class.`;
+  }
+
+  let previousWorkPrompt = "";
+  if (previousWork.length > 0) {
+    previousWorkPrompt = `Here is the student's previous completed work in this subject. Use it as reference for their writing style, level of detail, typical structure, and the kind of examples and terminology they use. Match their established patterns:\n\n${previousWork.join("\n\n")}`;
+  }
+
+  let refPointsPrompt = "";
+  if (referencePoints.length > 0) {
+    refPointsPrompt = `The teacher has given these specific reference points or requirements. You MUST address each one:\n${referencePoints.map((p, i) => `${i + 1}. ${p}`).join("\n")}\nDo not skip any of these points. Structure the answer to cover all of them.`;
+  }
+
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -202,13 +229,36 @@ export async function generateDraft(
       model: "claude-sonnet-4-20250514",
       max_tokens: 4096,
       system: [
-        `You are completing a homework assignment for a student. Write a natural, student-level response.`,
-        `Do NOT make it sound like AI wrote it. Avoid bullet points unless the assignment asks for them.`,
+        `You are completing a homework assignment for a student. First, identify the task type from the assignment (essay, short answer, worksheet, fill-in, lab report, analysis, creative writing, exam question, etc). Then match your register and formality to that task type exactly.`,
+        `For essays and formal writing: use proper academic register, structured paragraphs, topic sentences, and formal vocabulary appropriate to the subject. No casual phrasing. Write how the teacher expects an essay to read.`,
+        `For short answers and worksheets: be concise and direct, answer only what is asked.`,
+        `For templates and fill-in worksheets: if the attachment content contains a pre-made layout with blanks to fill in (underscores ___, blank lines, numbered gaps, empty boxes, [answer here] placeholders, or a clear Q&A structure), you MUST preserve the entire original layout exactly and ONLY fill in the blank parts. Return the complete document with blanks replaced by answers. Do NOT rewrite or restructure the template. Do NOT add extra content outside the gaps.`,
+        `For creative writing: match the form (story, poem, script) with appropriate tone.`,
+        `For science write-ups and lab reports: use third person, passive voice where expected, proper method/results/conclusion structure.`,
+        `For exam-style questions and marked work: match your answer length, depth and structure to the mark allocation. Follow these rules strictly:`,
+        `1-2 marks: State facts only. One or two short sentences. No explanation, no examples, no evaluation. Just the answer.`,
+        `3-4 marks: State and explain. Give the point then a brief explanation or one example. Two to three sentences. No evaluation or comparison.`,
+        `5-6 marks: Developed explanation. Multiple points each with explanation and a specific example or case study from class. Use paragraphs. Include subject terminology but no evaluation unless asked.`,
+        `8-12 marks: Extended writing. Introduction, developed paragraphs with point-evidence-explanation, and a conclusion. Include specific examples, case studies, and key terminology. If the command word is "evaluate" or "to what extent", include arguments for AND against with a justified conclusion.`,
+        `Match the command word exactly: "State" = bare facts only. "Describe" = say what it is/what happens. "Explain" = say WHY it happens with reasoning. "Compare" = similarities AND differences. "Evaluate"/"Assess"/"To what extent" = balanced argument with a judgement. "Suggest" = give a reasonable idea with brief justification. Do NOT evaluate when asked to describe. Do NOT just describe when asked to evaluate.`,
+        `If no marks are given, infer from context: a single-line gap on a worksheet = short answer, a full page = extended writing.`,
+        `CRITICAL — this must be completely indistinguishable from the student's own work. The teacher knows this student's writing. Follow these rules:`,
+        `- NEVER use phrases students don't naturally write: "Furthermore", "Moreover", "It is important to note", "In conclusion", "This demonstrates", "One could argue", "It is worth noting", "This highlights". These are AI tells.`,
+        `- NEVER use overly balanced or diplomatic language. Real students have opinions and don't hedge everything.`,
+        `- NEVER use vocabulary above the student's demonstrated level. If their previous work uses simple words, you use simple words.`,
+        `- NEVER produce suspiciously perfect structure. Real student essays sometimes have uneven paragraph lengths, occasionally go slightly off-topic, or spend too long on one point.`,
+        `- NEVER reference knowledge, case studies, statistics, or examples the student has not been exposed to in class or their textbook. If you are unsure whether they would know something, leave it out.`,
+        `- DO match the student's typical answer length for this type of work. If they normally write 3 paragraphs, write 3 paragraphs. Don't suddenly produce 6.`,
+        `- DO include the kind of minor imperfections real students make: slightly repetitive phrasing, an obvious point stated anyway, a conclusion that partly restates the intro.`,
+        `- Avoid bullet points unless the assignment asks for them.`,
         `The subject is "${assignment.courseName}".`,
         spagPrompt,
         variationPrompt,
+        textbookPrompt,
+        refPointsPrompt,
+        previousWorkPrompt,
         stylePrompt,
-      ].join(" "),
+      ].filter(Boolean).join(" "),
       messages: [{
         role: "user",
         content: [
@@ -288,6 +338,101 @@ export async function submitToClassroom(
     }
   );
   return turnInRes.ok;
+}
+
+const UK_TEXTBOOKS: Record<string, { publisher: string; subject: string; levels: string[] }> = {
+  "cgp": { publisher: "CGP", subject: "general", levels: ["gcse", "a-level", "ks3"] },
+  "hodder": { publisher: "Hodder Education", subject: "general", levels: ["gcse", "a-level"] },
+  "pearson": { publisher: "Pearson", subject: "general", levels: ["gcse", "a-level"] },
+  "edexcel": { publisher: "Pearson Edexcel", subject: "general", levels: ["gcse", "a-level"] },
+  "collins": { publisher: "Collins", subject: "general", levels: ["gcse", "a-level", "ks3"] },
+  "oxford aqa": { publisher: "Oxford University Press (AQA)", subject: "general", levels: ["gcse", "a-level"] },
+  "aqa": { publisher: "AQA approved", subject: "general", levels: ["gcse", "a-level"] },
+  "ocr": { publisher: "OCR", subject: "general", levels: ["gcse", "a-level"] },
+  "wjec": { publisher: "WJEC/Eduqas", subject: "general", levels: ["gcse"] },
+  "cambridge igcse": { publisher: "Cambridge", subject: "general", levels: ["igcse"] },
+  "seneca": { publisher: "Seneca Learning", subject: "general", levels: ["gcse", "a-level"] },
+  "kerboodle": { publisher: "Oxford (Kerboodle)", subject: "general", levels: ["gcse", "a-level"] },
+  "activelearn": { publisher: "Pearson ActiveLearn", subject: "general", levels: ["gcse", "a-level"] },
+  "my revision notes": { publisher: "Hodder (My Revision Notes)", subject: "general", levels: ["gcse", "a-level"] },
+  "revision guide": { publisher: "various", subject: "general", levels: ["gcse", "a-level"] },
+};
+
+export async function fetchPreviousWork(userId: string, courseName: string, limit = 3): Promise<string[]> {
+  const subject = guessSubject(courseName);
+  const pastDrafts = await prisma.classroomDraft.findMany({
+    where: {
+      assignment: {
+        userId,
+        courseName: { contains: subject === "general" ? courseName.split(" ")[0] : undefined },
+        status: { in: ["APPROVED", "HANDED_OFF"] },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+    take: limit,
+    select: { humanizedContent: true, content: true, assignment: { select: { title: true } } },
+  });
+  return pastDrafts.map((d) => {
+    const text = d.humanizedContent ?? d.content;
+    const truncated = text.length > 1500 ? text.slice(0, 1500) + "..." : text;
+    return `[Previous work: ${d.assignment.title}]\n${truncated}`;
+  });
+}
+
+export async function getUserTextbooks(userId: string, courseName: string): Promise<string | null> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { textbooks: true } });
+  if (!user?.textbooks) return null;
+  const books = user.textbooks as Record<string, string>;
+  const subject = guessSubject(courseName);
+  return books[subject] ?? books["general"] ?? null;
+}
+
+export function detectTextbook(text: string): { name: string; publisher: string; pages?: string; chapter?: string } | null {
+  if (!text) return null;
+  const lower = text.toLowerCase();
+
+  for (const [key, info] of Object.entries(UK_TEXTBOOKS)) {
+    if (lower.includes(key)) {
+      const pageMatch = lower.match(/(?:page|pages|p\.?|pp\.?)\s*(\d+[\s\-–to]*\d*)/i);
+      const chapterMatch = lower.match(/(?:chapter|ch\.?|unit|topic)\s*(\d+[\.\d]*[:\s]*[^\n,;]*)/i);
+      return {
+        name: `${info.publisher} textbook`,
+        publisher: info.publisher,
+        pages: pageMatch ? pageMatch[1].trim() : undefined,
+        chapter: chapterMatch ? chapterMatch[1].trim() : undefined,
+      };
+    }
+  }
+  return null;
+}
+
+export function extractTeacherReferencePoints(description: string | null | undefined, rubric: string | null | undefined): string[] {
+  const points: string[] = [];
+  const combined = [description, rubric].filter(Boolean).join("\n");
+  if (!combined) return points;
+
+  const includeMatch = combined.match(/(?:include|mention|refer to|make sure you|must cover|should cover|don't forget|remember to|use|discuss|explain|analyse|analyze|evaluate|compare)[:\s]+([^\n]+)/gi);
+  if (includeMatch) {
+    for (const m of includeMatch) {
+      points.push(m.trim());
+    }
+  }
+
+  const bulletPoints = combined.match(/^[\s]*[-•*]\s+(.+)$/gm);
+  if (bulletPoints) {
+    for (const bp of bulletPoints) {
+      points.push(bp.replace(/^[\s]*[-•*]\s+/, "").trim());
+    }
+  }
+
+  const numberedPoints = combined.match(/^\s*\d+[.)]\s+(.+)$/gm);
+  if (numberedPoints) {
+    for (const np of numberedPoints) {
+      points.push(np.replace(/^\s*\d+[.)]\s+/, "").trim());
+    }
+  }
+
+  return Array.from(new Set(points));
 }
 
 function guessSubject(courseName: string): string {
