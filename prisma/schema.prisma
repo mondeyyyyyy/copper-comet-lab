@@ -484,7 +484,6 @@ model UserStats {
   jobsCompleted  Int      @default(0)
   hoursSaved     Float    @default(0)
   avgTurnaround  Float?
-  streakDays     Int      @default(0)
   lastJobAt      DateTime?
   updatedAt      DateTime @updatedAt
 }

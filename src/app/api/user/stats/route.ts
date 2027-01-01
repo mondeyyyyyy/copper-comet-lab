@@ -12,7 +12,7 @@ export async function GET() {
 
   const userId = session.user.id;
 
-  const [jobs, assignments, stats] = await Promise.all([
+  const [jobs, assignments] = await Promise.all([
     prisma.job.aggregate({
       where: { userId, status: "COMPLETED" },
       _count: true,
@@ -20,7 +20,6 @@ export async function GET() {
       _avg: { progress: true },
     }),
     prisma.classroomAssignment.count({ where: { userId, status: "APPROVED" } }),
-    prisma.userStats.findUnique({ where: { userId } }),
   ]);
 
   const totalCompleted = (jobs._count ?? 0) + assignments;
@@ -53,7 +52,6 @@ export async function GET() {
     jobsCompleted: totalCompleted,
     hoursSaved: Math.round(totalHoursSaved * 10) / 10,
     avgTurnaroundMinutes: avgTurnaroundMin ? Math.round(avgTurnaroundMin) : null,
-    streakDays: stats?.streakDays ?? 0,
   });
   } catch {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

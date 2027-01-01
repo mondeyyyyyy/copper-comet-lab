@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   const prompt = generateFlashcardPrompt(subject, topic, Math.min(count, 20), level);
 
   const msg = await claude.messages.create({
-    model: "claude-haiku-4-5",
+    model: "claude-haiku-5-5",
     max_tokens: 2000,
     messages: [{ role: "user", content: prompt }],
   });

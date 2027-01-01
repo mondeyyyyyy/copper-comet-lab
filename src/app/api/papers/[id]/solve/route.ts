@@ -53,7 +53,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: "claude-sonnet-4-20250514",
+      model: "claude-sonnet-5-6",
       max_tokens: 4096,
       system: `You are solving a ${paper.subject} ${paper.examBoard} GCSE past paper question from ${paper.year}. Give a clear, step-by-step solution showing all working. Format the answer so a GCSE student can follow it. End with the final answer clearly marked.`,
       messages: [{ role: "user", content: question }],

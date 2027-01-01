@@ -234,7 +234,7 @@ export async function generateDraft(
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: "claude-sonnet-4-20250514",
+      model: "claude-sonnet-5-6",
       max_tokens: 4096,
       system: [
         `You are completing a homework assignment for a student. First, identify the task type from the assignment (essay, short answer, worksheet, fill-in, lab report, analysis, creative writing, exam question, etc). Then match your register and formality to that task type exactly.`,
@@ -588,7 +588,7 @@ export async function analyzeStyle(
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: "claude-sonnet-4-20250514",
+      model: "claude-sonnet-5-6",
       max_tokens: 1024,
       system: "Analyze this student's writing style. Return JSON only with: avgSentenceLength (number), vocabularyLevel (simple/intermediate/advanced), tone (casual/academic/formal), commonPhrases (array of 5 most used phrases or patterns), formatting (how they structure paragraphs/lists/headings), spellingErrors (boolean, do they make spelling mistakes), contractions (boolean, do they use contractions), firstPerson (boolean, do they write in first person).",
       messages: [{ role: "user", content: text }],

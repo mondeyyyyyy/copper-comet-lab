@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: "claude-sonnet-4-20250514",
+      model: "claude-sonnet-5-6",
       max_tokens: 2048,
       system: "You are a GCSE exam prediction engine. Analyze topic frequency patterns from past papers and predict which topics are most likely to appear in the next exam. Be specific and actionable. Format as JSON with: predictions (array of {topic, likelihood: high/medium/low, reasoning, lastAppeared}), focusAreas (top 5 topics to revise), avoidTopics (recently tested, less likely to repeat).",
       messages: [{

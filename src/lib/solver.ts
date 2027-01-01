@@ -58,7 +58,7 @@ export async function solveWithAI(messages: { role: string; content: string; ima
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: "claude-sonnet-4-20250514",
+      model: "claude-sonnet-5-6",
       max_tokens: 4096,
       system: [
         "You are a homework solver for UK secondary school students (Years 7-13, KS3 to A-Level).",
