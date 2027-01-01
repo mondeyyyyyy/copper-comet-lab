@@ -1,3 +1,9 @@
+import { config } from "dotenv";
+import { resolve, dirname } from "path";
+import { fileURLToPath } from "url";
+const __botdir = typeof __dirname !== "undefined" ? __dirname : dirname(fileURLToPath(import.meta.url));
+config({ path: resolve(__botdir, "../../.env") });
+
 import {
   Client,
   GatewayIntentBits,
