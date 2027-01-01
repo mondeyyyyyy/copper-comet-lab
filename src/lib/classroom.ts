@@ -243,7 +243,7 @@ export async function generateDraft(
         `Match the command word exactly: "State" = bare facts only. "Describe" = say what it is/what happens. "Explain" = say WHY it happens with reasoning. "Compare" = similarities AND differences. "Evaluate"/"Assess"/"To what extent" = balanced argument with a judgement. "Suggest" = give a reasonable idea with brief justification. Do NOT evaluate when asked to describe. Do NOT just describe when asked to evaluate.`,
         `If no marks are given, infer from context: a single-line gap on a worksheet = short answer, a full page = extended writing.`,
         `CRITICAL — this must be completely indistinguishable from the student's own work. The teacher knows this student's writing. Follow these rules:`,
-        `- NEVER use phrases students don't naturally write: "Furthermore", "Moreover", "It is important to note", "In conclusion", "This demonstrates", "One could argue", "It is worth noting", "This highlights". These are AI tells.`,
+        `- NEVER use em dashes (—). Students do not type em dashes. Use commas, full stops, or rewrite the sentence instead.`,
         `- NEVER use overly balanced or diplomatic language. Real students have opinions and don't hedge everything.`,
         `- NEVER use vocabulary above the student's demonstrated level. If their previous work uses simple words, you use simple words.`,
         `- NEVER produce suspiciously perfect structure. Real student essays sometimes have uneven paragraph lengths, occasionally go slightly off-topic, or spend too long on one point.`,
