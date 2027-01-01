@@ -1,21 +1,25 @@
 import { prisma } from "./db";
 import { encrypt, decrypt } from "./crypto";
+import { generateVariationSeed, buildVariationPrompt } from "./peer-variation";
 
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID ?? "";
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET ?? "";
 const GOOGLE_REDIRECT_URI = process.env.GOOGLE_REDIRECT_URI ?? "";
+
+const SCOPES = [
+  "https://www.googleapis.com/auth/classroom.courses.readonly",
+  "https://www.googleapis.com/auth/classroom.coursework.me.readonly",
+  "https://www.googleapis.com/auth/classroom.student-submissions.me.readonly",
+  "https://www.googleapis.com/auth/classroom.coursework.students",
+  "https://www.googleapis.com/auth/drive.readonly",
+];
 
 export function getAuthUrl(state: string) {
   const params = new URLSearchParams({
     client_id: GOOGLE_CLIENT_ID,
     redirect_uri: GOOGLE_REDIRECT_URI,
     response_type: "code",
-    scope: [
-      "https://www.googleapis.com/auth/classroom.courses.readonly",
-      "https://www.googleapis.com/auth/classroom.coursework.me.readonly",
-      "https://www.googleapis.com/auth/classroom.student-submissions.me.readonly",
-      "https://www.googleapis.com/auth/drive.readonly",
-    ].join(" "),
+    scope: SCOPES.join(" "),
     access_type: "offline",
     prompt: "consent",
     state,
@@ -79,35 +83,113 @@ export async function fetchCourses(accessToken: string) {
   return data.courses ?? [];
 }
 
-export async function fetchCoursework(accessToken: string, courseId: string) {
-  const res = await fetch(
-    `https://classroom.googleapis.com/v1/courses/${courseId}/courseWork?orderBy=dueDate desc&pageSize=20`,
-    { headers: { Authorization: `Bearer ${accessToken}` } }
-  );
-  if (!res.ok) return [];
+export async function fetchCoursework(
+  accessToken: string,
+  courseId: string,
+  pageToken?: string
+): Promise<{ items: Record<string, unknown>[]; nextPageToken?: string }> {
+  const url = new URL(`https://classroom.googleapis.com/v1/courses/${courseId}/courseWork`);
+  url.searchParams.set("orderBy", "dueDate desc");
+  url.searchParams.set("pageSize", "50");
+  if (pageToken) url.searchParams.set("pageToken", pageToken);
+
+  const res = await fetch(url.toString(), {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok) return { items: [] };
   const data = await res.json();
-  return data.courseWork ?? [];
+  return { items: data.courseWork ?? [], nextPageToken: data.nextPageToken };
 }
+
+export async function fetchAllCoursework(accessToken: string, courseId: string) {
+  const all: Record<string, unknown>[] = [];
+  let token: string | undefined;
+  do {
+    const page = await fetchCoursework(accessToken, courseId, token);
+    all.push(...page.items);
+    token = page.nextPageToken;
+  } while (token);
+  return all;
+}
+
+export async function readDriveFile(
+  accessToken: string,
+  fileId: string,
+  mimeType?: string
+): Promise<string> {
+  const isGoogleDoc = mimeType?.includes("google-apps.document") ||
+    mimeType?.includes("google-apps.spreadsheet") ||
+    mimeType?.includes("google-apps.presentation");
+
+  const url = isGoogleDoc || mimeType?.includes("pdf")
+    ? `https://www.googleapis.com/drive/v3/files/${fileId}/export?mimeType=text/plain`
+    : `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`;
+
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!res.ok) return "[could not read file]";
+  const text = await res.text();
+  return text.slice(0, 8000);
+}
+
+export async function readAttachmentContents(
+  accessToken: string,
+  attachments: { type: string; driveFileId?: string; mimeType?: string; title?: string }[]
+): Promise<string> {
+  const parts: string[] = [];
+  for (const att of attachments) {
+    if (att.type !== "driveFile" || !att.driveFileId) continue;
+    const content = await readDriveFile(accessToken, att.driveFileId, att.mimeType);
+    if (content && content !== "[could not read file]") {
+      parts.push(`--- ${att.title ?? "Attachment"} ---\n${content}`);
+    }
+  }
+  return parts.join("\n\n");
+}
+
+const SPAG_PROMPTS: Record<number, string> = {
+  1: "Write with frequent spelling mistakes, grammatical errors, missing punctuation, and run-on sentences. This student struggles with written english.",
+  2: "Include some spelling errors, occasional wrong punctuation, and a few awkward sentence structures. This student is below average at writing.",
+  3: "Write with mostly correct grammar but include a couple of minor mistakes — a wrong their/there, a missing comma, maybe one run-on. Normal GCSE level.",
+  4: "Write with good grammar and spelling. Only very minor slips — a missing apostrophe or slightly awkward phrasing. This student is fairly careful.",
+  5: "Write with near-perfect grammar, spelling and punctuation. Clear, well-structured sentences. This student is strong at written english.",
+};
 
 export async function generateDraft(
   userId: string,
   assignment: {
+    id: string;
     title: string;
     description?: string | null;
     rubric?: string | null;
     courseName: string;
     links?: { url: string; title?: string }[];
-    attachments?: { type: string; url?: string; title?: string; mimeType?: string }[];
+    attachments?: { type: string; url?: string; title?: string; mimeType?: string; driveFileId?: string }[];
+    attachmentContent?: string;
   },
   styleData?: Record<string, unknown>
 ): Promise<string> {
   const apiKey = process.env.CLAUDE_API_KEY;
   if (!apiKey) throw new Error("Claude API key not configured");
 
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { spagLevel: true },
+  });
+  const spagPrompt = SPAG_PROMPTS[user?.spagLevel ?? 3] ?? SPAG_PROMPTS[3];
+
+  const seed = generateVariationSeed(userId, assignment.id);
+  const variationPrompt = buildVariationPrompt(seed, assignment.courseName);
+
   let stylePrompt = "";
   if (styleData) {
     stylePrompt = `\n\nMatch this writing style:\n- Sentence length: ${styleData.avgSentenceLength ?? "varied"}\n- Vocabulary level: ${styleData.vocabularyLevel ?? "GCSE"}\n- Tone: ${styleData.tone ?? "academic"}\n- Common phrases: ${(styleData.commonPhrases as string[])?.join(", ") ?? "none noted"}\n- Formatting: ${styleData.formatting ?? "standard paragraphs"}`;
+    if (styleData.contractions) stylePrompt += "\n- Uses contractions (don't, can't, etc)";
+    if (styleData.firstPerson) stylePrompt += "\n- Writes in first person";
   }
+
+  const attachmentText = assignment.attachmentContent
+    ? `\n\nAttachment contents:\n${assignment.attachmentContent}`
+    : "";
 
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -119,10 +201,24 @@ export async function generateDraft(
     body: JSON.stringify({
       model: "claude-sonnet-4-20250514",
       max_tokens: 4096,
-      system: `You are completing a homework assignment for a GCSE student. Write a natural, student-level response. Do NOT make it sound like AI wrote it. Avoid overly formal language, perfect grammar, and sophisticated vocabulary. Include occasional minor imperfections natural for a GCSE student. The response should be appropriate for the subject "${assignment.courseName}".${stylePrompt}`,
+      system: [
+        `You are completing a homework assignment for a student. Write a natural, student-level response.`,
+        `Do NOT make it sound like AI wrote it. Avoid bullet points unless the assignment asks for them.`,
+        `The subject is "${assignment.courseName}".`,
+        spagPrompt,
+        variationPrompt,
+        stylePrompt,
+      ].join(" "),
       messages: [{
         role: "user",
-        content: `Assignment: ${assignment.title}\n\n${assignment.description ?? "No additional instructions"}\n\n${assignment.rubric ? `Rubric/Mark scheme:\n${assignment.rubric}` : ""}${assignment.links?.length ? `\n\nLinked resources:\n${assignment.links.map((l) => `- ${l.title ?? l.url}: ${l.url}`).join("\n")}` : ""}${assignment.attachments?.length ? `\n\nAttachments:\n${assignment.attachments.map((a) => `- ${a.title ?? "Untitled"} (${a.type}${a.mimeType ? `, ${a.mimeType}` : ""})`).join("\n")}` : ""}`,
+        content: [
+          `Assignment: ${assignment.title}`,
+          assignment.description ?? "No additional instructions",
+          assignment.rubric ? `Rubric/Mark scheme:\n${assignment.rubric}` : "",
+          assignment.links?.length ? `Linked resources:\n${assignment.links.map((l) => `- ${l.title ?? l.url}: ${l.url}`).join("\n")}` : "",
+          assignment.attachments?.length ? `Attachments:\n${assignment.attachments.map((a) => `- ${a.title ?? "Untitled"} (${a.type}${a.mimeType ? `, ${a.mimeType}` : ""})`).join("\n")}` : "",
+          attachmentText,
+        ].filter(Boolean).join("\n\n"),
       }],
     }),
   });
@@ -150,6 +246,84 @@ export async function humanizeDraft(content: string): Promise<string> {
   if (!response.ok) return content;
   const data = await response.json();
   return data.humanized ?? data.text ?? content;
+}
+
+export async function submitToClassroom(
+  accessToken: string,
+  courseId: string,
+  courseworkId: string,
+  content: string
+): Promise<boolean> {
+  const subRes = await fetch(
+    `https://classroom.googleapis.com/v1/courses/${courseId}/courseWork/${courseworkId}/studentSubmissions?userId=me`,
+    { headers: { Authorization: `Bearer ${accessToken}` } }
+  );
+  if (!subRes.ok) return false;
+  const subData = await subRes.json();
+  const submission = subData.studentSubmissions?.[0];
+  if (!submission) return false;
+
+  const attachRes = await fetch(
+    `https://classroom.googleapis.com/v1/courses/${courseId}/courseWork/${courseworkId}/studentSubmissions/${submission.id}:modifyAttachments`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        addAttachments: [{
+          link: {
+            url: `data:text/plain;base64,${Buffer.from(content).toString("base64")}`,
+            title: "Homework Response",
+          },
+        }],
+      }),
+    }
+  );
+  if (!attachRes.ok) return false;
+
+  const turnInRes = await fetch(
+    `https://classroom.googleapis.com/v1/courses/${courseId}/courseWork/${courseworkId}/studentSubmissions/${submission.id}:turnIn`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    }
+  );
+  return turnInRes.ok;
+}
+
+function guessSubject(courseName: string): string {
+  const name = courseName.toLowerCase();
+  if (/english|literature|lang/.test(name)) return "english";
+  if (/math|algebra|geometry|calculus/.test(name)) return "maths";
+  if (/science|physics|chemistry|biology/.test(name)) return "science";
+  if (/history/.test(name)) return "history";
+  if (/geograph/.test(name)) return "geography";
+  if (/art|design|textiles|graphics/.test(name)) return "art-design";
+  if (/comput|ict|digital/.test(name)) return "computing";
+  if (/french|spanish|german|language/.test(name)) return "languages";
+  if (/relig|ethics|phil/.test(name)) return "re";
+  if (/music|drama|media/.test(name)) return "performing-arts";
+  if (/business|econom/.test(name)) return "business";
+  if (/pe|sport|physical/.test(name)) return "pe";
+  return "general";
+}
+
+export async function getStyleForSubject(
+  userId: string,
+  courseName: string
+): Promise<Record<string, unknown> | null> {
+  const subject = guessSubject(courseName);
+
+  const profile = await prisma.styleProfile.findFirst({
+    where: { userId, subject },
+    orderBy: { createdAt: "desc" },
+  });
+  if (profile) return profile.data as Record<string, unknown>;
+
+  const general = await prisma.styleProfile.findFirst({
+    where: { userId, subject: null },
+    orderBy: { createdAt: "desc" },
+  });
+  return general ? (general.data as Record<string, unknown>) : null;
 }
 
 export interface TypingProfile {
@@ -244,7 +418,11 @@ export function estimateTypingDuration(text: string, profile: TypingProfile): nu
   return sequence.reduce((sum, chunk) => sum + chunk.delayBefore, 0);
 }
 
-export async function analyzeStyle(text: string): Promise<Record<string, unknown>> {
+export async function analyzeStyle(
+  text: string,
+  userId?: string,
+  courseName?: string
+): Promise<Record<string, unknown>> {
   const apiKey = process.env.CLAUDE_API_KEY;
   if (!apiKey) throw new Error("Claude API key not configured");
 
@@ -265,11 +443,22 @@ export async function analyzeStyle(text: string): Promise<Record<string, unknown
 
   if (!response.ok) throw new Error("Style analysis failed");
   const data = await response.json();
-  const text2 = data.content?.find((b: { type: string }) => b.type === "text")?.text ?? "{}";
+  const raw = data.content?.find((b: { type: string }) => b.type === "text")?.text ?? "{}";
+
+  let parsed: Record<string, unknown> = {};
   try {
-    const match = text2.match(/\{[\s\S]*\}/);
-    return match ? JSON.parse(match[0]) : {};
+    const match = raw.match(/\{[\s\S]*\}/);
+    parsed = match ? JSON.parse(match[0]) : {};
   } catch {
-    return {};
+    parsed = {};
   }
+
+  if (userId) {
+    const subject = courseName ? guessSubject(courseName) : null;
+    await prisma.styleProfile.create({
+      data: { userId, subject, source: "CLASSROOM", data: parsed as never },
+    });
+  }
+
+  return parsed;
 }

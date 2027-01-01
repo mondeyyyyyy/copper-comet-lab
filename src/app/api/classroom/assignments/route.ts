@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { refreshAccessToken, fetchCourses, fetchCoursework } from "@/lib/classroom";
+import { refreshAccessToken, fetchCourses, fetchAllCoursework } from "@/lib/classroom";
 import { tryHandoff, extractLinksAndAttachments } from "@/lib/classroom-handoff";
 
 export async function GET() {
@@ -25,31 +25,38 @@ export async function GET() {
     const courses = await fetchCourses(accessToken);
 
     for (const course of courses) {
-      const coursework = await fetchCoursework(accessToken, course.id);
+      const coursework = await fetchAllCoursework(accessToken, course.id);
 
       for (const work of coursework) {
-        const dueDate = work.dueDate
-          ? new Date(work.dueDate.year, work.dueDate.month - 1, work.dueDate.day, work.dueTime?.hours ?? 23, work.dueTime?.minutes ?? 59)
+        const wId = work.id as string;
+        const wTitle = work.title as string;
+        const wDesc = (work.description as string) ?? null;
+        const cId = course.id as string;
+        const cName = course.name as string;
+        const dd = work.dueDate as { year: number; month: number; day: number } | undefined;
+        const dt = work.dueTime as { hours?: number; minutes?: number } | undefined;
+        const dueDate = dd
+          ? new Date(dd.year, dd.month - 1, dd.day, dt?.hours ?? 23, dt?.minutes ?? 59)
           : null;
 
-        const { links, attachments } = extractLinksAndAttachments(work.materials ?? []);
+        const { links, attachments } = extractLinksAndAttachments((work.materials as unknown[]) ?? []);
 
         await prisma.classroomAssignment.upsert({
-          where: { assignmentId: work.id },
+          where: { assignmentId: wId },
           create: {
             userId: session.user.id,
-            courseId: course.id,
-            courseName: course.name,
-            assignmentId: work.id,
-            title: work.title,
-            description: work.description ?? null,
+            courseId: cId,
+            courseName: cName,
+            assignmentId: wId,
+            title: wTitle,
+            description: wDesc,
             dueDate,
             links: links.length ? JSON.parse(JSON.stringify(links)) : undefined,
             attachments: attachments.length ? JSON.parse(JSON.stringify(attachments)) : undefined,
           },
           update: {
-            title: work.title,
-            description: work.description ?? null,
+            title: wTitle,
+            description: wDesc,
             dueDate,
             links: links.length ? JSON.parse(JSON.stringify(links)) : undefined,
             attachments: attachments.length ? JSON.parse(JSON.stringify(attachments)) : undefined,
@@ -57,17 +64,17 @@ export async function GET() {
         });
 
         const handoff = await tryHandoff(session.user.id, {
-          id: work.id,
-          title: work.title,
-          description: work.description ?? null,
-          courseName: course.name,
+          id: wId,
+          title: wTitle,
+          description: wDesc,
+          courseName: cName,
           links,
           attachments,
         });
 
         if (handoff.matched) {
           await prisma.classroomAssignment.update({
-            where: { assignmentId: work.id },
+            where: { assignmentId: wId },
             data: {
               status: handoff.jobId ? "HANDED_OFF" : "HANDOFF_BLOCKED",
               handoffPlatform: handoff.platform,
@@ -79,16 +86,16 @@ export async function GET() {
 
         if (dueDate) {
           await prisma.calendarEvent.upsert({
-            where: { id: `classroom-${work.id}` },
+            where: { id: `classroom-${wId}` },
             create: {
-              id: `classroom-${work.id}`,
+              id: `classroom-${wId}`,
               userId: session.user.id,
-              title: `${course.name}: ${work.title}`,
+              title: `${cName}: ${wTitle}`,
               source: "CLASSROOM",
-              sourceId: work.id,
+              sourceId: wId,
               dueDate,
             },
-            update: { title: `${course.name}: ${work.title}`, dueDate },
+            update: { title: `${cName}: ${wTitle}`, dueDate },
           });
         }
       }

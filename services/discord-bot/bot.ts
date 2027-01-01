@@ -321,6 +321,7 @@ const commands = [
   new SlashCommandBuilder().setName("classroom").setDescription("View and manage Classroom assignments"),
   new SlashCommandBuilder().setName("approve").setDescription("Approve a completed Classroom assignment").addStringOption((o) => o.setName("id").setDescription("Assignment ID").setRequired(true)),
   new SlashCommandBuilder().setName("approveall").setDescription("Approve all reviewed Classroom assignments"),
+  new SlashCommandBuilder().setName("preview").setDescription("Preview a draft before approving").addStringOption((o) => o.setName("id").setDescription("Assignment ID (last 6 chars)").setRequired(true)),
   new SlashCommandBuilder().setName("theme").setDescription("Set your embed theme preference").addStringOption((o) => o.setName("mode").setDescription("LIGHT, DARK, or AUTO").setRequired(true)),
   new SlashCommandBuilder().setName("health").setDescription("View platform health dashboard"),
   new SlashCommandBuilder().setName("pay").setDescription("Get payment details to upgrade your tier").setDMPermission(true),
@@ -1697,6 +1698,41 @@ async function handleApproveAll(i: ChatInputCommandInteraction) {
   const extra = reviewed.length > 5 ? `\n...and ${reviewed.length - 5} more` : "";
 
   await i.editReply(`✅ **${reviewed.length}** assignments approved:\n${titles}${extra}`);
+}
+
+async function handlePreview(i: ChatInputCommandInteraction) {
+  await i.deferReply({ ephemeral: true });
+  const user = await getUserByDiscord(i.user.id);
+  if (!user) return i.editReply("Link your account first with `/link`");
+
+  const idFragment = i.options.getString("id", true).trim();
+
+  const assignment = await prisma.classroomAssignment.findFirst({
+    where: { userId: user.id, id: { endsWith: idFragment }, status: "DRAFTED" },
+    include: { drafts: { orderBy: { version: "desc" }, take: 1 } },
+  });
+
+  if (!assignment) return i.editReply(`No drafted assignment ending in \`${idFragment}\`. Use \`/classroom\` to see IDs.`);
+
+  const draft = assignment.drafts[0];
+  if (!draft) return i.editReply("No draft found for this assignment.");
+
+  const content = draft.humanizedContent ?? draft.content;
+  const truncated = content.length > 3800 ? content.slice(0, 3800) + "\n\n... (truncated)" : content;
+
+  const embed = new EmbedBuilder()
+    .setTitle(`PREVIEW: ${assignment.title}`)
+    .setColor(BRAND.color)
+    .setDescription(truncated)
+    .setFooter({ text: `v${draft.version} — ${assignment.courseName} — \`${assignment.id.slice(-6)}\`` });
+
+  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId(`approve_draft_${assignment.id}`).setLabel("APPROVE").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId(`dismiss_draft_${assignment.id}`).setLabel("DISMISS").setStyle(ButtonStyle.Danger),
+    new ButtonBuilder().setCustomId(`regen_draft_${assignment.id}`).setLabel("REGENERATE").setStyle(ButtonStyle.Secondary),
+  );
+
+  await i.editReply({ embeds: [embed], components: [row] });
 }
 
 async function handleTheme(i: ChatInputCommandInteraction) {
@@ -3095,7 +3131,7 @@ client.on("interactionCreate", async (interaction) => {
         stats: handleStats, settings: handleSettings, redeem: handleRedeem, solver: handleSolver,
         status: handleStatus, referral: handleReferral, history: handleHistory, setup: handleSetup,
         admin: handleAdmin, mystats: handleMyStats, classroom: handleClassroom, approve: handleApprove,
-        approveall: handleApproveAll, theme: handleTheme, health: handleHealth, pay: handlePay,
+        approveall: handleApproveAll, preview: handlePreview, theme: handleTheme, health: handleHealth, pay: handlePay,
         ticket: handleSlashTicket, papers: handleSlashPapers, poll: handleSlashPoll,
         quickrun: handleSlashQuickRun, catchup: handleSlashCatchUp, flashcards: handleSlashFlashcards,
         emergency: handleSlashEmergency,
@@ -3257,6 +3293,35 @@ client.on("interactionCreate", async (interaction) => {
           new ButtonBuilder().setCustomId("dm_menu_back").setLabel("← Back").setStyle(ButtonStyle.Secondary),
         );
         await interaction.reply({ embeds: [embed, detailsEmbed], components: [payRow] });
+      }
+      else if (id.startsWith("approve_draft_")) {
+        const assignmentId = id.replace("approve_draft_", "");
+        if (!user) { await interaction.reply({ content: "link your account first", ephemeral: true }); return; }
+        await prisma.classroomAssignment.update({ where: { id: assignmentId }, data: { status: "APPROVED" } });
+        await prisma.classroomDraft.updateMany({ where: { assignmentId }, data: { approved: true } });
+        await prisma.activityLog.create({ data: { userId: user.id, action: "CLASSROOM_APPROVED", details: { assignmentId, source: "discord-button" } } });
+        await interaction.update({ content: "✅ approved and queued for submission.", embeds: [], components: [] });
+      }
+      else if (id.startsWith("dismiss_draft_")) {
+        const assignmentId = id.replace("dismiss_draft_", "");
+        if (!user) { await interaction.reply({ content: "link your account first", ephemeral: true }); return; }
+        await prisma.classroomAssignment.update({ where: { id: assignmentId }, data: { status: "DISMISSED" } });
+        await interaction.update({ content: "dismissed. it wont be submitted.", embeds: [], components: [] });
+      }
+      else if (id.startsWith("regen_draft_")) {
+        const assignmentId = id.replace("regen_draft_", "");
+        if (!user) { await interaction.reply({ content: "link your account first", ephemeral: true }); return; }
+        await interaction.update({ content: "regenerating... this takes a sec.", embeds: [], components: [] });
+        try {
+          const apiUrl = process.env.CONTRAIL_API_URL ?? "http://localhost:3000";
+          await fetch(`${apiUrl}/api/classroom/assignments/${assignmentId}/draft`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-internal-key": process.env.INTERNAL_API_KEY ?? "" },
+          });
+          await interaction.editReply("new draft ready. use `/preview ${assignmentId.slice(-6)}` to see it.");
+        } catch {
+          await interaction.editReply("something went wrong generating a new draft. try again later.");
+        }
       }
       else if (id === "btn_runall" || id === "queue_run_all") await handleRunAll(interaction);
       else if (id === "btn_toggle_holiday" && user) {

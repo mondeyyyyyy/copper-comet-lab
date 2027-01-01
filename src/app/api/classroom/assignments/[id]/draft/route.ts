@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { generateDraft, humanizeDraft } from "@/lib/classroom";
+import { generateDraft, humanizeDraft, getStyleForSubject, readAttachmentContents, refreshAccessToken } from "@/lib/classroom";
 
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();
@@ -19,23 +19,31 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     return NextResponse.json({ error: "Automation disabled for this assignment" }, { status: 403 });
   }
 
-  const styleProfiles = await prisma.styleProfile.findMany({
-    where: { userId: session.user.id },
-    orderBy: { createdAt: "desc" },
-    take: 3,
-  });
+  const styleData = await getStyleForSubject(session.user.id, assignment.courseName) ?? undefined;
 
-  const styleData = styleProfiles.length > 0 ? (styleProfiles[0].data as Record<string, unknown>) : undefined;
+  const attachments = (assignment.attachments as { type: string; url?: string; title?: string; mimeType?: string; driveFileId?: string }[] | null) ?? [];
+
+  let attachmentContent = "";
+  if (attachments.length > 0) {
+    try {
+      const accessToken = await refreshAccessToken(session.user.id);
+      attachmentContent = await readAttachmentContents(accessToken, attachments);
+    } catch {
+      // can still generate without reading the files
+    }
+  }
 
   const rawDraft = await generateDraft(
     session.user.id,
     {
+      id: assignment.id,
       title: assignment.title,
       description: assignment.description,
       rubric: assignment.rubric,
       courseName: assignment.courseName,
       links: (assignment.links as { url: string; title?: string }[] | null) ?? undefined,
-      attachments: (assignment.attachments as { type: string; url?: string; title?: string; mimeType?: string }[] | null) ?? undefined,
+      attachments,
+      attachmentContent: attachmentContent || undefined,
     },
     styleData,
   );
