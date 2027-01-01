@@ -70,13 +70,3 @@ export function ContrailLogo({
   );
 }
 
-// Keep old exports as aliases for anything that still imports them
-export const DeltaMark = TrailMark;
-export const DeltaLogo = ContrailLogo;
-export function DeltaWordmark({ className }: { className?: string }) {
-  return (
-    <span className={`font-bold uppercase tracking-[0.04em] ${className ?? ""}`}>
-      Contrail
-    </span>
-  );
-}

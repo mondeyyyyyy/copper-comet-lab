@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
 
   for (const event of events) {
     const dtStart = event.dueDate.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-    const uid = `${event.id}@getdelta.uk`;
+    const uid = `${event.id}@contrail.uk`;
     lines.push(
       "BEGIN:VEVENT",
       `UID:${uid}`,

@@ -7,7 +7,7 @@
 | Server | Hetzner VPS, Nuremberg | Shared CPU, need to reclaim access |
 | SenAI | Premium+ with bypass, 1 account | 50 jobs/day, 60 req/min, 46 schedules |
 | Proxies | Residential proxy pool | Existing, shared across jobs |
-| Domain | getdelta.uk | Owned |
+| Domain | contrail.uk | Owned |
 
 ---
 
@@ -31,7 +31,7 @@
 
 **Actions needed:**
 - Reclaim Hetzner box (reset, fresh OS install)
-- Point getdelta.uk DNS to Hetzner IP
+- Point contrail.uk DNS to Hetzner IP
 - Set up SSL (Let's Encrypt)
 - Deploy everything
 

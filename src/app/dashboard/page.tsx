@@ -2,6 +2,8 @@ import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { DashboardToggles } from "./dashboard-toggles";
+import { AnnouncementBanner } from "@/components/announcement-banner";
+import { CatchUpButton } from "@/components/catch-up-button";
 
 export default async function DashboardPage() {
   const session = await getSession();
@@ -43,6 +45,8 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      <AnnouncementBanner />
+
       <div>
         <h1 className="font-mono text-2xl font-bold uppercase tracking-wide">
           Dashboard
@@ -111,10 +115,11 @@ export default async function DashboardPage() {
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <QuickAction href="/dashboard/accounts" label="ADD ACCOUNT" />
         <QuickAction href="/dashboard/jobs" label="VIEW JOBS" />
         <QuickAction href="/redeem" label="REDEEM CODE" />
+        <CatchUpButton />
       </div>
     </div>
   );

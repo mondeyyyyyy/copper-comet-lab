@@ -59,7 +59,7 @@ export async function GET() {
   return new Response(JSON.stringify(exportData, null, 2), {
     headers: {
       "Content-Type": "application/json",
-      "Content-Disposition": `attachment; filename="delta-export-${new Date().toISOString().split("T")[0]}.json"`,
+      "Content-Disposition": `attachment; filename="contrail-export-${new Date().toISOString().split("T")[0]}.json"`,
     },
   });
 }

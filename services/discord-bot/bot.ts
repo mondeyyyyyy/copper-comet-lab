@@ -27,7 +27,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
 const prisma = new PrismaClient({ adapter });
 
-const BRAND = { color: 0x1a1a1a as const, name: "CONTRAIL", icon: "https://getdelta.uk/icon.png" };
+const BRAND = { color: 0x1a1a1a as const, name: "CONTRAIL", icon: "https://contrail.uk/icon.png" };
 const PREFIX = process.env.BOT_PREFIX ?? "?";
 const ADMIN_IDS = (process.env.ADMIN_DISCORD_IDS ?? "").split(",").map((s) => s.trim());
 const BRIDGE_URL = process.env.SENAI_BRIDGE_URL ?? "http://localhost:3001";
@@ -836,7 +836,7 @@ async function handleSetup(i: ChatInputCommandInteraction) {
   });
 
   // Send the main panel embed
-  const bannerUrl = process.env.BANNER_IMAGE_URL ?? "https://getdelta.uk/banner.png";
+  const bannerUrl = process.env.BANNER_IMAGE_URL ?? "https://contrail.uk/banner.png";
   const queueEmbed = new EmbedBuilder()
     .setImage(bannerUrl)
     .setColor(BRAND.color);
@@ -1998,7 +1998,7 @@ async function handlePrefixCommand(message: Message) {
         const target = message.mentions.users.first() ?? (args ? await client.users.fetch(args).catch(() => null) : message.author);
         if (!target) return message.reply("User not found.");
         const member = message.guild?.members.cache.get(target.id);
-        const deltaUser = await getUserByDiscord(target.id);
+        const cUser = await getUserByDiscord(target.id);
 
         const embed = new EmbedBuilder()
           .setTitle(`${target.username.toUpperCase()}`)
@@ -2011,10 +2011,10 @@ async function handlePrefixCommand(message: Message) {
 
         if (member?.joinedAt) embed.addFields({ name: "Joined", value: `<t:${Math.floor(member.joinedAt.getTime() / 1000)}:R>`, inline: true });
         if (member) embed.addFields({ name: "Roles", value: member.roles.cache.filter((r) => r.id !== message.guild!.id).map((r) => `${r}`).join(", ") || "None" });
-        if (deltaUser) {
+        if (cUser) {
           embed.addFields(
-            { name: "Tier", value: `${tierEmoji(deltaUser.tier)} ${deltaUser.tier}`, inline: true },
-            { name: "Credits", value: `${deltaUser.credits}`, inline: true },
+            { name: "Tier", value: `${tierEmoji(cUser.tier)} ${cUser.tier}`, inline: true },
+            { name: "Credits", value: `${cUser.credits}`, inline: true },
           );
         } else {
           embed.addFields({ name: "Contrail", value: "Not linked", inline: true });
@@ -2172,17 +2172,17 @@ async function handlePrefixCommand(message: Message) {
         if (!ADMIN_IDS.includes(message.author.id)) return message.reply("Not authorized.");
         const target = message.mentions.users.first() ?? (args ? await client.users.fetch(args).catch(() => null) : null);
         if (!target) return message.reply("Mention a user or provide their ID.");
-        const deltaUser = await getUserByDiscord(target.id);
-        if (!deltaUser) return message.reply(`**${target.username}** is not linked to Contrail.`);
+        const cUser = await getUserByDiscord(target.id);
+        if (!cUser) return message.reply(`**${target.username}** is not linked to Contrail.`);
 
-        const isActive = deltaUser.tier !== "EXPIRED" && (!deltaUser.tierExpiresAt || deltaUser.tierExpiresAt > new Date());
+        const isActive = cUser.tier !== "EXPIRED" && (!cUser.tierExpiresAt || cUser.tierExpiresAt > new Date());
         const embed = new EmbedBuilder()
           .setTitle(`${target.username.toUpperCase()}`)
           .setColor(isActive ? BRAND.color : 0x8b0000)
           .addFields(
-            { name: "Tier", value: `${tierEmoji(deltaUser.tier)} ${deltaUser.tier}`, inline: true },
+            { name: "Tier", value: `${tierEmoji(cUser.tier)} ${cUser.tier}`, inline: true },
             { name: "Active", value: isActive ? "✅ Yes" : "❌ No", inline: true },
-            { name: "Expires", value: deltaUser.tierExpiresAt ? `<t:${Math.floor(deltaUser.tierExpiresAt.getTime() / 1000)}:R>` : "Never", inline: true },
+            { name: "Expires", value: cUser.tierExpiresAt ? `<t:${Math.floor(cUser.tierExpiresAt.getTime() / 1000)}:R>` : "Never", inline: true },
           );
         await message.reply({ embeds: [embed] });
         break;
@@ -2192,13 +2192,13 @@ async function handlePrefixCommand(message: Message) {
         if (!ADMIN_IDS.includes(message.author.id)) return message.reply("Not authorized.");
         const target = message.mentions.users.first() ?? (args ? await client.users.fetch(args).catch(() => null) : null);
         if (!target) return message.reply("Mention a user or provide their ID.");
-        const deltaUser = await getUserByDiscord(target.id);
-        if (!deltaUser) return message.reply(`**${target.username}** is not linked.`);
-        if (deltaUser.tier === "PLUS" || deltaUser.tier === "STARTER") return message.reply(`**${target.username}** already has an active tier.`);
+        const cUser = await getUserByDiscord(target.id);
+        if (!cUser) return message.reply(`**${target.username}** is not linked.`);
+        if (cUser.tier === "PLUS" || cUser.tier === "STARTER") return message.reply(`**${target.username}** already has an active tier.`);
 
         const trialExpiry = new Date();
         trialExpiry.setDate(trialExpiry.getDate() + 7);
-        await prisma.user.update({ where: { id: deltaUser.id }, data: { tier: "TRIAL", tierExpiresAt: trialExpiry } });
+        await prisma.user.update({ where: { id: cUser.id }, data: { tier: "TRIAL", tierExpiresAt: trialExpiry } });
         await message.reply(`✅ **${target.username}** given a 7-day trial (expires <t:${Math.floor(trialExpiry.getTime() / 1000)}:R>)`);
         break;
       }
@@ -2207,19 +2207,19 @@ async function handlePrefixCommand(message: Message) {
         if (!ADMIN_IDS.includes(message.author.id)) return message.reply("Not authorized.");
         const target = message.mentions.users.first() ?? (args ? await client.users.fetch(args).catch(() => null) : null);
         if (!target) return message.reply("Mention a user or provide their ID.");
-        const deltaUser = await getUserByDiscord(target.id);
-        if (!deltaUser) return message.reply(`**${target.username}** is not linked.`);
+        const cUser = await getUserByDiscord(target.id);
+        if (!cUser) return message.reply(`**${target.username}** is not linked.`);
 
-        const accounts = await prisma.connectedAccount.findMany({ where: { userId: deltaUser.id }, select: { platform: true } });
-        const jobCount = await prisma.job.count({ where: { userId: deltaUser.id } });
-        const lastJob = await prisma.job.findFirst({ where: { userId: deltaUser.id }, orderBy: { createdAt: "desc" }, select: { createdAt: true, platform: true, status: true } });
+        const accounts = await prisma.connectedAccount.findMany({ where: { userId: cUser.id }, select: { platform: true } });
+        const jobCount = await prisma.job.count({ where: { userId: cUser.id } });
+        const lastJob = await prisma.job.findFirst({ where: { userId: cUser.id }, orderBy: { createdAt: "desc" }, select: { createdAt: true, platform: true, status: true } });
 
         const embed = new EmbedBuilder()
           .setTitle(`@${target.username.toUpperCase()}`)
           .setColor(BRAND.color)
           .addFields(
-            { name: "Tier", value: `${tierEmoji(deltaUser.tier)} ${deltaUser.tier}`, inline: true },
-            { name: "Registered", value: `<t:${Math.floor(deltaUser.createdAt.getTime() / 1000)}:R>`, inline: true },
+            { name: "Tier", value: `${tierEmoji(cUser.tier)} ${cUser.tier}`, inline: true },
+            { name: "Registered", value: `<t:${Math.floor(cUser.createdAt.getTime() / 1000)}:R>`, inline: true },
             { name: "Total Jobs", value: `${jobCount}`, inline: true },
             { name: "Platforms", value: accounts.map((a) => { const p = PLATFORMS[a.platform]; return `${p?.emoji} ${p?.name ?? a.platform}`; }).join(", ") || "None" },
           );
@@ -2236,10 +2236,10 @@ async function handlePrefixCommand(message: Message) {
         if (args) {
           const target = message.mentions.users.first() ?? await client.users.fetch(args).catch(() => null);
           if (!target) return message.reply("User not found.");
-          const deltaUser = await getUserByDiscord(target.id);
-          if (!deltaUser) return message.reply(`**${target.username}** is not linked.`);
+          const cUser = await getUserByDiscord(target.id);
+          if (!cUser) return message.reply(`**${target.username}** is not linked.`);
 
-          const jobs = await prisma.job.findMany({ where: { userId: deltaUser.id, status: { in: ["QUEUED", "RUNNING"] } }, orderBy: { createdAt: "asc" } });
+          const jobs = await prisma.job.findMany({ where: { userId: cUser.id, status: { in: ["QUEUED", "RUNNING"] } }, orderBy: { createdAt: "asc" } });
           const embed = new EmbedBuilder().setTitle(`${target.username.toUpperCase()}'S QUEUE`).setColor(BRAND.color)
             .setDescription(jobs.length ? jobs.map((j) => { const p = PLATFORMS[j.platform]; return `${statusEmoji(j.status)} ${p?.emoji} **${p?.name}** (${j.task})`; }).join("\n") : "No active jobs.");
           await message.reply({ embeds: [embed] });
@@ -2281,6 +2281,69 @@ async function handlePrefixCommand(message: Message) {
           await (message.channel as unknown as { setName: (n: string) => Promise<void> }).setName(args.toLowerCase().replace(/\s+/g, "-"));
           await message.reply(`✅ Channel renamed to **${args}**`);
         }
+        break;
+      }
+
+      case "catchup": {
+        const cUser = await getUserByDiscord(message.author.id);
+        if (!cUser) return message.reply("link your account first");
+        const res = await fetch(`${process.env.API_URL ?? "http://localhost:3000"}/api/catchup`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-user-id": cUser.id },
+        });
+        const data = await res.json();
+        if (data.queued > 0) {
+          await message.reply(`queued **${data.queued}** overdue assignments — they'll go out at realistic times`);
+        } else {
+          await message.reply("nothing overdue right now");
+        }
+        break;
+      }
+
+      case "flashcards": {
+        if (!args) return message.reply("usage: `?flashcards maths quadratics` or `?flashcards biology photosynthesis`");
+        const parts = args.split(/\s+/);
+        const subject = parts[0];
+        const topic = parts.slice(1).join(" ") || subject;
+        await message.reply(`generating ${subject} flashcards on "${topic}"... give me a sec`);
+
+        const res = await fetch(`${process.env.API_URL ?? "http://localhost:3000"}/api/flashcards`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ subject, topic, count: 5, level: "GCSE" }),
+        });
+        const data = await res.json();
+        const cards = data.cards ?? [];
+        if (cards.length === 0) return message.reply("couldn't generate any, try again");
+
+        const embed = new EmbedBuilder()
+          .setColor(BRAND.color)
+          .setTitle(`${subject.toUpperCase()} — ${topic}`)
+          .setDescription(cards.map((c: { front: string; back: string }, i: number) =>
+            `**${i + 1}. ${c.front}**\n${c.back}`
+          ).join("\n\n"))
+          .setFooter({ text: `${cards.length} cards` });
+        await message.reply({ embeds: [embed] });
+        break;
+      }
+
+      case "grades": {
+        const cUser = await getUserByDiscord(message.author.id);
+        if (!cUser) return message.reply("link your account first");
+        const res = await fetch(`${process.env.API_URL ?? "http://localhost:3000"}/api/grades/predict`, {
+          headers: { "x-user-id": cUser.id },
+        });
+        const data = await res.json();
+        const preds = data.predictions ?? [];
+        if (preds.length === 0) return message.reply("no data yet — do some past papers in revision mode first");
+
+        const embed = new EmbedBuilder()
+          .setColor(BRAND.color)
+          .setTitle("PREDICTED GRADES")
+          .setDescription(preds.map((p: { subject: string; predictedGrade: string; averagePercent: number; trend: string }) =>
+            `**${p.subject}** — ${p.predictedGrade} (${p.averagePercent}%, ${p.trend})`
+          ).join("\n"));
+        await message.reply({ embeds: [embed] });
         break;
       }
 

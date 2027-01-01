@@ -100,6 +100,8 @@ model User {
   referralsReceived   ReferralCredit[]   @relation("Referee")
   payments            Payment[]
   passwordResets      PasswordReset[]
+  timetableEntries    TimetableEntry[]
+  revisionScores      RevisionScore[]
 }
 
 model ConnectedAccount {
@@ -436,7 +438,9 @@ model ReferralCredit {
 
 model WaitlistEntry {
   id         String    @id @default(cuid())
-  email      String    @unique
+  email      String?   @unique
+  discordTag String?
+  source     String?
   position   Int?
   createdAt  DateTime  @default(now())
   admittedAt DateTime?
@@ -550,4 +554,44 @@ model AuditLog {
 
   @@index([adminId])
   @@index([action, createdAt])
+}
+
+model TimetableEntry {
+  id        String  @id @default(cuid())
+  userId    String
+  dayOfWeek Int
+  startTime String
+  endTime   String?
+  subject   String
+  teacher   String?
+  room      String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, dayOfWeek])
+}
+
+model RevisionScore {
+  id       String @id @default(cuid())
+  userId   String
+  subject  String
+  board    String
+  level    String
+  score    Int
+  maxScore Int
+  paperId  String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, subject])
+}
+
+model Announcement {
+  id        String   @id @default(cuid())
+  title     String
+  body      String
+  severity  String   @default("info")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  expiresAt DateTime?
 }
