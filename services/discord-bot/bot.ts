@@ -303,9 +303,13 @@ const commands = [
   new SlashCommandBuilder().setName("link").setDescription("Link your Discord to your Contrail account").addStringOption((o) => o.setName("email").setDescription("Your Contrail email").setRequired(true)).addStringOption((o) => o.setName("password").setDescription("Your Contrail password").setRequired(true)),
   new SlashCommandBuilder().setName("dashboard").setDescription("View your Contrail dashboard"),
   new SlashCommandBuilder().setName("accounts").setDescription("List your connected platform accounts"),
-  new SlashCommandBuilder().setName("jobs").setDescription("View recent jobs"),
-  new SlashCommandBuilder().setName("run").setDescription("Start a job on a platform").addStringOption((o) => o.setName("platform").setDescription("Platform key (e.g. maths)").setRequired(true)).addStringOption((o) => o.setName("task").setDescription("Task type").setRequired(false)),
-  new SlashCommandBuilder().setName("runall").setDescription("Run all connected platforms"),
+  new SlashCommandBuilder().setName("jobs").setDescription("Job management")
+    .addSubcommand((s) => s.setName("view").setDescription("View recent jobs"))
+    .addSubcommand((s) => s.setName("run").setDescription("Start a job").addStringOption((o) => o.setName("platform").setDescription("Platform key (e.g. maths)").setRequired(true)).addStringOption((o) => o.setName("task").setDescription("Task type").setRequired(false)))
+    .addSubcommand((s) => s.setName("runall").setDescription("Run all connected platforms"))
+    .addSubcommand((s) => s.setName("catchup").setDescription("Queue all overdue work"))
+    .addSubcommand((s) => s.setName("emergency").setDescription("Cancel all running and queued jobs"))
+    .addSubcommand((s) => s.setName("history").setDescription("View job history").addIntegerOption((o) => o.setName("days").setDescription("How many days back (default 7)").setRequired(false))),
   new SlashCommandBuilder().setName("schedules").setDescription("View your schedules"),
   new SlashCommandBuilder().setName("calendar").setDescription("View upcoming homework deadlines"),
   new SlashCommandBuilder().setName("stats").setDescription("View your stats"),
@@ -313,24 +317,19 @@ const commands = [
   new SlashCommandBuilder().setName("solver").setDescription("Ask the AI solver a question").addStringOption((o) => o.setName("question").setDescription("Your question").setRequired(true)).addAttachmentOption((o) => o.setName("photo").setDescription("Upload a photo of the question").setRequired(false)),
   new SlashCommandBuilder().setName("status").setDescription("View Contrail platform status"),
   new SlashCommandBuilder().setName("referral").setDescription("Get your referral code"),
-  new SlashCommandBuilder().setName("history").setDescription("View your job history").addIntegerOption((o) => o.setName("days").setDescription("How many days back (default 7)").setRequired(false)),
   new SlashCommandBuilder().setName("setup").setDescription("Set up the Contrail channels in this server (admin only)"),
   new SlashCommandBuilder().setName("admin").setDescription("Admin commands").addSubcommand((s) => s.setName("stats").setDescription("Platform stats")).addSubcommand((s) => s.setName("capacity").setDescription("Platform capacity")).addSubcommand((s) => s.setName("codes").setDescription("Generate access codes").addStringOption((o) => o.setName("tier").setDescription("BASIC or PRO").setRequired(true)).addIntegerOption((o) => o.setName("days").setDescription("Duration in days").setRequired(true)).addIntegerOption((o) => o.setName("count").setDescription("Number of codes").setRequired(false))),
-  new SlashCommandBuilder().setName("mystats").setDescription("View your personal stats - jobs, hours saved, avg turnaround"),
-  new SlashCommandBuilder().setName("classroom").setDescription("View and manage Classroom assignments"),
-  new SlashCommandBuilder().setName("approve").setDescription("Approve a completed Classroom assignment").addStringOption((o) => o.setName("id").setDescription("Assignment ID").setRequired(true)),
-  new SlashCommandBuilder().setName("approveall").setDescription("Approve all reviewed Classroom assignments"),
-  new SlashCommandBuilder().setName("preview").setDescription("Preview a draft before approving").addStringOption((o) => o.setName("id").setDescription("Assignment ID (last 6 chars)").setRequired(true)),
+  new SlashCommandBuilder().setName("classroom").setDescription("Classroom assignments")
+    .addSubcommand((s) => s.setName("view").setDescription("View and manage Classroom assignments"))
+    .addSubcommand((s) => s.setName("approve").setDescription("Approve a completed assignment").addStringOption((o) => o.setName("id").setDescription("Assignment ID").setRequired(true)))
+    .addSubcommand((s) => s.setName("approveall").setDescription("Approve all reviewed assignments"))
+    .addSubcommand((s) => s.setName("preview").setDescription("Preview a draft before approving").addStringOption((o) => o.setName("id").setDescription("Assignment ID (last 6 chars)").setRequired(true))),
   new SlashCommandBuilder().setName("theme").setDescription("Set your embed theme preference").addStringOption((o) => o.setName("mode").setDescription("LIGHT, DARK, or AUTO").setRequired(true)),
   new SlashCommandBuilder().setName("health").setDescription("View platform health dashboard"),
   new SlashCommandBuilder().setName("pay").setDescription("Get payment details to upgrade your tier").setDMPermission(true),
   new SlashCommandBuilder().setName("ticket").setDescription("Open a support ticket").addStringOption((o) => o.setName("topic").setDescription("What do you need help with?").setRequired(false)),
   new SlashCommandBuilder().setName("papers").setDescription("Search past papers").addStringOption((o) => o.setName("subject").setDescription("Subject (e.g. maths, biology)").setRequired(true)).addStringOption((o) => o.setName("topic").setDescription("Topic to search for").setRequired(false)),
   new SlashCommandBuilder().setName("poll").setDescription("Create a poll").addStringOption((o) => o.setName("question").setDescription("Poll question").setRequired(true)).addStringOption((o) => o.setName("options").setDescription("Options separated by | (e.g. yes | no | maybe)").setRequired(true)),
-  new SlashCommandBuilder().setName("quickrun").setDescription("Quick-run a platform job").addStringOption((o) => o.setName("platform").setDescription("Platform key").setRequired(true)),
-  new SlashCommandBuilder().setName("catchup").setDescription("Queue all overdue work"),
-  new SlashCommandBuilder().setName("flashcards").setDescription("Generate revision flashcards").addStringOption((o) => o.setName("subject").setDescription("Subject").setRequired(true)).addStringOption((o) => o.setName("topic").setDescription("Topic").setRequired(true)),
-  new SlashCommandBuilder().setName("emergency").setDescription("Cancel all running and queued jobs"),
   new SlashCommandBuilder().setName("settings").setDescription("View or update your Contrail settings")
     .addSubcommand((s) => s.setName("view").setDescription("View your current settings"))
     .addSubcommand((s) => s.setName("year").setDescription("Set your year group").addIntegerOption((o) => o.setName("group").setDescription("Year 7-13").setRequired(true).setMinValue(7).setMaxValue(13)))
@@ -3223,15 +3222,30 @@ client.on("interactionCreate", async (interaction) => {
     // Slash commands
     if (interaction.isChatInputCommand()) {
       const handlers: Record<string, (i: ChatInputCommandInteraction) => Promise<unknown>> = {
-        link: handleLink, dashboard: handleDashboard, accounts: handleAccounts, jobs: handleJobs,
-        run: handleRun, runall: handleRunAll, schedules: handleSchedules, calendar: handleCalendar,
+        link: handleLink, dashboard: handleDashboard, accounts: handleAccounts,
+        jobs: async (i) => {
+          const sub = i.options.getSubcommand();
+          if (sub === "view") return handleJobs(i);
+          if (sub === "run") return handleRun(i);
+          if (sub === "runall") return handleRunAll(i);
+          if (sub === "catchup") return handleSlashCatchUp(i);
+          if (sub === "emergency") return handleSlashEmergency(i);
+          if (sub === "history") return handleHistory(i);
+        },
+        schedules: handleSchedules, calendar: handleCalendar,
         stats: handleStats, redeem: handleRedeem, solver: handleSolver,
-        status: handleStatus, referral: handleReferral, history: handleHistory, setup: handleSetup,
-        admin: handleAdmin, mystats: handleMyStats, classroom: handleClassroom, approve: handleApprove,
-        approveall: handleApproveAll, preview: handlePreview, theme: handleTheme, health: handleHealth, pay: handlePay,
+        status: handleStatus, referral: handleReferral, setup: handleSetup,
+        admin: handleAdmin,
+        classroom: async (i) => {
+          const sub = i.options.getSubcommand();
+          if (sub === "view") return handleClassroom(i);
+          if (sub === "approve") return handleApprove(i);
+          if (sub === "approveall") return handleApproveAll(i);
+          if (sub === "preview") return handlePreview(i);
+        },
+        theme: handleTheme, health: handleHealth, pay: handlePay,
         ticket: handleSlashTicket, papers: handleSlashPapers, poll: handleSlashPoll,
-        quickrun: handleSlashQuickRun, catchup: handleSlashCatchUp, flashcards: handleSlashFlashcards,
-        emergency: handleSlashEmergency, settings: handleSlashSettings, style: handleSlashStyle,
+        settings: handleSlashSettings, style: handleSlashStyle,
       };
       const handler = handlers[interaction.commandName];
       if (handler) await handler(interaction);
