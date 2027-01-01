@@ -26,17 +26,17 @@ type ClassToggle = {
 };
 
 const mockAssignments: Assignment[] = [
-  { id: "1", className: "English Literature", courseId: "eng-lit", title: "Of Mice and Men — Chapter 5 Analysis", type: "ESSAY", dueDate: "2027-01-03", status: "NEEDS_REVIEW", confidence: 0.92, detectedSubject: "ENGLISH_LIT", draft: { content: "In chapter 5, Steinbeck uses the death of Curley's wife to...", original: "Write a detailed analysis of Chapter 5, focusing on Steinbeck's use of language and symbolism." } },
+  { id: "1", className: "English Literature", courseId: "eng-lit", title: "Of Mice and Men: Chapter 5 Analysis", type: "ESSAY", dueDate: "2027-01-03", status: "NEEDS_REVIEW", confidence: 0.92, detectedSubject: "ENGLISH_LIT", draft: { content: "In chapter 5, Steinbeck uses the death of Curley's wife to...", original: "Write a detailed analysis of Chapter 5, focusing on Steinbeck's use of language and symbolism." } },
   { id: "2", className: "Maths", courseId: "maths", title: "Quadratic Equations Worksheet", type: "WORKSHEET", dueDate: "2027-01-04", status: "IN_PROGRESS", handoffPlatform: "Sparx Maths", confidence: 0.98, detectedSubject: "MATHS" },
-  { id: "3", className: "Science — Biology", courseId: "bio", title: "Cell Division Diagram + Questions", type: "MIXED", dueDate: new Date(Date.now() + 3600000).toISOString(), status: "PENDING", confidence: 0.85, detectedSubject: "BIOLOGY", attachmentTypes: ["PDF", "IMAGE"] },
-  { id: "4", className: "Design Technology", courseId: "dt", title: "Mood Board — Sustainable Materials", type: "CREATIVE", dueDate: "2027-01-06", status: "PENDING", detectedSubject: "DT", attachmentTypes: ["SLIDES"] },
-  { id: "5", className: "History", courseId: "hist", title: "Treaty of Versailles — Source Analysis", type: "ESSAY", dueDate: new Date(Date.now() - 86400000).toISOString(), status: "COMPLETED", confidence: 0.88, detectedSubject: "HISTORY", latePolicy: "REVIEW" },
+  { id: "3", className: "Science (Biology)", courseId: "bio", title: "Cell Division Diagram + Questions", type: "MIXED", dueDate: new Date(Date.now() + 3600000).toISOString(), status: "PENDING", confidence: 0.85, detectedSubject: "BIOLOGY", attachmentTypes: ["PDF", "IMAGE"] },
+  { id: "4", className: "Design Technology", courseId: "dt", title: "Mood Board: Sustainable Materials", type: "CREATIVE", dueDate: "2027-01-06", status: "PENDING", detectedSubject: "DT", attachmentTypes: ["SLIDES"] },
+  { id: "5", className: "History", courseId: "hist", title: "Treaty of Versailles: Source Analysis", type: "ESSAY", dueDate: new Date(Date.now() - 86400000).toISOString(), status: "COMPLETED", confidence: 0.88, detectedSubject: "HISTORY", latePolicy: "REVIEW" },
 ];
 
 const mockClassToggles: ClassToggle[] = [
   { courseId: "eng-lit", courseName: "English Literature", enabled: true },
   { courseId: "maths", courseName: "Maths", enabled: true },
-  { courseId: "bio", courseName: "Science — Biology", enabled: true },
+  { courseId: "bio", courseName: "Science (Biology)", enabled: true },
   { courseId: "dt", courseName: "Design Technology", enabled: false },
   { courseId: "hist", courseName: "History", enabled: true },
 ];
@@ -143,7 +143,7 @@ export default function ClassroomPage() {
         <div className="border-2 border-border p-4">
           <div className="font-mono text-xs font-bold uppercase text-muted-foreground">auto-submit</div>
           <button onClick={() => setAutoSubmit(!autoSubmit)} className="mt-2 font-mono text-sm font-bold">
-            {autoSubmit ? "ON" : "OFF — REVIEW FIRST"}
+            {autoSubmit ? "ON" : "OFF (REVIEW FIRST)"}
           </button>
         </div>
         <div className="border-2 border-border p-4">
@@ -170,7 +170,7 @@ export default function ClassroomPage() {
             onChange={(e) => setLatePolicy(e.target.value)}
             className="mt-2 w-full border-2 border-border bg-background px-2 py-1 font-mono text-xs font-bold"
           >
-            <option value="REVIEW">COMPLETE — REVIEW</option>
+            <option value="REVIEW">COMPLETE (REVIEW)</option>
             <option value="SKIP">SKIP OVERDUE</option>
             <option value="AUTO">COMPLETE + SUBMIT</option>
           </select>
@@ -235,7 +235,7 @@ export default function ClassroomPage() {
               {/* Side-by-side review panel */}
               {isReviewing && a.draft && (
                 <div className="border-2 border-t-0 border-border p-4">
-                  <h3 className="font-mono text-xs font-bold uppercase tracking-wide mb-3">review — side by side</h3>
+                  <h3 className="font-mono text-xs font-bold uppercase tracking-wide mb-3">review: side by side</h3>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <div className="font-mono text-[10px] font-bold uppercase text-muted-foreground mb-2">Original Task</div>

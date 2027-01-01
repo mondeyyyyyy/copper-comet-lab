@@ -24,6 +24,10 @@ export async function GET() {
       theme: true,
       classroomEnabled: true,
       discordId: true,
+      yearGroup: true,
+      examBoard: true,
+      spagLevel: true,
+      textbooks: true,
       createdAt: true,
     },
   });
@@ -36,7 +40,7 @@ export async function PATCH(req: NextRequest) {
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await req.json();
-  const allowedFields = ["name", "holidayMode", "examMode", "classroomEnabled", "onboardingComplete", "theme"];
+  const allowedFields = ["name", "holidayMode", "examMode", "classroomEnabled", "onboardingComplete", "theme", "yearGroup", "examBoard", "spagLevel", "textbooks"];
   const updates: Record<string, unknown> = {};
 
   for (const field of allowedFields) {
@@ -58,6 +62,10 @@ export async function PATCH(req: NextRequest) {
       classroomEnabled: true,
       onboardingComplete: true,
       theme: true,
+      yearGroup: true,
+      examBoard: true,
+      spagLevel: true,
+      textbooks: true,
     },
   });
 

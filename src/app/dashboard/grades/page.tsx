@@ -27,7 +27,7 @@ export default function GradesPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold uppercase tracking-tight">PREDICTED GRADES</h1>
-      <p className="text-sm opacity-60">based on your revision scores — do more papers for better predictions</p>
+      <p className="text-sm opacity-60">based on your revision scores. do more papers for better predictions</p>
 
       {loading && <p className="font-mono text-sm opacity-40">loading...</p>}
 

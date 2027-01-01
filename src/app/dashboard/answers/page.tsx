@@ -38,7 +38,7 @@ export default function AnswersPage() {
     <div className="space-y-6">
       <div>
         <h1 className="font-mono text-xl font-bold uppercase tracking-wide">Bookwork Check Lookup</h1>
-        <p className="mt-1 font-mono text-xs text-muted-foreground">Search answers the bot gave — look up any bookwork check.</p>
+        <p className="mt-1 font-mono text-xs text-muted-foreground">Search answers the bot gave. Look up any bookwork check.</p>
       </div>
 
       <div className="flex gap-3">

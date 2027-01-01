@@ -55,7 +55,7 @@ export default function TimetablePage() {
         </button>
       </div>
 
-      <p className="text-sm opacity-60">your school timetable — we use this to know what&apos;s coming up</p>
+      <p className="text-sm opacity-60">your school timetable. we use this to know what&apos;s coming up</p>
 
       {adding && (
         <div className="border-2 border-current p-4 space-y-3">

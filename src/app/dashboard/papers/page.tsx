@@ -74,7 +74,7 @@ export default function PapersPage() {
         <div>
           <h1 className="font-mono text-lg font-bold uppercase tracking-wide">Past Paper Vault</h1>
           <p className="mt-1 font-mono text-xs text-muted-foreground">
-            8 exam boards — GCSE + A-Level — papers, mark schemes + AI solutions
+            8 exam boards. GCSE + A-Level. papers, mark schemes + AI solutions
           </p>
         </div>
         <button
@@ -158,7 +158,7 @@ export default function PapersPage() {
               <div className="flex items-center gap-2">
                 <span className="border border-border px-2 py-0.5 font-mono text-[10px] font-bold uppercase">{p.examBoard}</span>
                 <span className="border border-border px-2 py-0.5 font-mono text-[10px] font-bold uppercase">{p.level === "A2" ? "A-LEVEL" : p.level}</span>
-                <span className="font-mono text-sm font-bold">{p.subject} — {p.year} {p.paperNumber}</span>
+                <span className="font-mono text-sm font-bold">{p.subject} | {p.year} {p.paperNumber}</span>
               </div>
               <div className="mt-1 flex items-center gap-3">
                 {p.topicTags?.length > 0 && (

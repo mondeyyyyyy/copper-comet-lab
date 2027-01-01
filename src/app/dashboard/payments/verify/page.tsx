@@ -111,7 +111,7 @@ export default function PaymentVerifyPage() {
           <span className="font-mono text-xs font-bold uppercase">total</span>
           <span className="font-mono text-2xl font-bold">£{tier.price}</span>
         </div>
-        <div className="mt-1 font-mono text-[10px] text-muted-foreground uppercase">{tier.label} — {tier.period}</div>
+        <div className="mt-1 font-mono text-[10px] text-muted-foreground uppercase">{tier.label} ({tier.period})</div>
       </div>
 
       {/* Payment method tabs */}
@@ -193,7 +193,7 @@ export default function PaymentVerifyPage() {
             <div className="font-mono text-xs font-bold">scan with your banking app</div>
             <div className="font-mono text-[10px] text-muted-foreground">
               open your bank app, go to payments, and scan this code.
-              it has everything pre-filled — amount, reference, the lot.
+              it has everything pre-filled. amount, reference, the lot.
             </div>
           </div>
           <div className="border-t-2 border-border pt-3 font-mono text-[10px] text-muted-foreground">
@@ -232,7 +232,7 @@ export default function PaymentVerifyPage() {
                 }}
                 className="border-2 border-border py-3 font-mono text-xs font-bold uppercase tracking-wider transition-colors hover:border-foreground hover:bg-foreground/5"
               >
-                {copied === name.toLowerCase() ? "details copied — open app" : name}
+                {copied === name.toLowerCase() ? "details copied. open app" : name}
               </button>
             ))}
           </div>

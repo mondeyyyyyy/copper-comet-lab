@@ -1991,6 +1991,84 @@ async function handleSlashEmergency(i: ChatInputCommandInteraction) {
   await i.reply(`🛑 stopped **${count}** job${count !== 1 ? "s" : ""}`);
 }
 
+async function handleSlashSettings(i: ChatInputCommandInteraction) {
+  const user = await getUserByDiscord(i.user.id);
+  if (!user) return i.reply({ content: "link your account first", ephemeral: true });
+
+  const sub = i.options.getSubcommand();
+
+  if (sub === "view") {
+    const textbooks = (user.textbooks as Record<string, string>) ?? {};
+    const tbLines = Object.entries(textbooks).map(([subj, book]) => `${subj}: ${book}`).join("\n") || "none set";
+    const embed = new EmbedBuilder()
+      .setTitle("YOUR SETTINGS")
+      .setColor(BRAND.color)
+      .addFields(
+        { name: "YEAR GROUP", value: user.yearGroup ? `Year ${user.yearGroup}` : "not set", inline: true },
+        { name: "EXAM BOARD", value: user.examBoard ?? "not set", inline: true },
+        { name: "SPAG LEVEL", value: `${user.spagLevel ?? 3}/5`, inline: true },
+        { name: "TEXTBOOKS", value: tbLines },
+      );
+    return i.reply({ embeds: [embed], ephemeral: true });
+  }
+
+  if (sub === "year") {
+    const yg = i.options.getInteger("group", true);
+    await prisma.user.update({ where: { id: user.id }, data: { yearGroup: yg } });
+    return i.reply({ content: `set to year ${yg}`, ephemeral: true });
+  }
+
+  if (sub === "examboard") {
+    const board = i.options.getString("board", true);
+    await prisma.user.update({ where: { id: user.id }, data: { examBoard: board } });
+    return i.reply({ content: `exam board set to ${board}`, ephemeral: true });
+  }
+
+  if (sub === "spag") {
+    const level = i.options.getInteger("level", true);
+    await prisma.user.update({ where: { id: user.id }, data: { spagLevel: level } });
+    const labels = ["", "messy", "below avg", "normal", "tidy", "near perfect"];
+    return i.reply({ content: `spag set to ${level} (${labels[level]})`, ephemeral: true });
+  }
+
+  if (sub === "textbook") {
+    const subject = i.options.getString("subject", true);
+    const book = i.options.getString("book", true);
+    const existing = (user.textbooks as Record<string, string>) ?? {};
+    existing[subject.toLowerCase()] = book;
+    await prisma.user.update({ where: { id: user.id }, data: { textbooks: existing } });
+    return i.reply({ content: `${subject} textbook set to "${book}"`, ephemeral: true });
+  }
+}
+
+async function handleSlashStyle(i: ChatInputCommandInteraction) {
+  const user = await getUserByDiscord(i.user.id);
+  if (!user) return i.reply({ content: "link your account first", ephemeral: true });
+
+  const subject = i.options.getString("subject", true);
+  const text = i.options.getString("text", true);
+
+  if (text.length < 100) return i.reply({ content: "need at least 100 characters to analyse your style", ephemeral: true });
+
+  await i.deferReply({ ephemeral: true });
+
+  try {
+    const res = await fetch(`${process.env.API_URL ?? "http://localhost:3000"}/api/classroom/style`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, subject, source: "pasted" }),
+    });
+
+    if (!res.ok) {
+      return i.editReply("something went wrong saving that, try again");
+    }
+
+    await i.editReply(`saved your ${subject} writing style. the classroom engine will match it from now on`);
+  } catch {
+    await i.editReply("couldnt reach the server rn, try again in a bit");
+  }
+}
+
 async function handleHubSchedules(i: ButtonInteraction) {
   const user = await getUserByDiscord(i.user.id);
   if (!user) return i.reply({ content: "Link your account first.", ephemeral: true });

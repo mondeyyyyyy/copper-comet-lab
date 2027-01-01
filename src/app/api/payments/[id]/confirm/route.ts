@@ -63,5 +63,5 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ success: true, message: "Payment rejected" });
   }
 
-  return NextResponse.json({ error: "Invalid action — use confirm or reject" }, { status: 400 });
+  return NextResponse.json({ error: "Invalid action. Use confirm or reject" }, { status: 400 });
 }

@@ -119,7 +119,7 @@ export default function RevisionPage() {
     return (
       <div className="max-w-2xl">
         <div className="mb-6 flex items-center justify-between">
-          <h1 className="font-mono text-xl font-bold uppercase tracking-tight">{subject} — {board} {level}</h1>
+          <h1 className="font-mono text-xl font-bold uppercase tracking-tight">{subject} | {board} {level}</h1>
           <div className={`font-mono text-lg font-bold tabular-nums ${timeLeft < 300 ? "text-red-600 dark:text-red-400" : ""}`}>
             {formatTime(timeLeft)}
           </div>

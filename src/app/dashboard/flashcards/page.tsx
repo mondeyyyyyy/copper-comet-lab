@@ -44,7 +44,7 @@ export default function FlashcardsPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold uppercase tracking-tight">FLASHCARDS</h1>
-      <p className="text-sm opacity-60">ai-generated revision cards — pick a subject and topic</p>
+      <p className="text-sm opacity-60">ai-generated revision cards. pick a subject and topic</p>
 
       {cards.length === 0 && (
         <div className="border-2 border-current p-6 space-y-4">
@@ -66,7 +66,7 @@ export default function FlashcardsPage() {
       {cards.length > 0 && (
         <div className="space-y-4">
           <div className="flex items-center justify-between text-sm font-mono opacity-60">
-            <span>{subject} — {topic}</span>
+            <span>{subject} : {topic}</span>
             <span>{current + 1} / {cards.length}</span>
           </div>
 

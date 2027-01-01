@@ -169,7 +169,7 @@ export default function AdminDashboard() {
           <CapacityBar label="Schedule Slots" used={capacity.scheduleSlots.used} max={capacity.scheduleSlots.total} />
           {(capacity.jobsToday >= capacity.jobCap * 0.8 || capacity.accountSlots.used >= capacity.accountSlots.total * 0.8 || capacity.scheduleSlots.used >= capacity.scheduleSlots.total * 0.8) && (
             <div className="mt-3 border-2 border-red-900 dark:border-red-500 p-2 font-mono text-[10px] text-red-900 dark:text-red-400 uppercase font-bold">
-              Capacity running low — purchase more slots
+              Capacity running low. Purchase more slots
             </div>
           )}
         </div>

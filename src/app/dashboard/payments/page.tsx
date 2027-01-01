@@ -132,7 +132,7 @@ export default function PaymentsPage() {
               <div key={p.id} className="flex items-center justify-between border-2 border-border p-4">
                 <div>
                   <p className="font-mono text-sm font-bold">
-                    {TIER_INFO[p.tier]?.name ?? p.tier} — £{p.amount}
+                    {TIER_INFO[p.tier]?.name ?? p.tier} (£{p.amount}
                   </p>
                   <p className="mt-0.5 font-mono text-xs text-muted-foreground">
                     Ref: {p.reference} / {new Date(p.createdAt).toLocaleDateString()}

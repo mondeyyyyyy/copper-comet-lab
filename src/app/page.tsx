@@ -90,7 +90,7 @@ export default function LandingPage() {
             <EngineCard
               code="ENG-03"
               name="Photo Solver"
-              desc="take a photo of any question. full working and answer back in seconds. maths, science, english — whatever."
+              desc="take a photo of any question. full working and answer back in seconds. maths, science, english, whatever."
               border="sm:border-r-2 border-b-2 sm:border-b-0"
             />
             <EngineCard
@@ -143,7 +143,7 @@ export default function LandingPage() {
             Pick your tier.
           </h2>
           <p className="mb-12 text-[13px] text-[#999]">
-            7-day trial. bank transfer — no card needed.
+            7-day trial. bank transfer, no card needed.
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-3">
@@ -153,7 +153,7 @@ export default function LandingPage() {
               period="/mo"
               items={[
                 "Classroom agent",
-                "AI Solver — 10/day",
+                "AI Solver (10/day)",
                 "Full past paper vault",
                 "Marking schemes",
                 "Exam predictor",
@@ -167,7 +167,7 @@ export default function LandingPage() {
               accent
               items={[
                 "Everything in Starter",
-                "Platform automation — 3/day",
+                "Platform automation (3/day)",
                 "Unlimited solver",
                 "Weekly scheduling",
                 "Rush mode",
@@ -194,7 +194,7 @@ export default function LandingPage() {
           </div>
 
           <p className="mt-5 text-center text-[11px] text-[#aaa]">
-            one-off jobs going for £1 each, any tier. refer a mate — £2 off your next month.
+            one-off jobs going for £1 each, any tier. refer a mate and get £2 off your next month.
           </p>
         </div>
       </section>
