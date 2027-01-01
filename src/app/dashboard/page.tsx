@@ -4,6 +4,9 @@ import { redirect } from "next/navigation";
 import { DashboardToggles } from "./dashboard-toggles";
 import { AnnouncementBanner } from "@/components/announcement-banner";
 import { CatchUpButton } from "@/components/catch-up-button";
+import { UsageMeter } from "@/components/usage-meter";
+import { EmergencyStop } from "@/components/emergency-stop";
+import { OnboardingWizard } from "@/components/onboarding-wizard";
 
 export default async function DashboardPage() {
   const session = await getSession();
@@ -43,18 +46,26 @@ export default async function DashboardPage() {
       })
     : "Never";
 
+  const hasRunningJobs = recentJobs.some((j) => j.status === "RUNNING" || j.status === "QUEUED");
+
   return (
     <div className="space-y-6">
+      {!session.user.onboardingComplete && <OnboardingWizard />}
       <AnnouncementBanner />
 
-      <div>
-        <h1 className="font-mono text-2xl font-bold uppercase tracking-wide">
-          Dashboard
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Welcome back{session.user.name ? `, ${session.user.name}` : ""}
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="font-mono text-2xl font-bold uppercase tracking-wide">
+            Dashboard
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Welcome back{session.user.name ? `, ${session.user.name}` : ""}
+          </p>
+        </div>
+        {hasRunningJobs && <EmergencyStop />}
       </div>
+
+      <UsageMeter />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard title="TIER" value={session.user.tier} subtitle={`Expires: ${expiresAt}`} />

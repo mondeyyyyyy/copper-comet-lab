@@ -216,6 +216,15 @@ const FUN_FACTS = [
 const afkUsers = new Map<string, { message: string; since: Date }>();
 const reminders = new Map<string, NodeJS.Timeout>();
 const activeSignIns = new Map<string, { userId: string; accountId: string; platform: string; step: string }>();
+const pollVotes = new Map<string, Map<string, Set<string>>>();
+
+// ── Role IDs (set via env or /setup) ──
+const ROLES = {
+  plus: process.env.ROLE_PLUS ?? "",
+  starter: process.env.ROLE_STARTER ?? "",
+  trial: process.env.ROLE_TRIAL ?? "",
+  verified: process.env.ROLE_VERIFIED ?? "",
+};
 
 // ── Helpers ──
 
@@ -315,6 +324,13 @@ const commands = [
   new SlashCommandBuilder().setName("theme").setDescription("Set your embed theme preference").addStringOption((o) => o.setName("mode").setDescription("LIGHT, DARK, or AUTO").setRequired(true)),
   new SlashCommandBuilder().setName("health").setDescription("View platform health dashboard"),
   new SlashCommandBuilder().setName("pay").setDescription("Get payment details to upgrade your tier").setDMPermission(true),
+  new SlashCommandBuilder().setName("ticket").setDescription("Open a support ticket").addStringOption((o) => o.setName("topic").setDescription("What do you need help with?").setRequired(false)),
+  new SlashCommandBuilder().setName("papers").setDescription("Search past papers").addStringOption((o) => o.setName("subject").setDescription("Subject (e.g. maths, biology)").setRequired(true)).addStringOption((o) => o.setName("topic").setDescription("Topic to search for").setRequired(false)),
+  new SlashCommandBuilder().setName("poll").setDescription("Create a poll").addStringOption((o) => o.setName("question").setDescription("Poll question").setRequired(true)).addStringOption((o) => o.setName("options").setDescription("Options separated by | (e.g. yes | no | maybe)").setRequired(true)),
+  new SlashCommandBuilder().setName("quickrun").setDescription("Quick-run a platform job").addStringOption((o) => o.setName("platform").setDescription("Platform key").setRequired(true)),
+  new SlashCommandBuilder().setName("catchup").setDescription("Queue all overdue work"),
+  new SlashCommandBuilder().setName("flashcards").setDescription("Generate revision flashcards").addStringOption((o) => o.setName("subject").setDescription("Subject").setRequired(true)).addStringOption((o) => o.setName("topic").setDescription("Topic").setRequired(true)),
+  new SlashCommandBuilder().setName("emergency").setDescription("Cancel all running and queued jobs"),
 ];
 
 // ── Slash Command Handlers ──
@@ -334,7 +350,26 @@ async function handleLink(i: ChatInputCommandInteraction) {
   if (user.discordId && user.discordId !== i.user.id) return i.editReply("This account is already linked to another Discord user.");
 
   await prisma.user.update({ where: { id: user.id }, data: { discordId: i.user.id } });
+
+  await assignTierRole(i.user.id, user.tier, i.guild);
+
   return i.editReply(`✅ Linked! Your account (${tierEmoji(user.tier)} ${user.tier}) is now connected.`);
+}
+
+async function assignTierRole(discordId: string, tier: string, guild: import("discord.js").Guild | null) {
+  if (!guild) return;
+  try {
+    const member = await guild.members.fetch(discordId);
+    const rolesToRemove = [ROLES.plus, ROLES.starter, ROLES.trial, ROLES.verified].filter(Boolean);
+    for (const r of rolesToRemove) {
+      if (member.roles.cache.has(r)) await member.roles.remove(r).catch(() => {});
+    }
+
+    if (ROLES.verified) await member.roles.add(ROLES.verified).catch(() => {});
+
+    const roleId = tier === "PLUS" || tier === "EXAM_PASS" ? ROLES.plus : tier === "STARTER" ? ROLES.starter : tier === "TRIAL" ? ROLES.trial : "";
+    if (roleId) await member.roles.add(roleId).catch(() => {});
+  } catch { /* member not in guild or missing perms */ }
 }
 
 async function handleDashboard(i: ChatInputCommandInteraction) {
@@ -1764,6 +1799,154 @@ async function handlePay(i: ChatInputCommandInteraction) {
 
 // ── Hub Schedules handler ──
 
+async function handleSlashTicket(i: ChatInputCommandInteraction) {
+  if (!i.guild) return i.reply({ content: "Use this in a server.", ephemeral: true });
+  const topic = i.options.getString("topic") ?? "No topic";
+  const user = await getUserByDiscord(i.user.id);
+
+  const existingChannel = i.guild.channels.cache.find(
+    (c) => "name" in c && (c as { name: string }).name === `ticket-${i.user.username.toLowerCase()}`
+  );
+  if (existingChannel) return i.reply({ content: `you already have one open: <#${existingChannel.id}>`, ephemeral: true });
+
+  const supportCategory = i.guild.channels.cache.find(
+    (c) => c.type === ChannelType.GuildCategory && "name" in c && (c as { name: string }).name.toLowerCase().includes("support")
+  );
+
+  const ticketChannel = await i.guild.channels.create({
+    name: `ticket-${i.user.username.toLowerCase()}`,
+    type: ChannelType.GuildText,
+    parent: supportCategory?.id,
+    permissionOverwrites: [
+      { id: i.guild.id, deny: [PermissionFlagsBits.ViewChannel] },
+      { id: i.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] },
+    ],
+  });
+
+  const embed = new EmbedBuilder()
+    .setTitle("SUPPORT TICKET")
+    .setColor(BRAND.color)
+    .setDescription(`opened by <@${i.user.id}>${user ? `\n${tierEmoji(user.tier)} **${user.tier}**` : ""}`)
+    .addFields({ name: "Topic", value: topic })
+    .setFooter({ text: "an admin will be with you shortly. use ?close to close." });
+  await ticketChannel.send({ embeds: [embed] });
+  await i.reply({ content: `ticket opened: <#${ticketChannel.id}>`, ephemeral: true });
+}
+
+async function handleSlashPapers(i: ChatInputCommandInteraction) {
+  await i.deferReply();
+  const subject = i.options.getString("subject", true);
+  const topic = i.options.getString("topic") ?? "";
+
+  const res = await fetch(`${process.env.API_URL ?? "http://localhost:3000"}/api/papers/search?subject=${encodeURIComponent(subject)}&q=${encodeURIComponent(topic)}&limit=5`);
+  const data = await res.json();
+  const papers = data.papers ?? [];
+
+  if (papers.length === 0) return i.editReply(`no papers found for **${subject}**${topic ? ` on "${topic}"` : ""}`);
+
+  const embed = new EmbedBuilder()
+    .setTitle(`PAPERS — ${subject.toUpperCase()}${topic ? ` — ${topic}` : ""}`)
+    .setColor(BRAND.color)
+    .setDescription(papers.map((p: { title: string; board: string; year: number; url?: string }, idx: number) =>
+      `**${idx + 1}.** ${p.title} (${p.board}, ${p.year})${p.url ? ` [link](${p.url})` : ""}`
+    ).join("\n"))
+    .setFooter({ text: `${papers.length} results` });
+  return i.editReply({ embeds: [embed] });
+}
+
+async function handleSlashPoll(i: ChatInputCommandInteraction) {
+  const question = i.options.getString("question", true);
+  const optionsRaw = i.options.getString("options", true);
+  const options = optionsRaw.split("|").map((s: string) => s.trim()).filter(Boolean).slice(0, 5);
+  if (options.length < 2) return i.reply({ content: "need at least 2 options", ephemeral: true });
+
+  const emojis = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣"];
+  const embed = new EmbedBuilder()
+    .setTitle("POLL")
+    .setColor(BRAND.color)
+    .setDescription(`**${question}**\n\n${options.map((o: string, idx: number) => `${emojis[idx]} ${o}`).join("\n")}`)
+    .setFooter({ text: `by ${i.user.username}` });
+
+  const msg = await i.reply({ embeds: [embed], fetchReply: true });
+  for (let idx = 0; idx < options.length; idx++) {
+    await msg.react(emojis[idx]);
+  }
+}
+
+async function handleSlashQuickRun(i: ChatInputCommandInteraction) {
+  const user = await getUserByDiscord(i.user.id);
+  if (!user) return i.reply({ content: "link your account first", ephemeral: true });
+  if (user.holidayMode) return i.reply({ content: "holiday mode is on", ephemeral: true });
+
+  const platform = i.options.getString("platform", true).toLowerCase();
+  const account = await prisma.connectedAccount.findFirst({ where: { userId: user.id, platform } });
+  if (!account) return i.reply({ content: `no account for **${PLATFORMS[platform]?.name ?? platform}**`, ephemeral: true });
+
+  const job = await prisma.job.create({
+    data: { userId: user.id, accountId: account.id, platform, task: "all", status: "QUEUED", priority: 0, rush: false },
+  });
+  await prisma.activityLog.create({
+    data: { userId: user.id, action: "JOB_CREATED", details: { jobId: job.id, platform, task: "all", source: "discord-quickrun" } },
+  });
+
+  const p = PLATFORMS[platform];
+  await i.reply(`⏳ queued ${p?.emoji ?? "📦"} **${p?.name ?? platform}** — job \`${job.id.slice(-8)}\``);
+}
+
+async function handleSlashCatchUp(i: ChatInputCommandInteraction) {
+  const user = await getUserByDiscord(i.user.id);
+  if (!user) return i.reply({ content: "link your account first", ephemeral: true });
+
+  await i.deferReply();
+  const res = await fetch(`${process.env.API_URL ?? "http://localhost:3000"}/api/catchup`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-user-id": user.id },
+  });
+  const data = await res.json();
+  if (data.queued > 0) {
+    await i.editReply(`queued **${data.queued}** overdue assignments — they'll go out at realistic times`);
+  } else {
+    await i.editReply("nothing overdue right now");
+  }
+}
+
+async function handleSlashFlashcards(i: ChatInputCommandInteraction) {
+  const subject = i.options.getString("subject", true);
+  const topic = i.options.getString("topic", true);
+
+  await i.deferReply();
+  const res = await fetch(`${process.env.API_URL ?? "http://localhost:3000"}/api/flashcards`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ subject, topic, count: 5, level: "GCSE" }),
+  });
+  const data = await res.json();
+  const cards = data.cards ?? [];
+  if (cards.length === 0) return i.editReply("couldn't generate any, try again");
+
+  const embed = new EmbedBuilder()
+    .setColor(BRAND.color)
+    .setTitle(`${subject.toUpperCase()} — ${topic}`)
+    .setDescription(cards.map((c: { front: string; back: string }, idx: number) =>
+      `**${idx + 1}. ${c.front}**\n${c.back}`
+    ).join("\n\n"))
+    .setFooter({ text: `${cards.length} cards` });
+  await i.editReply({ embeds: [embed] });
+}
+
+async function handleSlashEmergency(i: ChatInputCommandInteraction) {
+  const user = await getUserByDiscord(i.user.id);
+  if (!user) return i.reply({ content: "link your account first", ephemeral: true });
+
+  const { count } = await prisma.job.updateMany({
+    where: { userId: user.id, status: { in: ["QUEUED", "RUNNING"] } },
+    data: { status: "CANCELLED" },
+  });
+
+  if (count === 0) return i.reply({ content: "no active jobs to stop", ephemeral: true });
+  await i.reply(`🛑 stopped **${count}** job${count !== 1 ? "s" : ""}`);
+}
+
 async function handleHubSchedules(i: ButtonInteraction) {
   const user = await getUserByDiscord(i.user.id);
   if (!user) return i.reply({ content: "Link your account first.", ephemeral: true });
@@ -2284,6 +2467,190 @@ async function handlePrefixCommand(message: Message) {
         break;
       }
 
+      case "help": {
+        const userCmds = [
+          "`?ping` — check bot latency",
+          "`?membercount` — server member count",
+          "`?userinfo [@user]` — user info",
+          "`?afk [message]` — set afk status",
+          "`?afk reset` — clear afk",
+          "`?uses` — your usage stats",
+          "`?leaderboard` — top users",
+          "`?remind 30m text` — set a reminder",
+          "`?remind clear` — cancel reminder",
+          "`?kill @user` — for a laugh",
+          "`?coinflip` — flip a coin",
+          "`?8ball question` — ask the magic 8ball",
+          "`?poll question | option1 | option2` — create a poll",
+          "`?avatar [@user]` — get someones pfp",
+          "`?serverinfo` — server info",
+          "`?catchup` — queue overdue work",
+          "`?flashcards subject topic` — generate flashcards",
+          "`?grades` — predicted grades",
+          "`?papers subject topic` — find past papers",
+          "`?quickrun platform` — quick-run a platform job",
+        ];
+
+        const embed = new EmbedBuilder()
+          .setTitle("COMMANDS")
+          .setColor(BRAND.color)
+          .setDescription(userCmds.join("\n"))
+          .setFooter({ text: "also try /slash commands" });
+        await message.reply({ embeds: [embed] });
+        break;
+      }
+
+      case "coinflip":
+      case "flip": {
+        const result = Math.random() < 0.5 ? "heads" : "tails";
+        await message.reply(`🪙 **${result}**`);
+        break;
+      }
+
+      case "8ball": {
+        if (!args) return message.reply("ask a question lol");
+        const responses = [
+          "yeah definitely", "nah", "probably not", "100%", "ask again later",
+          "im not sure tbh", "obviously", "no chance", "maybe idk",
+          "yeah i think so", "absolutely not", "signs point to yes",
+          "dont count on it", "yep", "better not tell you now",
+        ];
+        const pick = responses[Math.floor(Math.random() * responses.length)];
+        await message.reply(`🎱 ${pick}`);
+        break;
+      }
+
+      case "poll": {
+        const parts = args.split("|").map((s: string) => s.trim()).filter(Boolean);
+        if (parts.length < 3) return message.reply("usage: `?poll question | option 1 | option 2` (up to 5 options)");
+
+        const question = parts[0];
+        const options = parts.slice(1, 6);
+        const emojis = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣"];
+
+        const embed = new EmbedBuilder()
+          .setTitle("POLL")
+          .setColor(BRAND.color)
+          .setDescription(`**${question}**\n\n${options.map((o: string, i: number) => `${emojis[i]} ${o}`).join("\n")}`)
+          .setFooter({ text: `by ${message.author.username}` });
+
+        const sent = await message.reply({ embeds: [embed] });
+        for (let i = 0; i < options.length; i++) {
+          await sent.react(emojis[i]);
+        }
+        break;
+      }
+
+      case "avatar":
+      case "pfp": {
+        const target = message.mentions.users.first() ?? (args ? await client.users.fetch(args).catch(() => null) : message.author);
+        if (!target) return message.reply("user not found");
+        const embed = new EmbedBuilder()
+          .setTitle(`${target.username.toUpperCase()}`)
+          .setColor(BRAND.color)
+          .setImage(target.displayAvatarURL({ size: 512 }));
+        await message.reply({ embeds: [embed] });
+        break;
+      }
+
+      case "serverinfo": {
+        if (!message.guild) return;
+        const g = message.guild;
+        const embed = new EmbedBuilder()
+          .setTitle(g.name.toUpperCase())
+          .setColor(BRAND.color)
+          .setThumbnail(g.iconURL())
+          .addFields(
+            { name: "Members", value: `${g.memberCount}`, inline: true },
+            { name: "Created", value: `<t:${Math.floor(g.createdTimestamp / 1000)}:R>`, inline: true },
+            { name: "Channels", value: `${g.channels.cache.size}`, inline: true },
+            { name: "Roles", value: `${g.roles.cache.size}`, inline: true },
+            { name: "Boosts", value: `${g.premiumSubscriptionCount ?? 0}`, inline: true },
+            { name: "Owner", value: `<@${g.ownerId}>`, inline: true },
+          );
+        await message.reply({ embeds: [embed] });
+        break;
+      }
+
+      case "quickrun": {
+        if (!args) return message.reply("usage: `?quickrun maths` or `?quickrun educake`");
+        const cUser = await getUserByDiscord(message.author.id);
+        if (!cUser) return message.reply("link your account first");
+        if (cUser.holidayMode) return message.reply("holiday mode is on");
+
+        const platform = args.toLowerCase();
+        const account = await prisma.connectedAccount.findFirst({ where: { userId: cUser.id, platform } });
+        if (!account) return message.reply(`no account for **${PLATFORMS[platform]?.name ?? platform}**. add one first.`);
+
+        const job = await prisma.job.create({
+          data: { userId: cUser.id, accountId: account.id, platform, task: "all", status: "QUEUED", priority: 0, rush: false },
+        });
+        await prisma.activityLog.create({
+          data: { userId: cUser.id, action: "JOB_CREATED", details: { jobId: job.id, platform, task: "all", source: "discord-quickrun" } },
+        });
+
+        const p = PLATFORMS[platform];
+        await message.reply(`⏳ queued ${p?.emoji ?? "📦"} **${p?.name ?? platform}** — job \`${job.id.slice(-8)}\``);
+        break;
+      }
+
+      case "ticket": {
+        if (!message.guild) return;
+        const cUser = await getUserByDiscord(message.author.id);
+        const existingChannel = message.guild.channels.cache.find(
+          (c) => "name" in c && (c as { name: string }).name === `ticket-${message.author.username.toLowerCase()}`
+        );
+        if (existingChannel) return message.reply(`you already have an open ticket: <#${existingChannel.id}>`);
+
+        const supportCategory = message.guild.channels.cache.find(
+          (c) => c.type === ChannelType.GuildCategory && "name" in c && (c as { name: string }).name.toLowerCase().includes("support")
+        );
+
+        const ticketChannel = await message.guild.channels.create({
+          name: `ticket-${message.author.username.toLowerCase()}`,
+          type: ChannelType.GuildText,
+          parent: supportCategory?.id,
+          permissionOverwrites: [
+            { id: message.guild.id, deny: [PermissionFlagsBits.ViewChannel] },
+            { id: message.author.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages] },
+          ],
+        });
+
+        const embed = new EmbedBuilder()
+          .setTitle("SUPPORT TICKET")
+          .setColor(BRAND.color)
+          .setDescription(`ticket opened by <@${message.author.id}>${cUser ? `\n${tierEmoji(cUser.tier)} **${cUser.tier}**` : ""}`)
+          .addFields({ name: "Topic", value: args || "No topic given" })
+          .setFooter({ text: "an admin will be with you shortly. use ?close to close the ticket." });
+
+        await ticketChannel.send({ embeds: [embed] });
+        await message.reply(`ticket opened: <#${ticketChannel.id}>`);
+        break;
+      }
+
+      case "papers": {
+        if (!args) return message.reply("usage: `?papers maths quadratics` or `?papers biology cells`");
+        const parts = args.split(/\s+/);
+        const subject = parts[0];
+        const topic = parts.slice(1).join(" ") || "";
+
+        const res = await fetch(`${process.env.API_URL ?? "http://localhost:3000"}/api/papers/search?subject=${encodeURIComponent(subject)}&q=${encodeURIComponent(topic)}&limit=5`);
+        const data = await res.json();
+        const papers = data.papers ?? [];
+
+        if (papers.length === 0) return message.reply(`no papers found for **${subject}** ${topic ? `on "${topic}"` : ""}`);
+
+        const embed = new EmbedBuilder()
+          .setTitle(`PAPERS — ${subject.toUpperCase()}${topic ? ` — ${topic}` : ""}`)
+          .setColor(BRAND.color)
+          .setDescription(papers.map((p: { title: string; board: string; year: number; url?: string }, i: number) =>
+            `**${i + 1}.** ${p.title} (${p.board}, ${p.year})${p.url ? ` [link](${p.url})` : ""}`
+          ).join("\n"))
+          .setFooter({ text: `${papers.length} results — use the website for full search` });
+        await message.reply({ embeds: [embed] });
+        break;
+      }
+
       case "catchup": {
         const cUser = await getUserByDiscord(message.author.id);
         if (!cUser) return message.reply("link your account first");
@@ -2539,6 +2906,36 @@ async function handleDMMessage(message: Message) {
 // EVENT ROUTING
 // ══════════════════════════════════════════════════════════
 
+// ── Welcome message for new members ──
+
+client.on("guildMemberAdd", async (member) => {
+  const welcomeChannel = member.guild.channels.cache.find(
+    (c) => "name" in c && ((c as { name: string }).name === "general" || (c as { name: string }).name === "welcome")
+  );
+  if (!welcomeChannel || !welcomeChannel.isTextBased()) return;
+
+  const embed = new EmbedBuilder()
+    .setTitle("WELCOME")
+    .setColor(BRAND.color)
+    .setDescription(`**${member.user.username}** just joined. member #${member.guild.memberCount}`)
+    .setThumbnail(member.user.displayAvatarURL())
+    .addFields(
+      { name: "Get started", value: "use `/link` to connect your account" },
+      { name: "Need help?", value: "type `?help` or dm rio" },
+    )
+    .setFooter({ text: "done before you wake up." });
+
+  await (welcomeChannel as { send: (opts: unknown) => Promise<void> }).send({ embeds: [embed] });
+});
+
+// ── Auto-role update when tier changes (called from API webhook) ──
+
+export async function syncUserRole(discordId: string, tier: string) {
+  for (const guild of client.guilds.cache.values()) {
+    await assignTierRole(discordId, tier, guild);
+  }
+}
+
 client.on("messageCreate", async (message) => {
   if (message.author.bot) return;
 
@@ -2562,6 +2959,9 @@ client.on("interactionCreate", async (interaction) => {
         status: handleStatus, referral: handleReferral, history: handleHistory, setup: handleSetup,
         admin: handleAdmin, mystats: handleMyStats, classroom: handleClassroom, approve: handleApprove,
         approveall: handleApproveAll, theme: handleTheme, health: handleHealth, pay: handlePay,
+        ticket: handleSlashTicket, papers: handleSlashPapers, poll: handleSlashPoll,
+        quickrun: handleSlashQuickRun, catchup: handleSlashCatchUp, flashcards: handleSlashFlashcards,
+        emergency: handleSlashEmergency,
       };
       const handler = handlers[interaction.commandName];
       if (handler) await handler(interaction);

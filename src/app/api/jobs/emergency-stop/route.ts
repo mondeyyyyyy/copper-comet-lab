@@ -8,7 +8,7 @@ export async function POST() {
   const result = await db.job.updateMany({
     where: {
       userId: session.id,
-      status: { in: ["PENDING", "RUNNING"] },
+      status: { in: ["QUEUED", "RUNNING"] },
     },
     data: { status: "CANCELLED" },
   });

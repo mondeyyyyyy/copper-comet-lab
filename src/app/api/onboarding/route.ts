@@ -8,17 +8,17 @@ export async function POST(req: NextRequest) {
 
   const user = await db.user.findUnique({
     where: { id: session.id },
-    select: { settingsOverrides: true },
+    select: { theme: true },
   });
 
-  const existing = (user?.settingsOverrides as Record<string, unknown>) ?? {};
+  const existing = (user?.theme as Record<string, unknown>) ?? {};
 
   await db.user.update({
     where: { id: session.id },
     data: {
       onboardingComplete: true,
       onboardingStep: 4,
-      settingsOverrides: {
+      theme: {
         ...existing,
         preferredPlatform: platform,
         yearGroup: year ?? null,
