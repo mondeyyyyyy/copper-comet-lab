@@ -56,12 +56,27 @@ const PMT_SUBJECT_PAGES = [
   { url: "/past-papers/a-level-law/", subject: "Law", level: "A-Level" },
 ];
 
-async function fetchPage(url: string): Promise<string> {
-  const res = await fetch(url, {
-    headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
-  });
-  if (!res.ok) return "";
-  return res.text();
+async function fetchPage(url: string, retries = 2): Promise<string> {
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch(url, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+          "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          "Accept-Language": "en-GB,en;q=0.9",
+        },
+      });
+      if (!res.ok) {
+        if (attempt < retries) { await delay(2000 * (attempt + 1)); continue; }
+        return "";
+      }
+      return res.text();
+    } catch {
+      if (attempt < retries) { await delay(2000 * (attempt + 1)); continue; }
+      return "";
+    }
+  }
+  return "";
 }
 
 function delay(ms: number) { return new Promise((r) => setTimeout(r, ms)); }
@@ -106,7 +121,7 @@ async function scrapePMT(): Promise<PaperEntry[]> {
 
     // Step 2: Visit each sub-page for PDF links
     for (const sub of subPages) {
-      await delay(200);
+      await delay(800 + Math.random() * 400);
       const subHtml = await fetchPage(sub);
       if (!subHtml) continue;
 
@@ -116,7 +131,7 @@ async function scrapePMT(): Promise<PaperEntry[]> {
       }
     }
 
-    await delay(500);
+    await delay(1500 + Math.random() * 1000);
   }
 
   return entries;
@@ -141,7 +156,7 @@ function parsePdfLink(url: string, subject: string, level: string, entries: Pape
   // Parse year from filename like "June 2023 QP.pdf"
   const yearMatch = filename.match(/(20\d{2})/);
   const year = yearMatch ? parseInt(yearMatch[1]) : 0;
-  if (year < 2015 || year > 2027) return;
+  if (year < 2010 || year > 2027) return;
 
   // Parse session (June, November, etc)
   const sessionMatch = filename.match(/(June|November|January|March|May|October|Specimen)/i);
@@ -206,12 +221,159 @@ async function ingestEntries(entries: PaperEntry[]) {
   return { created, skipped };
 }
 
+// SaveMyExams scraper — extracts direct exam board PDF links
+const SME_BASE = "https://www.savemyexams.com";
+const SME_PAGES = [
+  // GCSE
+  { url: "/gcse/maths/aqa/past-papers/", board: "AQA", subject: "Mathematics", level: "GCSE" },
+  { url: "/gcse/maths/edexcel/past-papers/", board: "Edexcel", subject: "Mathematics", level: "GCSE" },
+  { url: "/gcse/maths/ocr/past-papers/", board: "OCR", subject: "Mathematics", level: "GCSE" },
+  { url: "/gcse/biology/aqa/past-papers/", board: "AQA", subject: "Biology", level: "GCSE" },
+  { url: "/gcse/biology/edexcel/past-papers/", board: "Edexcel", subject: "Biology", level: "GCSE" },
+  { url: "/gcse/biology/ocr-gateway/past-papers/", board: "OCR", subject: "Biology", level: "GCSE" },
+  { url: "/gcse/chemistry/aqa/past-papers/", board: "AQA", subject: "Chemistry", level: "GCSE" },
+  { url: "/gcse/chemistry/edexcel/past-papers/", board: "Edexcel", subject: "Chemistry", level: "GCSE" },
+  { url: "/gcse/chemistry/ocr-gateway/past-papers/", board: "OCR", subject: "Chemistry", level: "GCSE" },
+  { url: "/gcse/physics/aqa/past-papers/", board: "AQA", subject: "Physics", level: "GCSE" },
+  { url: "/gcse/physics/edexcel/past-papers/", board: "Edexcel", subject: "Physics", level: "GCSE" },
+  { url: "/gcse/physics/ocr-gateway/past-papers/", board: "OCR", subject: "Physics", level: "GCSE" },
+  { url: "/gcse/english-language/aqa/past-papers/", board: "AQA", subject: "English Language", level: "GCSE" },
+  { url: "/gcse/english-literature/aqa/past-papers/", board: "AQA", subject: "English Literature", level: "GCSE" },
+  { url: "/gcse/history/aqa/past-papers/", board: "AQA", subject: "History", level: "GCSE" },
+  { url: "/gcse/history/edexcel/past-papers/", board: "Edexcel", subject: "History", level: "GCSE" },
+  { url: "/gcse/geography/aqa/past-papers/", board: "AQA", subject: "Geography", level: "GCSE" },
+  { url: "/gcse/geography/edexcel/past-papers/", board: "Edexcel", subject: "Geography", level: "GCSE" },
+  { url: "/gcse/computer-science/aqa/past-papers/", board: "AQA", subject: "Computer Science", level: "GCSE" },
+  { url: "/gcse/computer-science/ocr/past-papers/", board: "OCR", subject: "Computer Science", level: "GCSE" },
+  { url: "/gcse/business/aqa/past-papers/", board: "AQA", subject: "Business", level: "GCSE" },
+  { url: "/gcse/business/edexcel/past-papers/", board: "Edexcel", subject: "Business", level: "GCSE" },
+  { url: "/gcse/psychology/aqa/past-papers/", board: "AQA", subject: "Psychology", level: "GCSE" },
+  { url: "/gcse/sociology/aqa/past-papers/", board: "AQA", subject: "Sociology", level: "GCSE" },
+  { url: "/gcse/religious-studies/aqa/past-papers/", board: "AQA", subject: "Religious Studies", level: "GCSE" },
+  // A-Level
+  { url: "/a-level/maths/aqa/past-papers/", board: "AQA", subject: "Mathematics", level: "A-Level" },
+  { url: "/a-level/maths/edexcel/past-papers/", board: "Edexcel", subject: "Mathematics", level: "A-Level" },
+  { url: "/a-level/maths/ocr/past-papers/", board: "OCR", subject: "Mathematics", level: "A-Level" },
+  { url: "/a-level/biology/aqa/past-papers/", board: "AQA", subject: "Biology", level: "A-Level" },
+  { url: "/a-level/biology/edexcel-a/past-papers/", board: "Edexcel", subject: "Biology", level: "A-Level" },
+  { url: "/a-level/biology/ocr/past-papers/", board: "OCR", subject: "Biology", level: "A-Level" },
+  { url: "/a-level/chemistry/aqa/past-papers/", board: "AQA", subject: "Chemistry", level: "A-Level" },
+  { url: "/a-level/chemistry/edexcel/past-papers/", board: "Edexcel", subject: "Chemistry", level: "A-Level" },
+  { url: "/a-level/chemistry/ocr-a/past-papers/", board: "OCR", subject: "Chemistry", level: "A-Level" },
+  { url: "/a-level/physics/aqa/past-papers/", board: "AQA", subject: "Physics", level: "A-Level" },
+  { url: "/a-level/physics/edexcel/past-papers/", board: "Edexcel", subject: "Physics", level: "A-Level" },
+  { url: "/a-level/physics/ocr-a/past-papers/", board: "OCR", subject: "Physics", level: "A-Level" },
+  { url: "/a-level/psychology/aqa/past-papers/", board: "AQA", subject: "Psychology", level: "A-Level" },
+  { url: "/a-level/economics/aqa/past-papers/", board: "AQA", subject: "Economics", level: "A-Level" },
+  { url: "/a-level/economics/edexcel-a/past-papers/", board: "Edexcel", subject: "Economics", level: "A-Level" },
+  { url: "/a-level/history/aqa/past-papers/", board: "AQA", subject: "History", level: "A-Level" },
+  { url: "/a-level/history/edexcel/past-papers/", board: "Edexcel", subject: "History", level: "A-Level" },
+  { url: "/a-level/geography/aqa/past-papers/", board: "AQA", subject: "Geography", level: "A-Level" },
+  { url: "/a-level/geography/edexcel/past-papers/", board: "Edexcel", subject: "Geography", level: "A-Level" },
+  { url: "/a-level/computer-science/aqa/past-papers/", board: "AQA", subject: "Computer Science", level: "A-Level" },
+  { url: "/a-level/computer-science/ocr/past-papers/", board: "OCR", subject: "Computer Science", level: "A-Level" },
+  { url: "/a-level/business/aqa/past-papers/", board: "AQA", subject: "Business", level: "A-Level" },
+  { url: "/a-level/business/edexcel/past-papers/", board: "Edexcel", subject: "Business", level: "A-Level" },
+  { url: "/a-level/sociology/aqa/past-papers/", board: "AQA", subject: "Sociology", level: "A-Level" },
+  { url: "/a-level/english-literature/aqa/past-papers/", board: "AQA", subject: "English Literature", level: "A-Level" },
+  { url: "/a-level/further-maths/edexcel/past-papers/", board: "Edexcel", subject: "Further Mathematics", level: "A-Level" },
+  { url: "/a-level/law/aqa/past-papers/", board: "AQA", subject: "Law", level: "A-Level" },
+  { url: "/a-level/politics/edexcel/past-papers/", board: "Edexcel", subject: "Politics", level: "A-Level" },
+];
+
+async function scrapeSME(): Promise<PaperEntry[]> {
+  const entries: PaperEntry[] = [];
+
+  for (const page of SME_PAGES) {
+    console.log(`  [${page.level}] ${page.subject} (${page.board})...`);
+    const html = await fetchPage(`${SME_BASE}${page.url}`);
+    if (!html) { console.log(`    skipped`); continue; }
+
+    // Extract direct exam board PDF URLs from the page links
+    // SaveMyExams embeds: href="/gcse/maths/aqa/past-papers/paper/ppr_XXX/?pdf=https%3A%2F%2Fwww.aqa.org.uk%2Ffiles%2F..."
+    const linkRegex = /href="[^"]*\?pdf=(https?%3A%2F%2F[^"&]+)(?:&amp;type=([^"&]+))?"/gi;
+    const qps: Map<string, { qp?: string; ms?: string; year: number; paperLabel: string }> = new Map();
+    let m;
+
+    while ((m = linkRegex.exec(html)) !== null) {
+      const pdfUrl = decodeURIComponent(m[1]);
+      const type = m[2] || "qp"; // default is question paper
+
+      if (type === "examiner-report" || type === "resource") continue;
+
+      // Try to extract paper group from the link path
+      const paperIdMatch = m[0].match(/paper\/ppr_([A-Za-z0-9]+)/);
+      const paperId = paperIdMatch ? paperIdMatch[1] : pdfUrl;
+
+      if (!qps.has(paperId)) {
+        // Try to determine year from surrounding context or URL
+        const yearMatch = pdfUrl.match(/(20\d{2})/);
+        const year = yearMatch ? parseInt(yearMatch[1]) : 0;
+        qps.set(paperId, { year, paperLabel: `Paper (${paperId.slice(0, 6)})` });
+      }
+
+      const entry = qps.get(paperId)!;
+      if (type === "ms") {
+        entry.ms = pdfUrl;
+      } else {
+        entry.qp = pdfUrl;
+      }
+    }
+
+    // Also try to find paper titles/years from visible text
+    // SaveMyExams shows paper titles like "June 2023 Paper 1" in the HTML
+    const titleRegex = /((?:June|November|January|May|March)\s+20\d{2})\s*[-–]\s*(Paper\s*\d[A-Z]?(?:\s*[-–]\s*(?:Higher|Foundation))?)/gi;
+    const titles: { session: string; year: number; label: string }[] = [];
+    while ((m = titleRegex.exec(html)) !== null) {
+      const yearMatch = m[1].match(/(20\d{2})/);
+      const sessionMatch = m[1].match(/(June|November|January|May|March)/i);
+      titles.push({
+        session: sessionMatch?.[1] || "June",
+        year: yearMatch ? parseInt(yearMatch[1]) : 0,
+        label: m[2].trim(),
+      });
+    }
+
+    let idx = 0;
+    for (const [, paper] of qps) {
+      if (!paper.qp) continue;
+      const title = titles[idx] || null;
+      const year = title?.year || paper.year;
+      if (year < 2010 || year > 2027) { idx++; continue; }
+
+      entries.push({
+        examBoard: page.board,
+        subject: page.subject,
+        level: page.level,
+        year,
+        session: title?.session || "June",
+        paperNumber: title?.label || paper.paperLabel,
+        pdfUrl: paper.qp,
+        markSchemeUrl: paper.ms,
+      });
+      idx++;
+    }
+
+    console.log(`    Found ${entries.length} papers so far`);
+    await delay(1200 + Math.random() * 800);
+  }
+
+  return entries;
+}
+
 async function main() {
   console.log("=== CONTRAIL PAST PAPER SCRAPER ===\n");
-  console.log("Scraping physicsandmathstutor.com...\n");
 
-  const entries = await scrapePMT();
-  console.log(`\nTotal raw QP entries: ${entries.length}`);
+  // Source 1: PMT
+  console.log("Scraping physicsandmathstutor.com...\n");
+  const pmtEntries = await scrapePMT();
+
+  // Source 2: SaveMyExams
+  console.log("\nScraping savemyexams.com...\n");
+  const smeEntries = await scrapeSME();
+
+  const entries = [...pmtEntries, ...smeEntries];
+  console.log(`\nTotal raw entries: ${entries.length} (PMT: ${pmtEntries.length}, SME: ${smeEntries.length})`);
 
   // Deduplicate
   const seen = new Set<string>();
