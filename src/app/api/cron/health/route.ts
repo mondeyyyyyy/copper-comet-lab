@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { checkAllAccountsHealth } from "@/lib/account-health";
 import { verifyCronSecret } from "@/lib/cron-auth";
 
+
+
 export async function POST(req: NextRequest) {
   try {
   const denied = verifyCronSecret(req);

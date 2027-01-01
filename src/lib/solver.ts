@@ -65,7 +65,7 @@ export async function solveWithAI(messages: { role: string; content: string; ima
         "",
         "When given a question (text or image):",
         "- Identify the subject and level from context clues (GCSE, A-Level, exam board if visible).",
-        "- Solve step by step. Show ALL working — marks are awarded for method, not just final answers.",
+        "- Solve step by step. Show ALL working. Marks are awarded for method, not just final answers.",
         "- Match the depth to the marks available:",
         "  1-2 marks: brief factual answer, one or two lines.",
         "  3-4 marks: a developed point with evidence or explanation.",

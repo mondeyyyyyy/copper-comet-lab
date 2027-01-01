@@ -317,7 +317,7 @@ const commands = [
   new SlashCommandBuilder().setName("history").setDescription("View your job history").addIntegerOption((o) => o.setName("days").setDescription("How many days back (default 7)").setRequired(false)),
   new SlashCommandBuilder().setName("setup").setDescription("Set up the Contrail channels in this server (admin only)"),
   new SlashCommandBuilder().setName("admin").setDescription("Admin commands").addSubcommand((s) => s.setName("stats").setDescription("Platform stats")).addSubcommand((s) => s.setName("capacity").setDescription("Platform capacity")).addSubcommand((s) => s.setName("codes").setDescription("Generate access codes").addStringOption((o) => o.setName("tier").setDescription("BASIC or PRO").setRequired(true)).addIntegerOption((o) => o.setName("days").setDescription("Duration in days").setRequired(true)).addIntegerOption((o) => o.setName("count").setDescription("Number of codes").setRequired(false))),
-  new SlashCommandBuilder().setName("mystats").setDescription("View your personal stats — jobs, hours saved, avg turnaround"),
+  new SlashCommandBuilder().setName("mystats").setDescription("View your personal stats - jobs, hours saved, avg turnaround"),
   new SlashCommandBuilder().setName("classroom").setDescription("View and manage Classroom assignments"),
   new SlashCommandBuilder().setName("approve").setDescription("Approve a completed Classroom assignment").addStringOption((o) => o.setName("id").setDescription("Assignment ID").setRequired(true)),
   new SlashCommandBuilder().setName("approveall").setDescription("Approve all reviewed Classroom assignments"),
@@ -409,7 +409,7 @@ async function handleDashboard(i: ChatInputCommandInteraction) {
     );
 
   if (recentJobs.length) {
-    embed.addFields({ name: "Recent Jobs", value: recentJobs.map((j) => `${statusEmoji(j.status)} **${j.platform}** — ${j.status}`).join("\n") });
+    embed.addFields({ name: "Recent Jobs", value: recentJobs.map((j) => `${statusEmoji(j.status)} **${j.platform}** - ${j.status}`).join("\n") });
   }
 
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -433,7 +433,7 @@ async function handleAccounts(i: ChatInputCommandInteraction) {
     .setColor(BRAND.color)
     .setDescription(accounts.map((a) => {
       const p = PLATFORMS[a.platform];
-      return `${p?.emoji ?? "📦"} **${p?.name ?? a.platform}** — ${a.nickname ?? "unnamed"} ${a.favourite ? "⭐" : ""}`;
+      return `${p?.emoji ?? "📦"} **${p?.name ?? a.platform}** - ${a.nickname ?? "unnamed"} ${a.favourite ? "⭐" : ""}`;
     }).join("\n"));
 
   return i.reply({ embeds: [embed] });
@@ -453,7 +453,7 @@ async function handleJobs(i: ChatInputCommandInteraction) {
       const p = PLATFORMS[j.platform];
       const pName = p?.name ?? j.platform;
       const time = `<t:${Math.floor(j.createdAt.getTime() / 1000)}:R>`;
-      return `${statusEmoji(j.status)} **${pName}** (${j.task}) — ${j.status} ${time}${j.progress ? ` — ${progressBar(j.progress)}` : ""}`;
+      return `${statusEmoji(j.status)} **${pName}** (${j.task}) - ${j.status} ${time}${j.progress ? ` — ${progressBar(j.progress)}` : ""}`;
     }).join("\n"));
 
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(

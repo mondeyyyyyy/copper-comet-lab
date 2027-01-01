@@ -40,7 +40,7 @@ export async function notifyJobComplete(userId: string, platform: string, status
     to: user.email,
     subject: `${platform} job ${emoji}`,
     text: `hey ${name}, your ${platform} job just ${emoji}. check your dashboard for details.`,
-    html: `<div style="font-family:monospace;padding:20px"><p>hey ${name},</p><p>your <b>${platform}</b> job just <b>${emoji}</b>.</p><p><a href="${process.env.NEXTAUTH_URL}/dashboard/jobs">check dashboard</a></p><p>— contrail</p></div>`,
+    html: `<div style="font-family:monospace;padding:20px"><p>hey ${name},</p><p>your <b>${platform}</b> job just <b>${emoji}</b>.</p><p><a href="${process.env.NEXTAUTH_URL}/dashboard/jobs">check dashboard</a></p><p>- contrail</p></div>`,
   });
 }
 
@@ -53,8 +53,8 @@ export async function notifyPaymentConfirmed(userId: string, tier: string) {
   await sendEmail({
     to: user.email,
     subject: `you're on ${tier}`,
-    text: `hey ${name}, payment confirmed — you're now on ${tier}. everything's unlocked.`,
-    html: `<div style="font-family:monospace;padding:20px"><p>hey ${name},</p><p>payment confirmed — you're now on <b>${tier}</b>.</p><p>everything's unlocked.</p><p><a href="${process.env.NEXTAUTH_URL}/dashboard">go to dashboard</a></p><p>— contrail</p></div>`,
+    text: `hey ${name}, payment confirmed, you're now on ${tier}. everything's unlocked.`,
+    html: `<div style="font-family:monospace;padding:20px"><p>hey ${name},</p><p>payment confirmed, you're now on <b>${tier}</b>.</p><p>everything's unlocked.</p><p><a href="${process.env.NEXTAUTH_URL}/dashboard">go to dashboard</a></p><p>- contrail</p></div>`,
   });
 }
 
@@ -68,7 +68,7 @@ export async function notifyDueDateWarning(userId: string, platform: string, due
     to: user.email,
     subject: `${platform} homework due soon`,
     text: `hey ${name}, you've got ${platform} homework due ${dueDate}. might want to run a job if you haven't already.`,
-    html: `<div style="font-family:monospace;padding:20px"><p>hey ${name},</p><p>you've got <b>${platform}</b> homework due <b>${dueDate}</b>.</p><p>might want to run a job if you haven't already.</p><p><a href="${process.env.NEXTAUTH_URL}/dashboard/jobs">run a job</a></p><p>— contrail</p></div>`,
+    html: `<div style="font-family:monospace;padding:20px"><p>hey ${name},</p><p>you've got <b>${platform}</b> homework due <b>${dueDate}</b>.</p><p>might want to run a job if you haven't already.</p><p><a href="${process.env.NEXTAUTH_URL}/dashboard/jobs">run a job</a></p><p>- contrail</p></div>`,
   });
 }
 
@@ -80,6 +80,6 @@ export async function notifyAccountHealthIssue(userId: string, platform: string,
     to: user.email,
     subject: `${platform} account issue`,
     text: `hey ${user.name ?? "there"}, your ${platform} account has an issue: ${issue}. might need to re-link it.`,
-    html: `<div style="font-family:monospace;padding:20px"><p>hey ${user.name ?? "there"},</p><p>your <b>${platform}</b> account has an issue: ${issue}</p><p>might need to re-link it.</p><p><a href="${process.env.NEXTAUTH_URL}/dashboard/accounts">check accounts</a></p><p>— contrail</p></div>`,
+    html: `<div style="font-family:monospace;padding:20px"><p>hey ${user.name ?? "there"},</p><p>your <b>${platform}</b> account has an issue: ${issue}</p><p>might need to re-link it.</p><p><a href="${process.env.NEXTAUTH_URL}/dashboard/accounts">check accounts</a></p><p>- contrail</p></div>`,
   });
 }

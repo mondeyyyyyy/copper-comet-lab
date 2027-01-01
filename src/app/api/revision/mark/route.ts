@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { requireActiveTier } from "@/lib/auth";
+import { requireActiveTier, requireAuth } from "@/lib/auth";
 
 export async function POST(req: Request) {
-  try { await requireActiveTier(); } catch { return NextResponse.json({ error: "Unauthorized" }, { status: 401 }); }
+  try {
+    await requireAuth(); await requireActiveTier(); } catch { return NextResponse.json({ error: "Unauthorized" }, { status: 401 }); }
 
   const { subject, board, level, questions, answers } = await req.json();
 

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAuth, requireActiveTier } from "@/lib/auth";
+import { requireActiveTier, requireAuth } from "@/lib/auth";
 import { generateFlashcardPrompt, parseFlashcards } from "@/lib/flashcard-generator";
 import Anthropic from "@anthropic-ai/sdk";
 

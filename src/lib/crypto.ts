@@ -36,7 +36,7 @@ export function encrypt(plaintext: string, userId: string): string {
 export function decrypt(ciphertext: string, userId: string): string {
   const parts = ciphertext.split(":");
   if (parts.length !== 3) {
-    throw new Error("Decryption failed — invalid ciphertext format");
+    throw new Error("Decryption failed: invalid ciphertext format");
   }
 
   const key = deriveKey(userId);
@@ -55,7 +55,7 @@ export function decrypt(ciphertext: string, userId: string): string {
     return decrypted;
   } catch {
     throw new Error(
-      "Decryption failed — ENCRYPTION_KEY may have changed or data is corrupt"
+      "Decryption failed: ENCRYPTION_KEY may have changed or data is corrupt"
     );
   }
 }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { getSession, requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
 const BUILT_IN_THEMES = [
@@ -15,6 +15,7 @@ const BUILT_IN_THEMES = [
 
 export async function GET() {
   try {
+    await requireAuth();
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -40,6 +41,7 @@ export async function GET() {
 
 export async function PUT(req: NextRequest) {
   try {
+    await requireAuth();
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 

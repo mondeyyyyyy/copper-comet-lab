@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { getSession, requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
 const REFERRAL_CREDIT = 1.0; // £1 off next month for both parties
 
 export async function POST(req: NextRequest) {
   try {
+    await requireAuth();
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -53,6 +54,7 @@ export async function POST(req: NextRequest) {
 
 export async function GET() {
   try {
+    await requireAuth();
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 

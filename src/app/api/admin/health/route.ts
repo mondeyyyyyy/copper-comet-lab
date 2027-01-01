@@ -4,12 +4,12 @@ import { db } from "@/lib/db";
 import * as senai from "@/lib/senai";
 
 export async function GET() {
-  try { await requireAdmin(); } catch { return NextResponse.json({ error: "Forbidden" }, { status: 403 }); }
+  await requireAdmin();
 
   const checks: Record<string, { status: string; detail?: string }> = {};
 
   try {
-    await db.$queryRawUnsafe("SELECT 1");
+    await db.$queryRaw`SELECT 1`;
     checks.database = { status: "ok" };
   } catch (e) {
     checks.database = { status: "down", detail: e instanceof Error ? e.message : "unknown" };

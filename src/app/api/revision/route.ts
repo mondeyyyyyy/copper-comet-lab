@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession, requireActiveTier } from "@/lib/auth";
+import { getSession, requireActiveTier, requireAuth } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
-  try { await requireActiveTier(); } catch { return NextResponse.json({ error: "Subscription required" }, { status: 403 }); }
+  try {
+    await requireAuth(); await requireActiveTier(); } catch { return NextResponse.json({ error: "Subscription required" }, { status: 403 }); }
 
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

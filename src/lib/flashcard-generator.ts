@@ -9,7 +9,7 @@ export interface Flashcard {
 export function generateFlashcardPrompt(subject: string, topic: string, count: number, level: string): string {
   return `Generate ${count} revision flashcards for ${level} ${subject} on the topic "${topic}".
 
-Each flashcard has a front (question) and back (answer). Keep answers concise — max 2 sentences.
+Each flashcard has a front (question) and back (answer). Keep answers concise, max 2 sentences.
 
 Mix question types:
 - Define key terms

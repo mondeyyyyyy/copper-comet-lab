@@ -5,14 +5,19 @@ export default withAuth(
   function middleware(req) {
     const { pathname } = req.nextUrl;
 
-    const publicPages = ["/", "/login", "/register", "/redeem", "/expired", "/status", "/reset", "/privacy", "/terms"];
-    if (publicPages.includes(pathname)) {
-      const res = NextResponse.next();
+    function setSecurityHeaders(res: NextResponse) {
       res.headers.set("X-Frame-Options", "DENY");
       res.headers.set("X-Content-Type-Options", "nosniff");
       res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
       res.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+      res.headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
+      res.headers.set("X-DNS-Prefetch-Control", "off");
       return res;
+    }
+
+    const publicPages = ["/", "/login", "/register", "/redeem", "/expired", "/status", "/reset", "/privacy", "/terms"];
+    if (publicPages.includes(pathname)) {
+      return setSecurityHeaders(NextResponse.next());
     }
 
     const token = req.nextauth.token;
@@ -37,12 +42,7 @@ export default withAuth(
       return NextResponse.redirect(new URL("/dashboard", req.url));
     }
 
-    const res = NextResponse.next();
-    res.headers.set("X-Frame-Options", "DENY");
-    res.headers.set("X-Content-Type-Options", "nosniff");
-    res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-    res.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-    return res;
+    return setSecurityHeaders(NextResponse.next());
   },
   {
     callbacks: {

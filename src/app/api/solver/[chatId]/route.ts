@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { getSession, requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { addMessage, getChatMessages, solveWithAI, checkSolverLimit } from "@/lib/solver";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ chatId: string }> }) {
   try {
+    await requireAuth();
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -21,6 +22,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ cha
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ chatId: string }> }) {
   try {
+    await requireAuth();
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 

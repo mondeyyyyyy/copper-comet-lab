@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { getSession, requireAuth } from "@/lib/auth";
 import { redeemCode } from "@/lib/codes";
 
 const redeemAttempts = new Map<string, { count: number; resetAt: number }>();
 
 export async function POST(req: Request) {
   try {
+    await requireAuth();
   const session = await getSession();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

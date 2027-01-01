@@ -1,10 +1,11 @@
+import { getSession, requireAdmin } from "@/lib/auth";
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
 import * as senai from "@/lib/senai";
 import { prisma } from "@/lib/db";
 
 export async function GET() {
   try {
+    await requireAdmin();
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 

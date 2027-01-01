@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAuth, requireActiveTier } from "@/lib/auth";
+import { requireActiveTier, requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
 
 export async function POST() {

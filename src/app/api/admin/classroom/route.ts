@@ -3,7 +3,7 @@ import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 
 export async function GET() {
-  try { await requireAdmin(); } catch { return NextResponse.json({ error: "Forbidden" }, { status: 403 }); }
+  await requireAdmin();
 
   const drafts = await db.classroomDraft.findMany({
     orderBy: { createdAt: "desc" },
