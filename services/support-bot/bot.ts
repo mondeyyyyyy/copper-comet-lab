@@ -28,7 +28,7 @@ const historyTimers = new Map<string, NodeJS.Timeout>();
 const cooldowns = new Map<string, number>();
 const COOLDOWN_MS = 1500;
 
-const DELTA_API_BASE = process.env.DELTA_API_URL ?? "http://localhost:3000";
+const DELTA_API_BASE = process.env.CONTRAIL_API_URL ?? "http://localhost:3000";
 const DELTA_CRON_SECRET = process.env.CRON_SECRET ?? "";
 
 interface LiveStatus {
