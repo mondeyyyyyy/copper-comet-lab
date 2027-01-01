@@ -120,7 +120,7 @@ async function scrapePMT(): Promise<PaperEntry[]> {
     }
 
     // Step 2: Visit each sub-page for PDF links
-    for (const sub of subPages) {
+    for (const sub of Array.from(subPages)) {
       await delay(800 + Math.random() * 400);
       const subHtml = await fetchPage(sub);
       if (!subHtml) continue;
@@ -335,7 +335,7 @@ async function scrapeSME(): Promise<PaperEntry[]> {
     }
 
     let idx = 0;
-    for (const [, paper] of qps) {
+    for (const [, paper] of Array.from(qps)) {
       if (!paper.qp) continue;
       const title = titles[idx] || null;
       const year = title?.year || paper.year;
