@@ -332,6 +332,15 @@ const commands = [
   new SlashCommandBuilder().setName("catchup").setDescription("Queue all overdue work"),
   new SlashCommandBuilder().setName("flashcards").setDescription("Generate revision flashcards").addStringOption((o) => o.setName("subject").setDescription("Subject").setRequired(true)).addStringOption((o) => o.setName("topic").setDescription("Topic").setRequired(true)),
   new SlashCommandBuilder().setName("emergency").setDescription("Cancel all running and queued jobs"),
+  new SlashCommandBuilder().setName("settings").setDescription("View or update your Contrail settings")
+    .addSubcommand((s) => s.setName("view").setDescription("View your current settings"))
+    .addSubcommand((s) => s.setName("year").setDescription("Set your year group").addIntegerOption((o) => o.setName("group").setDescription("Year 7-13").setRequired(true).setMinValue(7).setMaxValue(13)))
+    .addSubcommand((s) => s.setName("examboard").setDescription("Set your exam board").addStringOption((o) => o.setName("board").setDescription("AQA, Edexcel, OCR, WJEC, Eduqas, CCEA, SQA, CIE").setRequired(true).addChoices({ name: "AQA", value: "AQA" }, { name: "Edexcel", value: "Edexcel" }, { name: "OCR", value: "OCR" }, { name: "WJEC", value: "WJEC" }, { name: "Eduqas", value: "Eduqas" }, { name: "CCEA", value: "CCEA" }, { name: "SQA", value: "SQA" }, { name: "CIE", value: "CIE" })))
+    .addSubcommand((s) => s.setName("spag").setDescription("Set your SPaG level (1=messy, 5=clean)").addIntegerOption((o) => o.setName("level").setDescription("1-5").setRequired(true).setMinValue(1).setMaxValue(5)))
+    .addSubcommand((s) => s.setName("textbook").setDescription("Set a textbook for a subject").addStringOption((o) => o.setName("subject").setDescription("Subject name (e.g. English, Maths, Biology)").setRequired(true)).addStringOption((o) => o.setName("book").setDescription("Textbook name (e.g. CGP Biology, Hodder AQA Geography)").setRequired(true))),
+  new SlashCommandBuilder().setName("style").setDescription("Upload a writing sample for style matching")
+    .addStringOption((o) => o.setName("subject").setDescription("Subject this writing is from").setRequired(true))
+    .addStringOption((o) => o.setName("text").setDescription("Paste your writing sample (min 100 chars)").setRequired(true)),
 ];
 
 // ── Slash Command Handlers ──
@@ -3134,7 +3143,7 @@ client.on("interactionCreate", async (interaction) => {
         approveall: handleApproveAll, preview: handlePreview, theme: handleTheme, health: handleHealth, pay: handlePay,
         ticket: handleSlashTicket, papers: handleSlashPapers, poll: handleSlashPoll,
         quickrun: handleSlashQuickRun, catchup: handleSlashCatchUp, flashcards: handleSlashFlashcards,
-        emergency: handleSlashEmergency,
+        emergency: handleSlashEmergency, settings: handleSlashSettings, style: handleSlashStyle,
       };
       const handler = handlers[interaction.commandName];
       if (handler) await handler(interaction);

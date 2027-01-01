@@ -173,9 +173,17 @@ export async function generateDraft(
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { spagLevel: true },
+    select: { spagLevel: true, yearGroup: true, examBoard: true },
   });
   const spagPrompt = SPAG_PROMPTS[user?.spagLevel ?? 3] ?? SPAG_PROMPTS[3];
+
+  let studentContext = "";
+  if (user?.yearGroup) {
+    const keyStage = user.yearGroup <= 9 ? "KS3" : user.yearGroup <= 11 ? "KS4 (GCSE)" : "KS5 (A-Level)";
+    studentContext = `The student is in Year ${user.yearGroup} (${keyStage}).`;
+    if (user.examBoard) studentContext += ` Their exam board is ${user.examBoard}.`;
+    studentContext += ` Write at the level expected for this year group. A Year 7 answer should be simpler and shorter than a Year 11 answer. A Year 12/13 answer should be more analytical and use more sophisticated subject vocabulary than GCSE.`;
+  }
 
   const seed = generateVariationSeed(userId, assignment.id);
   const variationPrompt = buildVariationPrompt(seed, assignment.courseName);
@@ -252,6 +260,7 @@ export async function generateDraft(
         `- DO include the kind of minor imperfections real students make: slightly repetitive phrasing, an obvious point stated anyway, a conclusion that partly restates the intro.`,
         `- Avoid bullet points unless the assignment asks for them.`,
         `The subject is "${assignment.courseName}".`,
+        studentContext,
         spagPrompt,
         variationPrompt,
         textbookPrompt,
