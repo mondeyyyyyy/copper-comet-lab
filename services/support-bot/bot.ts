@@ -122,7 +122,11 @@ async function fetchPlatformStatus(): Promise<LiveStatus | null> {
       }).catch(() => null),
     ]);
 
-    const statusData = statusRes.ok ? await statusRes.json() : null;
+    let statusData = null;
+    if (statusRes.ok) {
+      const text = await statusRes.text();
+      try { statusData = JSON.parse(text); } catch { /* html response, ignore */ }
+    }
 
     const platforms: Record<string, { status: string; successRate: number }> =
       {};
@@ -145,13 +149,16 @@ async function fetchPlatformStatus(): Promise<LiveStatus | null> {
     let capacity = { jobs: 0, maxJobs: 50, pct: 0 };
 
     if (analyticsRes?.ok) {
-      const analytics = await analyticsRes.json();
+      let analytics: any = null;
+      try { const t = await analyticsRes.text(); analytics = JSON.parse(t); } catch {}
+      if (!analytics) { /* skip */ } else {
       totalUsers = analytics.totalUsers ?? 0;
       proUsers = analytics.proUsers ?? 0;
       activeJobs = analytics.activeJobs ?? 0;
       queuedJobs = analytics.queuedJobs ?? 0;
       if (analytics.capacity) {
         capacity = analytics.capacity;
+      }
       }
     }
 
