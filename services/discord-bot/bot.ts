@@ -33,7 +33,8 @@ const ADMIN_IDS = (process.env.ADMIN_DISCORD_IDS ?? "").split(",").map((s) => s.
 const BRIDGE_URL = process.env.SENAI_BRIDGE_URL ?? "http://localhost:3001";
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers],
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.DirectMessages, GatewayIntentBits.DirectMessageReactions],
+  partials: [0, 1, 2],
 });
 
 // ── Platform definitions ──
@@ -313,6 +314,7 @@ const commands = [
   new SlashCommandBuilder().setName("approveall").setDescription("Approve all reviewed Classroom assignments"),
   new SlashCommandBuilder().setName("theme").setDescription("Set your embed theme preference").addStringOption((o) => o.setName("mode").setDescription("LIGHT, DARK, or AUTO").setRequired(true)),
   new SlashCommandBuilder().setName("health").setDescription("View platform health dashboard"),
+  new SlashCommandBuilder().setName("pay").setDescription("Get payment details to upgrade your tier").setDMPermission(true),
 ];
 
 // ── Slash Command Handlers ──
@@ -1725,6 +1727,41 @@ async function handleHealth(i: ChatInputCommandInteraction) {
   await i.editReply({ embeds: [embed] });
 }
 
+async function handlePay(i: ChatInputCommandInteraction) {
+  await i.deferReply({ ephemeral: true });
+  const user = await getUserByDiscord(i.user.id);
+  const username = user ? (user.name ?? user.email.split("@")[0]) : i.user.username;
+  const ref = `CTRL-${username.toUpperCase().slice(0, 8)}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+
+  const tierEmbed = new EmbedBuilder()
+    .setTitle("PAYMENT")
+    .setColor(BRAND.color)
+    .setDescription("pick a tier and send a bank transfer.")
+    .addFields(
+      { name: "STARTER — £5/month", value: "classroom engine, solver (10/day), past paper vault." },
+      { name: "PLUS — £10/month", value: "everything in starter + platform automation (3/day), unlimited solver." },
+      { name: "EXAM PASS — £15 one-off", value: "plus features for 2 months during exam season." },
+    );
+
+  const detailsEmbed = new EmbedBuilder()
+    .setTitle("BANK DETAILS")
+    .setColor(BRAND.color)
+    .addFields(
+      { name: "Sort Code", value: `\`${SORT_CODE}\``, inline: true },
+      { name: "Account No.", value: `\`${ACCOUNT_NO}\``, inline: true },
+      { name: "Name", value: `\`${ACCOUNT_HOLDER}\``, inline: true },
+      { name: "Your Reference", value: `\`${ref}\``, inline: false },
+    )
+    .setFooter({ text: "use the EXACT reference or we cant match your payment." });
+
+  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId(`dm_pay_copy_${ref}`).setLabel("COPY ALL DETAILS").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId("dm_pay_sent").setLabel("IVE SENT IT").setStyle(ButtonStyle.Success),
+  );
+
+  await i.editReply({ embeds: [tierEmbed, detailsEmbed], components: [row] });
+}
+
 // ── Hub Schedules handler ──
 
 async function handleHubSchedules(i: ButtonInteraction) {
@@ -2290,11 +2327,135 @@ export async function sendCapacityAlert(channelId: string, usage: { jobs: number
 }
 
 // ══════════════════════════════════════════════════════════
+// DM PAYMENT + SUPPORT FLOW
+// ══════════════════════════════════════════════════════════
+
+const SORT_CODE = "40-47-XX";
+const ACCOUNT_NO = "1234XXXX";
+const ACCOUNT_HOLDER = "Contrail";
+
+const DM_COMMANDS: Record<string, string> = {
+  help: "what you can do in DMs",
+  pay: "get payment details for a tier",
+  status: "check your account status",
+  link: "link your discord to contrail",
+  support: "open a support thread",
+};
+
+async function handleDMMessage(message: Message) {
+  const content = message.content.toLowerCase().trim();
+  const user = await getUserByDiscord(message.author.id);
+
+  if (content === `${PREFIX}help` || content === "help" || content === "hi" || content === "hey") {
+    const lines = Object.entries(DM_COMMANDS).map(([cmd, desc]) => `\`${PREFIX}${cmd}\` — ${desc}`);
+    const embed = new EmbedBuilder()
+      .setTitle("DM COMMANDS")
+      .setColor(BRAND.color)
+      .setDescription(lines.join("\n"))
+      .setFooter({ text: "you can also use slash commands here" });
+    await message.reply({ embeds: [embed] });
+    return;
+  }
+
+  if (content === `${PREFIX}pay` || content === "pay" || content.startsWith(`${PREFIX}pay`)) {
+    const ref = user
+      ? `CTRL-${(user.name ?? user.email.split("@")[0]).toUpperCase().slice(0, 8)}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`
+      : `CTRL-${message.author.username.toUpperCase().slice(0, 8)}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+
+    const tierEmbed = new EmbedBuilder()
+      .setTitle("PAYMENT")
+      .setColor(BRAND.color)
+      .setDescription("pick a tier and send a bank transfer. tap the buttons below to copy each field.");
+
+    const tiers = [
+      { name: "STARTER — £5/month", value: "classroom engine, solver (10/day), past paper vault. no platform automation." },
+      { name: "PLUS — £10/month", value: "everything in starter + platform automation (3/day), unlimited solver, revision tools." },
+      { name: "EXAM PASS — £15 one-off", value: "plus features for 2 months during exam season (apr-jun)." },
+    ];
+    tiers.forEach((t) => tierEmbed.addFields(t));
+
+    const detailsEmbed = new EmbedBuilder()
+      .setTitle("BANK DETAILS")
+      .setColor(BRAND.color)
+      .addFields(
+        { name: "Sort Code", value: `\`${SORT_CODE}\``, inline: true },
+        { name: "Account No.", value: `\`${ACCOUNT_NO}\``, inline: true },
+        { name: "Name", value: `\`${ACCOUNT_HOLDER}\``, inline: true },
+        { name: "Your Reference", value: `\`${ref}\``, inline: false },
+      )
+      .setFooter({ text: "use the EXACT reference or we cant match your payment. tap the code blocks to copy." });
+
+    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder().setCustomId(`dm_pay_copy_${ref}`).setLabel("COPY ALL DETAILS").setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId("dm_pay_sent").setLabel("IVE SENT IT").setStyle(ButtonStyle.Success),
+    );
+
+    await message.reply({ embeds: [tierEmbed, detailsEmbed], components: [row] });
+    return;
+  }
+
+  if (content === `${PREFIX}status` || content === "status") {
+    if (!user) {
+      await message.reply("you havent linked your account yet. use `?link` or `/link` to connect.");
+      return;
+    }
+    const jobCount = await prisma.job.count({ where: { userId: user.id } });
+    const completed = await prisma.job.count({ where: { userId: user.id, status: "COMPLETED" } });
+    const hoursSaved = await prisma.job.aggregate({ where: { userId: user.id, status: "COMPLETED" }, _sum: { hoursSaved: true } });
+    const schedCount = await prisma.schedule.count({ where: { userId: user.id } });
+
+    const embed = new EmbedBuilder()
+      .setTitle("YOUR ACCOUNT")
+      .setColor(BRAND.color)
+      .addFields(
+        { name: "Tier", value: `${tierEmoji(user.tier)} ${user.tier}`, inline: true },
+        { name: "Credits", value: `${user.credits}`, inline: true },
+        { name: "Jobs", value: `${completed}/${jobCount}`, inline: true },
+        { name: "Schedules", value: `${schedCount}`, inline: true },
+        { name: "Hours Saved", value: `${(hoursSaved._sum.hoursSaved ?? 0).toFixed(1)}h`, inline: true },
+        { name: "Holiday Mode", value: user.holidayMode ? "on" : "off", inline: true },
+      );
+
+    if (user.tierExpiresAt) {
+      embed.addFields({ name: "Expires", value: `<t:${Math.floor(user.tierExpiresAt.getTime() / 1000)}:R>`, inline: true });
+    }
+
+    await message.reply({ embeds: [embed] });
+    return;
+  }
+
+  if (content === `${PREFIX}support` || content === "support") {
+    const embed = new EmbedBuilder()
+      .setTitle("SUPPORT")
+      .setColor(BRAND.color)
+      .setDescription("you can ask questions here in DMs and rio will get back to you. for urgent stuff, open a ticket in the discord server.");
+    await message.reply({ embeds: [embed] });
+    return;
+  }
+
+  if (content.startsWith(PREFIX)) {
+    await handlePrefixCommand(message);
+    return;
+  }
+
+  const embed = new EmbedBuilder()
+    .setColor(BRAND.color)
+    .setDescription(`not sure what you mean. type \`${PREFIX}help\` to see what you can do here.`);
+  await message.reply({ embeds: [embed] });
+}
+
+// ══════════════════════════════════════════════════════════
 // EVENT ROUTING
 // ══════════════════════════════════════════════════════════
 
 client.on("messageCreate", async (message) => {
   if (message.author.bot) return;
+
+  if (!message.guild) {
+    await handleDMMessage(message);
+    return;
+  }
+
   await handleAfkMentions(message);
   if (message.content.startsWith(PREFIX)) await handlePrefixCommand(message);
 });
@@ -2309,7 +2470,7 @@ client.on("interactionCreate", async (interaction) => {
         stats: handleStats, settings: handleSettings, redeem: handleRedeem, solver: handleSolver,
         status: handleStatus, referral: handleReferral, history: handleHistory, setup: handleSetup,
         admin: handleAdmin, mystats: handleMyStats, classroom: handleClassroom, approve: handleApprove,
-        approveall: handleApproveAll, theme: handleTheme, health: handleHealth,
+        approveall: handleApproveAll, theme: handleTheme, health: handleHealth, pay: handlePay,
       };
       const handler = handlers[interaction.commandName];
       if (handler) await handler(interaction);
@@ -2320,7 +2481,27 @@ client.on("interactionCreate", async (interaction) => {
       const id = interaction.customId;
       const user = await getUserByDiscord(interaction.user.id);
 
-      if (id === "btn_runall" || id === "queue_run_all") await handleRunAll(interaction);
+      if (id.startsWith("dm_pay_copy_")) {
+        const ref = id.replace("dm_pay_copy_", "");
+        const block = `Sort code: ${SORT_CODE}\nAccount: ${ACCOUNT_NO}\nName: ${ACCOUNT_HOLDER}\nReference: ${ref}`;
+        await interaction.reply({ content: `\`\`\`\n${block}\n\`\`\`\ncopy that and paste it into your banking app.`, ephemeral: true });
+      }
+      else if (id === "dm_pay_sent") {
+        const dmUser = await getUserByDiscord(interaction.user.id);
+        if (!dmUser) {
+          await interaction.reply({ content: "link your account first with `/link` so we can match your payment.", ephemeral: true });
+        } else {
+          await interaction.reply({ content: "nice one. payments are checked manually so give it up to 24 hours. youll get a dm when its confirmed.", ephemeral: true });
+          for (const adminId of ADMIN_IDS) {
+            if (!adminId) continue;
+            try {
+              const admin = await client.users.fetch(adminId);
+              await admin.send(`💰 **Payment notification**: <@${interaction.user.id}> (${dmUser.email}) says they've sent a payment. Check the bank.`);
+            } catch { /* admin DMs off */ }
+          }
+        }
+      }
+      else if (id === "btn_runall" || id === "queue_run_all") await handleRunAll(interaction);
       else if (id === "btn_toggle_holiday" && user) {
         await prisma.user.update({ where: { id: user.id }, data: { holidayMode: !user.holidayMode } });
         await interaction.reply({ content: `🏖️ Holiday mode **${!user.holidayMode ? "on" : "off"}**`, ephemeral: true });
