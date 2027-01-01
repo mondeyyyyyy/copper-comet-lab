@@ -6,7 +6,7 @@ export default withAuth(
     const { pathname } = req.nextUrl;
 
     const publicPages = ["/", "/login", "/register", "/redeem", "/expired", "/status", "/reset"];
-    if (publicPages.includes(pathname) || pathname.startsWith("/papers")) {
+    if (publicPages.includes(pathname)) {
       return NextResponse.next();
     }
 
@@ -19,7 +19,7 @@ export default withAuth(
       token.tier === "EXPIRED" ||
       (token.tierExpiresAt && new Date(token.tierExpiresAt as string) < new Date());
 
-    if (isExpired && !pathname.startsWith("/expired") && !pathname.startsWith("/redeem")) {
+    if (isExpired && !pathname.startsWith("/expired") && !pathname.startsWith("/redeem") && !pathname.startsWith("/dashboard/payments")) {
       return NextResponse.redirect(new URL("/expired", req.url));
     }
 
@@ -46,7 +46,6 @@ export default withAuth(
           pathname === "/expired" ||
           pathname === "/reset" ||
           pathname.startsWith("/status") ||
-          pathname.startsWith("/papers") ||
           pathname.startsWith("/api/auth") ||
           pathname.startsWith("/api/status") ||
           pathname.startsWith("/api/waitlist") ||

@@ -41,12 +41,20 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Too many jobs, slow down" }, { status: 429 });
   }
 
+  const fullUser = await db.user.findUnique({ where: { id: user.id }, select: { credits: true, tier: true } });
+  if (!fullUser) return NextResponse.json({ error: "User not found" }, { status: 404 });
+
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
   const todayJobs = await db.job.count({ where: { userId: user.id, createdAt: { gte: todayStart } } });
-  const dailyLimit = user.tier === "PLUS" || user.tier === "EXAM_PASS" ? 3 : 0;
-  if (user.tier !== "ADMIN" && todayJobs >= dailyLimit) {
-    return NextResponse.json({ error: "Daily job limit reached" }, { status: 429 });
+  const dailyLimit = fullUser.tier === "PLUS" || fullUser.tier === "EXAM_PASS" ? 3 : 0;
+  const usingCredit = todayJobs >= dailyLimit && fullUser.credits > 0;
+  if (user.tier !== "ADMIN" && todayJobs >= dailyLimit && !usingCredit) {
+    return NextResponse.json({ error: "Daily job limit reached. Buy credits for extra jobs." }, { status: 429 });
+  }
+
+  if (usingCredit) {
+    await db.user.update({ where: { id: user.id }, data: { credits: { decrement: 1 } } });
   }
 
   const body = await req.json();

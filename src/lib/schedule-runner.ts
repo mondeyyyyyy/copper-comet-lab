@@ -13,7 +13,7 @@ export async function processSchedules() {
       user: {
         holidayMode: false,
         examMode: false,
-        tier: { not: "EXPIRED" },
+        tier: { in: ["PLUS", "EXAM_PASS"] },
       },
     },
     include: { user: true, account: true },

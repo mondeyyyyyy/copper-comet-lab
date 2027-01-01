@@ -1,6 +1,7 @@
 import { prisma } from "./db";
 import { getResolvedSettings, PlatformSettingsData } from "./settings";
 import { publishJobUpdate, publishAdminAlert } from "./events";
+import { notifyJobComplete } from "./email";
 import * as senai from "./senai";
 
 const PROXY_LIST = (process.env.PROXY_LIST ?? "").split(",").filter(Boolean);
@@ -223,6 +224,7 @@ async function executeJob(jobId: string) {
     });
 
     publishJobUpdate(job.userId, jobId, { status: "COMPLETED", progress: 100, result });
+    notifyJobComplete(job.userId, job.platform, "completed").catch(() => {});
 
     await prisma.activityLog.create({
       data: {
@@ -263,6 +265,7 @@ async function executeJob(jobId: string) {
         data: { status: "FAILED", result: { error: message, retryCount } as object },
       });
       publishJobUpdate(job.userId, jobId, { status: "FAILED", error: message });
+      notifyJobComplete(job.userId, job.platform, "failed").catch(() => {});
       await prisma.activityLog.create({
         data: {
           userId: job.userId,

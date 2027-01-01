@@ -17,11 +17,15 @@ export default function ExpiredPage() {
 
         <div className="rounded-md border border-border bg-card p-6 space-y-4">
           <p className="text-sm text-muted-foreground">
-            Your trial or subscription has ended. Redeem an access code to continue using Contrail.
+            Your trial or subscription has ended. Pay or redeem an access code to continue.
           </p>
 
+          <Link href="/dashboard/payments">
+            <Button className="w-full">Pay for a plan</Button>
+          </Link>
+
           <Link href="/redeem">
-            <Button className="w-full">Redeem access code</Button>
+            <Button variant="outline" className="w-full">Redeem access code</Button>
           </Link>
         </div>
 

@@ -86,7 +86,7 @@ export const authOptions: NextAuthOptions = {
               passwordHash: "",
               name: user.name ?? null,
               discordId: account.providerAccountId,
-              tier: "PLUS",
+              tier: "TRIAL",
               tierExpiresAt: trialEnds,
               trialUsed: true,
               referralCode,

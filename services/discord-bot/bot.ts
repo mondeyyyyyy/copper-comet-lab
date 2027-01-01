@@ -1115,12 +1115,11 @@ async function handleMyHub(i: ButtonInteraction) {
   const user = await getUserByDiscord(i.user.id);
   if (!user) return i.reply({ content: "Link your Contrail account first with `/link`", ephemeral: true });
 
-  const [jobCount, accountCount, scheduleCount, hoursSaved, groupCount] = await Promise.all([
+  const [jobCount, accountCount, scheduleCount, hoursSaved] = await Promise.all([
     prisma.job.count({ where: { userId: user.id, status: "COMPLETED" } }),
     prisma.connectedAccount.count({ where: { userId: user.id } }),
     prisma.schedule.count({ where: { userId: user.id } }),
     prisma.job.aggregate({ where: { userId: user.id, status: "COMPLETED" }, _sum: { hoursSaved: true } }),
-    prisma.group.count({ where: { userId: user.id } }),
   ]);
   const todaySlots = await prisma.job.count({ where: { userId: user.id, createdAt: { gte: new Date(new Date().setHours(0, 0, 0, 0)) } } });
 
@@ -1145,7 +1144,7 @@ async function handleMyHub(i: ButtonInteraction) {
   const row2 = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder().setCustomId("hub_accounts").setLabel(`Accounts (${accountCount})`).setStyle(ButtonStyle.Secondary).setEmoji("👤"),
     new ButtonBuilder().setCustomId("hub_schedules").setLabel(`Schedules (${scheduleCount} of 46)`).setStyle(ButtonStyle.Secondary).setEmoji("🕐"),
-    new ButtonBuilder().setCustomId("hub_groups").setLabel(`Groups (${groupCount})`).setStyle(ButtonStyle.Secondary).setEmoji("📁"),
+    new ButtonBuilder().setCustomId("hub_groups").setLabel("Groups").setStyle(ButtonStyle.Secondary).setEmoji("📁"),
   );
 
   const row3 = new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -1481,7 +1480,7 @@ async function handleSettingsDropdown(i: StringSelectMenuInteraction) {
 
   await prisma.connectedAccount.update({
     where: { id: accountId },
-    data: { settingsOverrides: { ...existing, taskSettings } },
+    data: { settingsOverrides: { ...existing, taskSettings } as Record<string, unknown> as never },
   });
 
   const p = PLATFORMS[account.platform];
@@ -1508,7 +1507,7 @@ async function handleCustomTimeModal(i: ModalSubmitInteraction, accountId: strin
 
   await prisma.connectedAccount.update({
     where: { id: accountId },
-    data: { settingsOverrides: { ...existing, taskSettings } },
+    data: { settingsOverrides: { ...existing, taskSettings } as Record<string, unknown> as never },
   });
 
   const mins = Math.floor(seconds / 60);
@@ -2292,7 +2291,7 @@ async function handlePrefixCommand(message: Message) {
 
         const timeout = setTimeout(async () => {
           reminders.delete(message.author.id);
-          await message.author.send(`⏰ Reminder: **${reminderMsg}**`).catch(() => { message.channel.send(`<@${message.author.id}> ⏰ Reminder: **${reminderMsg}**`); });
+          await message.author.send(`⏰ Reminder: **${reminderMsg}**`).catch(() => { if ("send" in message.channel) (message.channel as { send: (c: string) => Promise<unknown> }).send(`<@${message.author.id}> ⏰ Reminder: **${reminderMsg}**`); });
         }, ms);
 
         reminders.set(message.author.id, timeout);
@@ -2753,7 +2752,7 @@ export async function sendCapacityAlert(channelId: string, usage: { jobs: number
     .setDescription(`Daily jobs: **${usage.jobs}/${usage.limit}** (${progressBar(Math.round((usage.jobs / usage.limit) * 100))})\nConsider buying more capacity.`)
     .setTimestamp();
 
-  await (channel as { send: (opts: unknown) => Promise<void> }).send({ embeds: [embed] });
+  if ("send" in channel) await (channel as unknown as { send: (opts: unknown) => Promise<unknown> }).send({ embeds: [embed] });
 }
 
 // ══════════════════════════════════════════════════════════
@@ -2946,7 +2945,7 @@ client.on("guildMemberAdd", async (member) => {
       .setDescription(`**${member.user.username}** just joined. member #${member.guild.memberCount}`)
       .setThumbnail(member.user.displayAvatarURL())
       .setFooter({ text: "done before you wake up." });
-    await (welcomeChannel as { send: (opts: unknown) => Promise<void> }).send({ embeds: [embed] });
+    if ("send" in welcomeChannel) await (welcomeChannel as unknown as { send: (opts: unknown) => Promise<unknown> }).send({ embeds: [embed] });
   }
 
   // DM onboarding
@@ -3278,8 +3277,8 @@ client.on("interactionCreate", async (interaction) => {
         await prisma.schedule.updateMany({ where: { userId: user.id }, data: { enabled: !allEnabled } });
         await interaction.reply({ content: `📅 All schedules **${!allEnabled ? "enabled" : "disabled"}**`, ephemeral: true });
       }
-      else if (id === "queue_new_login") await handleQueueNewLogin(interaction);
-      else if (id === "queue_join") await handleQueueJoin(interaction);
+      else if (id === "queue_new_login") await handleNewLogin(interaction as unknown as ButtonInteraction);
+      else if (id === "queue_join") await handleQueueMyJobs(interaction as unknown as ButtonInteraction);
       else if (id === "queue_my_jobs") await handleQueueMyJobs(interaction);
       else if (id === "queue_my_schedules") {
         if (!user) return interaction.reply({ content: "Link your account first.", ephemeral: true });
@@ -3459,7 +3458,7 @@ client.on("interactionCreate", async (interaction) => {
         if (accounts.length === 0) return interaction.reply({ content: "no accounts connected", ephemeral: true });
         let queued = 0;
         for (const acc of accounts) {
-          await prisma.job.create({ data: { userId: user.id, connectedAccountId: acc.id, platform: acc.platform, status: "QUEUED" } });
+          await prisma.job.create({ data: { userId: user.id, accountId: acc.id, platform: acc.platform, status: "QUEUED" } });
           queued++;
         }
         await interaction.reply({ content: `queued **${queued}** jobs across all accounts`, ephemeral: true });
@@ -3473,7 +3472,9 @@ client.on("interactionCreate", async (interaction) => {
         await interaction.reply({ content: "jobs run in the order you queue them. drag to reorder on the website.", ephemeral: true });
       }
       // Hub buttons
-      else if (id === "hub_view_slots") await handleHubViewSlots(interaction);
+      else if (id === "hub_view_slots") {
+        await interaction.reply({ content: "check your slot usage on the website dashboard", ephemeral: true });
+      }
       else if (id === "hub_accounts") await handleHubAccounts(interaction);
       else if (id === "hub_schedules") await handleHubSchedules(interaction);
       else if (id === "hub_groups") {
@@ -3544,7 +3545,7 @@ client.on("interactionCreate", async (interaction) => {
         if (!user) return interaction.reply({ content: "link your account first", ephemeral: true });
         const acc = await prisma.connectedAccount.findFirst({ where: { id: accId, userId: user.id } });
         if (!acc) return interaction.reply({ content: "account not found", ephemeral: true });
-        await prisma.job.create({ data: { userId: user.id, connectedAccountId: acc.id, platform: acc.platform, status: "QUEUED" } });
+        await prisma.job.create({ data: { userId: user.id, accountId: acc.id, platform: acc.platform, status: "QUEUED" } });
         const p = PLATFORMS[acc.platform];
         await interaction.reply({ content: `queued ${p?.emoji ?? "📦"} **${p?.name ?? acc.platform}**`, ephemeral: true });
       }
@@ -3649,7 +3650,7 @@ client.on("interactionCreate", async (interaction) => {
     const reply = { content: "Something went wrong. Try again.", ephemeral: true };
     if (interaction.isRepliable()) {
       if ("deferred" in interaction && (interaction.deferred || interaction.replied)) {
-        await (interaction as { editReply: (c: string) => Promise<void> }).editReply(reply.content).catch(() => {});
+        await (interaction as unknown as { editReply: (c: string) => Promise<unknown> }).editReply(reply.content).catch(() => {});
       } else {
         await interaction.reply(reply).catch(() => {});
       }

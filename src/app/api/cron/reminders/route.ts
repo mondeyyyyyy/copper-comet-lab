@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { eventBus } from "@/lib/events";
 import { verifyCronSecret } from "@/lib/cron-auth";
+import { notifyDueDateWarning } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,7 @@ export async function POST(req: NextRequest) {
       type: "deadline_reminder",
       data: { title: event.title, platform: event.platform, dueDate: event.dueDate.toISOString(), hoursLeft },
     });
+    notifyDueDateWarning(event.userId, event.platform ?? "calendar", event.dueDate.toISOString()).catch(() => {});
     sent++;
   }
 

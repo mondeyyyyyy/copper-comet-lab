@@ -60,7 +60,7 @@ export async function POST(req: Request) {
         email: normalizedEmail,
         passwordHash,
         name: name ? sanitize(name).slice(0, 100) : null,
-        tier: "PLUS",
+        tier: "TRIAL",
         tierExpiresAt: trialEnds,
         trialUsed: true,
         referralCode,
